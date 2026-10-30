@@ -1,10 +1,10 @@
 import { asc } from "drizzle-orm";
+import { connection } from "next/server";
 import { db } from "@/db";
 import { messages as messagesTable } from "@/db/schema";
 
-export const dynamic = "force-dynamic";
-
 export async function GET() {
+  await connection();
   const rows = await db
     .select()
     .from(messagesTable)

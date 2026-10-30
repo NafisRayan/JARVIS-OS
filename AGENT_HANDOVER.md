@@ -1,0 +1,118 @@
+# AGENT HANDOVER — JARVIS Assistant
+
+**Date of handover:** 2026-10-30
+**Repo:** `C:\Users\BS00861\Downloads\Project V` (git, branch `master`)
+**User:** wants a JARVIS-style voice assistant (greeting + news, notes/todos/schedule, Gmail read + drafts, web research, JARVIS-like voice). "Very simple". All tools/services must be FREE. Works with ANY OpenAI-compatible API (user enters base URL + API key in Settings, app fetches `/models`, user picks model). Target: all devices (web now, Android/iOS via Capacitor).
+
+**Read these first:**
+- Spec: `docs/superpowers/specs/2026-10-30-jarvis-assistant-design.md`
+- Plan: `docs/superpowers/plans/2026-10-30-jarvis-implementation.md`
+- User's original idea notes: `init` (file at repo root)
+
+---
+
+## 1. Current state — DONE & VERIFIED ✅
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Next.js 16.4.3 + TS + Tailwind scaffold | done | `npm run build` green |
+| Passphrase auth gate (env `JARVIS_PASSPHRASE`, default `jarvis`) | done | curl: unauthed 401, wrong 401, right 200+cookie; browser redirects `/` → `/login` when logged out |
+| Settings screen + GET/PUT `/api/settings`, `/models` proxy | done | curl roundtrip verified |
+| Chat UI (transcript, mic, text input, mute, settings link) | done | renders in browser (login page screenshot + snapshot verified) |
+| Agent loop `/api/chat` (SSE streaming, tool calling, max 6 iterations, history from DB) | done | E2E vs mock provider: `list_todos` executed, streamed reply from real DB data, history persisted |
+| Voice out `/api/tts` — edge-tts `en-GB-RyanNeural` | done | curl POST → 200, 22KB real MP3 |
+| Voice in — Web Speech API (`useSpeechInput`) | coded | NOT browser-tested (mic needs real interaction; interim UI built) |
+| Greeting `/api/greeting` (time-of-day + 3 live RSS headlines + offer news) | done | curl returned real BBC/Guardian headlines |
+| Tools: notes, todos, events | done | 4 vitest tests green + E2E via agent |
+| Tools: RSS news (`fast-xml-parser`), DuckDuckGo search (`duck-duck-scrape`), page reader | done | unit tests green; news verified via greeting |
+| Gmail: OAuth routes + token store + list/read/draft | coded, inert | Needs user's Google Cloud creds (GOOGLE_CLIENT_ID/SECRET + APP_URL). Settings shows "not configured" gracefully |
+| History `/api/history` (last 50) | done | curl 200 after `connection()` fix |
+| Unit tests (vitest) | done | **21/21 pass** (`npx vitest run`) |
+| Capacitor | config only | `capacitor.config.ts` + deps installed. No android platform added yet |
+
+## 2. IMMEDIATE NEXT STEPS (in order)
+
+1. **Finish browser E2E of chat UI** (was mid-flight):
+   - Dev server: `npm run dev` (was running on **port 3001** — 3000 is occupied by something else on this machine)
+   - Login passphrase: `jarvis` (from `.env.local`)
+   - agent-browser session was open; use `agent-browser fill "input[type=password]" "jarvis"` then click Enter, verify greeting appears + audio plays, send a chat (needs a provider configured — see 2)
+   - Test mic button (Web Speech API — needs Chrome, user gesture)
+2. **Test with a real AI provider**: user must supply their OpenAI-compatible base URL + key in Settings. For testing without the user: mock provider script exists at `C:\Users\BS00861\AppData\Local\Temp\opencode\mock-provider.cjs` (port 5175, model `mock-1`). NOTE: settings were RESET to empty at handover (baseUrl/apiKey/model = "") — intentional.
+3. **README.md** — REWRITE it (current one is the create-next-app boilerplate). Must cover:
+   - Local run: `npm install`, `npm run dev` → http://localhost:3000, login `jarvis`
+   - Settings: base URL (e.g. `https://api.openai.com/v1`, `https://openrouter.ai/api/v1`, `http://localhost:11434/v1`), API key, "Fetch /models", pick model, toggle "vision capable" / "tool supports" (manual — most providers don't expose this)
+   - Deploy: Vercel (free) + **Turso** (free SQLite cloud, libsql-compatible — replaces spec's Neon; see Deviation below). Set env: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `APP_URL`, `JARVIS_PASSPHRASE` (MUST change in prod!)
+   - Gmail setup: Google Cloud Console → OAuth consent + Desktop/Web client → enable Gmail API → scopes `gmail.readonly` + `gmail.compose` → set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_URL` → Settings → Connect Gmail. Drafts land in Gmail Drafts folder; app NEVER sends.
+   - Security note: single-passphrase gate; API key stored plaintext in DB (single-user app, acceptable; documented)
+4. **Capacitor Android**: `CAP_SERVER_URL=https://<deployed-url> npx cap add android`, `npx cap sync`, then Android Studio build (SDK NOT installed on this machine — user task). iOS later.
+5. **Clean chat history DB before user's first real use**: `DELETE FROM messages` in `data/jarvis.db` (test rows exist: "JARVIS, what is on my todo list?" etc.)
+
+## 3. CRITICAL GOTCHAS (learned the hard way — do not regress)
+
+- **Next.js 16.4.3 — NOT like older Next.js:**
+  - `middleware.ts` is renamed **`src/proxy.ts`** (export function `proxy`). Auth gate lives there (Web Crypto only — Edge-compatible; no node:crypto).
+  - **`cacheComponents` is ON by default** → `export const dynamic = "force-dynamic"` in route handlers THROWS at runtime. For request-time DB routes use `import { connection } from "next/server"; await connection();` (see `src/app/api/history/route.ts`). Without it, GET routes get PRERENDERED AT BUILD TIME (stale data!).
+  - Turbopack is the default dev/build.
+  - Version-matched docs: `node_modules/next/dist/docs/`
+- **SSE parser** (`src/lib/openai.ts`): must `break` (not `return`) on `data: [DONE]`, then yield accumulated `tool_calls` — providers send `[DONE]` after tool calls; earlier bug silently dropped tools. Regression tests in `tests/openai.test.ts`.
+- **PowerShell 5.1 + curl.exe JSON quoting is broken** for inline `-d '{"a":"b"}'` (produces mangled `000` responses). ALWAYS write JSON to a temp file and use `--data-binary "@file.json"`.
+- **Background processes die between shell tool calls** on this setup. Start-Process/Start-Job servers (mock provider) must be started AND used in the SAME command.
+- `drizzle-kit push` fails with SQLite error 14 unless `data/` dir exists first (create it).
+- `@types/node` must stay `^26` (vitest 5 peer dep).
+- Port 3000 is occupied on this machine → dev picked 3001. Don't assume 3000.
+- libsql file DB: driver auto-creates the DB file, `src/db/index.ts` mkdirs the folder.
+- `msedge-tts` v2 API: `new MsEdgeTTS({enableLogger:false})` → `await setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3)` → `toStream(text)` → Node Readable → concat Buffers.
+- DB is libsql/SQLite (file locally, Turso in prod) — **deliberate deviation from spec** (spec said Neon Postgres). Reason: zero-setup local dev, same Drizzle schema. Do not silently switch back.
+
+## 4. KEY FILES
+
+```
+src/proxy.ts                     # auth gate (Next16 proxy; matcher skips /login, /api/auth, static)
+src/lib/auth.ts                  # SESSION_COOKIE="jarvis_session", sha256 token compare
+src/db/schema.ts + src/db/index.ts   # Drizzle: settings/messages/notes/todos/events/gmail_tokens/email_cache
+src/lib/settings.ts              # single row id=1; getSettings() auto-inserts defaults
+src/lib/openai.ts                # listModels() + streamChat() (SSE, tool_calls accumulation)
+src/lib/agent/prompt.ts          # JARVIS persona builder (tool/vision awareness)
+src/lib/agent/tools.ts           # 13 tool defs + execTool() dispatch
+src/lib/agent/run.ts             # agent loop (yields delta/tool/done/error events)
+src/lib/greeting.ts              # greeting text composer
+src/lib/voices.ts                # TTS voice options (Ryan = JARVIS-style default)
+src/lib/tools/personal.ts        # notes/todos/events impls (JSON-string results)
+src/lib/tools/news.ts            # parseFeed (RSS+Atom) + fetchFeeds (Promise.allSettled)
+src/lib/tools/search.ts          # webSearch (DDG) + fetchPageText (strip scripts/styles/nav)
+src/lib/tools/gmail.ts           # OAuth URL, token refresh, listRecentEmails, readEmail, createDraft (MIME/base64url)
+src/app/page.tsx                 # chat UI (client): greeting on load if history empty, SSE consume, speak()
+src/app/settings/page.tsx        # settings UI incl. Gmail connect
+src/app/login/page.tsx           # passphrase form
+src/components/VoiceOut.ts       # speak() w/ edge-tts → speechSynthesis fallback; mute
+src/components/useSpeechInput.ts # SpeechRecognition wrapper (webkit prefix)
+src/app/api/*                    # auth, settings, models, chat, tts, greeting, history, gmail/{auth,callback,messages,draft}
+tests/*.test.ts                  # vitest: news, search, agent(prompt+registry), personal(DB, temp file DB), openai(SSE)
+capacitor.config.ts              # appId com.jarvis.assistant; server.url from CAP_SERVER_URL env
+.env.local                       # JARVIS_PASSPHRASE=jarvis, LOCAL_DB_PATH=./data/jarvis.db (+ commented prod vars)
+```
+
+## 5. ENV / ACCOUNTS STATUS
+
+- `.env.local`: only `JARVIS_PASSPHRASE=jarvis` + `LOCAL_DB_PATH`. NO Google creds, NO Turso, NO APP_URL (user must create: Vercel account, Turso account, Google Cloud project — all free).
+- Local DB: `data/jarvis.db` (gitignored). Contains test rows (todos: "Water the plants", "Feed the cat", "Fix the suit"; note "Arc reactor"; event "Stark Expo"; a few chat messages).
+- Dev server may still be running (port 3001) — log: `C:\Users\BS00861\Downloads\jarvis-dev.log`. Kill via the node process on that port before restart.
+- Mock provider + curl cookie jars live in `C:\Users\BS00861\AppData\Local\Temp\opencode\` (temp — may be gone).
+
+## 6. VERIFY COMMANDS (run after any change)
+
+```powershell
+npx tsc --noEmit        # types
+npx vitest run          # 21 tests
+npm run build           # production build
+# manual: npm run dev → login with "jarvis" → greeting speaks → Settings → configure provider → chat
+```
+
+## 7. KNOWN LIMITATIONS / NOT DONE (v1 scope decisions)
+
+- STT in Capacitor (native) not wired — needs `@capacitor-community/speech-recognition` + a platform switch in `useSpeechInput`.
+- No push notifications / proactive 24-7 behavior (v2 decision).
+- Email is draft-only by design (user sends from Gmail).
+- Vision: image attach button only when "vision capable" toggle on; image sent as data URL `image_url` part.
+- `email_cache` table exists but is unused so far (was for listing without hitting Gmail every time) — optional.
+- agent-browser UI test incomplete: login screenshot verified; chat interaction not yet (was interrupted by `click @e3` arg quoting issue — use `agent-browser click "button"` or re-snapshot refs).
