@@ -1,5 +1,15 @@
 # AGENT HANDOVER — JARVIS Assistant
 
+**Update 2026-10-31 (new machine, `C:\Users\Nafis Rayan\Documents\GitHub\jarvis-assistant`):** All handover items complete. Fresh clone verified: `npm run build` green, `npx tsc --noEmit` clean, **21/21 vitest pass**. README fully rewritten (run, provider setup, Turso deploy, Gmail, Capacitor, security). Browser E2E PASSED headless: login `jarvis` → redirect → history render → chat "JARVIS, what is on my todo list?" → `list_todos` executed → streamed reply → TTS 200. Chat `messages` table cleared, settings reset to empty (intentional, as before).
+
+New-machine notes:
+- **Node here is v22.11.0** — vite 8 needs `require(esm)`, unflagged only in ≥22.12. Run tests with `NODE_OPTIONS=--experimental-require-module npx vitest run` (or upgrade Node).
+- npm's optional-deps bug: `@rolldown/binding-win32-x64-msvc` added to devDependencies (commit ac85390) — vitest fails without it on win32-x64.
+- `next-env.d.ts` is gitignored; first `tsc` on a fresh clone errors (`LayoutProps`) until `npm run build`/`next dev` generates it.
+- Dev server picked port **3002** (3000 occupied here too). Schema must be pushed on any new DB: `mkdir -p data && npx drizzle-kit push --force`.
+
+---
+
 **Date of handover:** 2026-10-30
 **Repo:** `C:\Users\BS00861\Downloads\Project V` (git, branch `master`)
 **User:** wants a JARVIS-style voice assistant (greeting + news, notes/todos/schedule, Gmail read + drafts, web research, JARVIS-like voice). "Very simple". All tools/services must be FREE. Works with ANY OpenAI-compatible API (user enters base URL + API key in Settings, app fetches `/models`, user picks model). Target: all devices (web now, Android/iOS via Capacitor).
