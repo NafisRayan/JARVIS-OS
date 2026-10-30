@@ -88,7 +88,7 @@ export async function* streamChat(opts: {
       const trimmed = line.trim();
       if (!trimmed.startsWith("data:")) continue;
       const payload = trimmed.slice(5).trim();
-      if (payload === "[DONE]") return;
+      if (payload === "[DONE]") break;
       let json: unknown;
       try {
         json = JSON.parse(payload);
