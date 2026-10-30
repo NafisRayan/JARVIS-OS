@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
+    "@rolldown/binding-win32-x64-msvc": "^1.2.16",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^26.6.6",
     "@types/react": "^19",
