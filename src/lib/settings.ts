@@ -1,0 +1,88 @@
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { settings } from "@/db/schema";
+
+export type Settings = {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  visionCapable: boolean;
+  toolCapable: boolean;
+  ttsVoice: string;
+  rssFeeds: string[];
+};
+
+const DEFAULT_FEEDS = [
+  "https://feeds.bbci.co.uk/news/world/rss.xml",
+  "https://www.theguardian.com/world/rss",
+  "https://feeds.arstechnica.com/arstechnica/index",
+  "https://feeds.npr.org/1001/rss.xml",
+];
+
+export async function getSettings(): Promise<Settings> {
+  const rows = await db.select().from(settings).where(eq(settings.id, 1));
+  const row = rows[0];
+  if (!row) {
+    const inserted = await db
+      .insert(settings)
+      .values({ id: 1 })
+      .onConflictDoNothing()
+      .returning();
+    const r = inserted[0];
+    return toSettings(
+      r ?? {
+        baseUrl: "",
+        apiKey: "",
+        model: "",
+        visionCapable: false,
+        toolCapable: true,
+        ttsVoice: "en-GB-RyanNeural",
+        rssFeeds: JSON.stringify(DEFAULT_FEEDS),
+      },
+    );
+  }
+  return toSettings(row);
+}
+
+export async function updateSettings(patch: Partial<Settings>): Promise<Settings> {
+  await getSettings(); // ensure row exists
+  const values: Record<string, unknown> = { updatedAt: new Date() };
+  if (patch.baseUrl !== undefined) values.baseUrl = patch.baseUrl.replace(/\/+$/, "");
+  if (patch.apiKey !== undefined) values.apiKey = patch.apiKey;
+  if (patch.model !== undefined) values.model = patch.model;
+  if (patch.visionCapable !== undefined) values.visionCapable = patch.visionCapable;
+  if (patch.toolCapable !== undefined) values.toolCapable = patch.toolCapable;
+  if (patch.ttsVoice !== undefined) values.ttsVoice = patch.ttsVoice;
+  if (patch.rssFeeds !== undefined) values.rssFeeds = JSON.stringify(patch.rssFeeds);
+  await db.update(settings).set(values).where(eq(settings.id, 1));
+  return getSettings();
+}
+
+type SettingsRowLike = {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  visionCapable: boolean;
+  toolCapable: boolean;
+  ttsVoice: string;
+  rssFeeds: string;
+};
+
+function toSettings(row: SettingsRowLike): Settings {
+  let feeds: string[] = DEFAULT_FEEDS;
+  try {
+    const parsed = JSON.parse(row.rssFeeds);
+    if (Array.isArray(parsed)) feeds = parsed.filter((f) => typeof f === "string");
+  } catch {
+    // keep defaults
+  }
+  return {
+    baseUrl: row.baseUrl,
+    apiKey: row.apiKey,
+    model: row.model,
+    visionCapable: row.visionCapable,
+    toolCapable: row.toolCapable,
+    ttsVoice: row.ttsVoice,
+    rssFeeds: feeds,
+  };
+}
