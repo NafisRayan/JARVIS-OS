@@ -17,10 +17,11 @@ export function parseFeed(xml: string, fallbackSource: string): NewsItem[] {
   const channel = (doc.rss as { channel?: { item?: unknown } } | undefined)?.channel;
   const feed = doc.feed as { entry?: unknown } | undefined;
   const rdf = doc["rdf:RDF"] as { item?: unknown } | undefined;
-  const items = (channel?.item ?? feed?.entry ?? rdf?.item ?? []) as
-    | Array<Record<string, unknown>>
-    | undefined;
-  if (!Array.isArray(items)) return [];
+  const rawItems = channel?.item ?? feed?.entry ?? rdf?.item;
+  if (rawItems == null) return [];
+  const items = (Array.isArray(rawItems) ? rawItems : [rawItems]) as Array<
+    Record<string, unknown>
+  >;
 
   const text = (v: unknown): string => {
     if (v == null) return "";
