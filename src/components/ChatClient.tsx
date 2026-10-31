@@ -598,19 +598,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         placeholder={listening ? "Listening…" : "Type @ for connectors, skills and more"}
         className="max-h-40 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base font-normal leading-6 outline-none caret-accent placeholder:text-muted"
       />
-      <div className="relative hidden sm:block">
-        <button
-          onClick={() => setModelMenuOpen((o) => !o)}
-          title="Model"
-          className="flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm text-muted hover:bg-surface-hover"
-        >
-          <span className="max-w-32 truncate">{model ? model.split("/").pop() : "JARVIS"}</span>
-          <Icon.ChevronDown className="h-4 w-4" />
-        </button>
-        {modelMenuOpen && (
-          <ModelMenu current={model} onSelect={selectModel} align="right" />
-        )}
-      </div>
       <button
         onClick={() => (voiceMode ? endVoiceMode() : startVoiceMode())}
         title="Voice conversation"
