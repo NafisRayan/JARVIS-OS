@@ -30,9 +30,13 @@ function createDb(): Database {
       "DATABASE_URL is required on Vercel (serverless has no persistent filesystem). Create a free Neon database and set DATABASE_URL.",
     );
   }
-  // Local dev without a Postgres server: embedded real Postgres persisted to disk.
+  // Local dev without a Postgres server: embedded real Postgres persisted to the
+  // OS temp dir — outside the project so Turbopack's watcher never sees PGlite's
+  // WAL/checkpoint writes (they used to trigger full page reloads in dev).
   // PGlite's internal mkdir is not recursive, so create the parent first.
-  const dir = resolve(process.env.LOCAL_DB_PATH ?? "./data/pg");
+  const dir = process.env.LOCAL_DB_PATH
+    ? resolve(process.env.LOCAL_DB_PATH)
+    : require("node:os").tmpdir() + "/jarvis-pg";
   mkdirSync(dirname(dir), { recursive: true });
   return pgliteDb(dir);
 }
