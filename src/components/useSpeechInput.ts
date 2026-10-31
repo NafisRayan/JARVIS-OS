@@ -41,6 +41,9 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
   const [errorCode, setErrorCode] = useState("");
   const recRef = useRef<SpeechRecognitionLike | null>(null);
   const finalRef = useRef("");
+  // Keep the callback in a ref so start/stop identities are stable across renders.
+  const onFinalRef = useRef(onFinalTranscript);
+  onFinalRef.current = onFinalTranscript;
 
   useEffect(() => {
     setSupported(createRecognition() !== null);
@@ -72,12 +75,12 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
       setListening(false);
       setInterim("");
       const text = finalRef.current.trim();
-      if (text) onFinalTranscript(text);
+      if (text) onFinalRef.current(text);
     };
-    rec.onerror = (event: unknown) => {
+    rec.onerror = (event) => {
       setListening(false);
       setInterim("");
-      const code = (event as { error?: string } | undefined)?.error ?? "unknown";
+      const code = event?.error ?? "unknown";
       const messages: Record<string, string> = {
         "not-allowed": "Microphone blocked — allow mic access for this site, then tap the mic again.",
         "service-not-allowed": "Speech service blocked — allow mic access in browser settings.",
@@ -96,7 +99,7 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
       setListening(false);
       setError("Could not start the microphone — is another app using it?");
     }
-  }, [onFinalTranscript]);
+  }, []);
 
   const stop = useCallback(() => {
     recRef.current?.stop();

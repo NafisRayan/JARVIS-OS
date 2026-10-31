@@ -43,6 +43,11 @@ const Icon = {
       <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
     </svg>
   ),
+  Edit: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+    </svg>
+  ),
   Compose: (p: { className?: string }) => (
     <svg className={p.className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
       <path d="M12 20h9" strokeLinecap="round" />
@@ -229,6 +234,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const [voice, setVoice] = useState(VOICES[0].value);
   const [micPaused, setMicPaused] = useState(false);
   const [cameraMode, setCameraMode] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
@@ -258,6 +264,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     (text: string, image?: string | null) => {
       const trimmed = text.trim();
       if (!trimmed || streaming) return;
+      stopSpeech(); // never let an old reply keep talking over a new input
       setError("");
       clearError();
       setInput("");
@@ -267,7 +274,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         ...(image ? { files: [{ type: "file" as const, mediaType: "image/jpeg", url: image }] } : {}),
       });
     },
-    [streaming, sendMessage, clearError],
+    [streaming, sendMessage, clearError, stopSpeech],
   );
 
   const { listening, supported, interim, error: sttError, phase, start, stop } = useVoiceInput(
@@ -318,6 +325,21 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     });
   }, []);
 
+
+  const saveEdit = useCallback(
+    (id: string, text: string) => {
+      if (streaming) return;
+      const idx = messages.findIndex((m) => m.id === id);
+      if (idx === -1) return;
+      setEditing(null);
+      setMessages(messages.slice(0, idx));
+      const imagePart = messages[idx].parts.find(
+        (p): p is { type: "file"; mediaType: string; url: string } => p.type === "file",
+      );
+      send(text, imagePart ? imagePart.url : null);
+    },
+    [messages, streaming, send, setMessages],
+  );
 
   async function onPickImage(file: File) {
     const { promise, resolve, reject } = Promise.withResolvers<string>();
@@ -501,7 +523,11 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           Settings &amp; help
         </Link>
         <button
-          onClick={() => setMuted(!muted)}
+          onClick={() => {
+            const next = !muted;
+            setMuted(next);
+            if (next) stopSpeech();
+          }}
           className="flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
         >
           <Icon.Volume className={`h-5 w-5 ${muted ? "text-muted" : "text-accent"}`} muted={muted} />
@@ -559,9 +585,9 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
         {empty ? (
           <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 pb-6">
-            <p className="text-sm font-medium text-muted">{greeting}, sir</p>
+            <p className="text-base font-medium text-foreground">{greeting}, sir</p>
             <h2 className="mb-6 mt-2 text-4xl font-medium leading-tight">
-              What can I help with, sir?
+              What can I help with?
             </h2>
             {/* context chips */}
             <div className="mb-5 flex flex-wrap gap-2">
@@ -589,10 +615,13 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   key={s.title}
                   onClick={() => send(s.prompt)}
                   disabled={streaming}
-                  className="flex flex-col items-start gap-0.5 rounded-2xl bg-surface px-4 py-3 text-left hover:bg-surface-hover disabled:opacity-50"
+                  className="flex h-36 flex-col justify-between rounded-2xl bg-surface p-4 text-left hover:bg-surface-hover disabled:opacity-50"
                 >
-                  <span className="text-base font-medium leading-5 text-foreground">{s.title}</span>
-                  <span className="text-sm font-normal leading-5 text-muted">{s.subtitle}</span>
+                  <s.icon className="h-5 w-5 self-end text-muted" />
+                  <span>
+                    <span className="block text-base font-medium leading-5 text-foreground">{s.title}</span>
+                    <span className="block text-sm font-normal leading-5 text-muted">{s.subtitle}</span>
+                  </span>
                 </button>
               ))}
             </div>
@@ -612,16 +641,62 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               const isLastAssistant =
                 m.role === "assistant" && messages[messages.length - 1]?.id === m.id;
               return m.role === "user" ? (
-                <div key={m.id} className="flex justify-end">
-                  <div className="max-w-[85%] whitespace-pre-wrap rounded-[18px] bg-surface-hover px-5 py-[15px] text-base leading-6">
-                    {m.parts
-                      .filter((p): p is { type: "file"; mediaType: string; url: string } => p.type === "file")
-                      .map((p, fi) => (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img key={fi} src={p.url} alt="Attached" className="mb-3 max-h-72 w-auto rounded-xl" />
-                      ))}
-                    {text}
-                  </div>
+                <div key={m.id} className="flex flex-col items-end gap-1.5">
+                  {editing?.id === m.id ? (
+                    <div className="w-full max-w-[85%] rounded-[18px] bg-surface-hover px-4 py-3">
+                      <textarea
+                        autoFocus
+                        value={editing.text}
+                        onChange={(e) => setEditing({ id: m.id, text: e.target.value })}
+                        rows={2}
+                        className="w-full resize-none bg-transparent text-base leading-6 outline-none"
+                      />
+                      <div className="mt-2 flex justify-end gap-2">
+                        <button
+                          onClick={() => setEditing(null)}
+                          className="rounded-full border border-border px-4 py-1.5 text-xs font-medium text-muted hover:bg-surface"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={() => saveEdit(m.id, editing.text)}
+                          disabled={!editing.text.trim()}
+                          className="rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-40"
+                        >
+                          Send
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="max-w-[85%] whitespace-pre-wrap rounded-[18px] bg-surface-hover px-5 py-[15px] text-base leading-6">
+                        {m.parts
+                          .filter((p): p is { type: "file"; mediaType: string; url: string } => p.type === "file")
+                          .map((p, fi) => (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img key={fi} src={p.url} alt="Attached" className="mb-3 max-h-72 w-auto rounded-xl" />
+                          ))}
+                        {text}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => copy(m.id, text)}
+                          className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
+                          title="Copy message"
+                        >
+                          {copiedIdx === m.id ? <Icon.Check className="h-3.5 w-3.5" /> : <Icon.Copy className="h-3.5 w-3.5" />}
+                        </button>
+                        <button
+                          onClick={() => setEditing({ id: m.id, text })}
+                          disabled={streaming}
+                          className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface-hover disabled:opacity-40"
+                          title="Edit message"
+                        >
+                          <Icon.Edit className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               ) : (
                 <div key={m.id} className="min-w-0">
@@ -724,11 +799,11 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               <button
                 onClick={() => (voiceMode ? endVoiceMode() : startVoiceMode())}
                 title="Voice conversation"
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                  listening ? "animate-pulse text-accent" : "text-muted hover:text-foreground"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full grad-bg text-white ${
+                  listening ? "animate-pulse" : "opacity-90 hover:opacity-100"
                 }`}
               >
-                <Icon.Mic className="h-6 w-6" />
+                <Icon.Mic className="h-5 w-5" />
               </button>
               {streaming ? (
                 <button
@@ -743,8 +818,8 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   onClick={() => send(input, imageB64)}
                   disabled={!canSend}
                   title="Send"
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full grad-bg text-white transition-opacity ${
-                    canSend ? "opacity-100" : "opacity-40"
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-colors ${
+                    canSend ? "bg-accent hover:bg-accent-hover" : "bg-[#2563eb]/40"
                   }`}
                 >
                   <Icon.ArrowUp className="h-5 w-5" />

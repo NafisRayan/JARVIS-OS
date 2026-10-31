@@ -54,6 +54,7 @@ export function useWhisper(
   }, [cleanupMedia]);
 
   const start = useCallback(() => {
+    if (phase !== "idle") return;
     setError("");
     cancelledRef.current = false;
     setPhase("recording");
