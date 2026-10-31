@@ -1,5 +1,13 @@
 import { defineConfig, type Config } from "drizzle-kit";
 
+// drizzle-kit doesn't read .env.local; Next.js does. Load it so `npx drizzle-kit push`
+// targets the same DB the app uses (try/catch: file may be absent on fresh clones).
+try {
+  process.loadEnvFile(".env.local");
+} catch {
+  // no .env.local — rely on real env vars
+}
+
 const config: Config = process.env.DATABASE_URL
   ? {
       dialect: "postgresql",
