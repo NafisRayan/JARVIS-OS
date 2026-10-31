@@ -1,6 +1,7 @@
 import type { ToolSchema } from "@/lib/openai";
 import { fetchFeeds } from "@/lib/tools/news";
 import { webSearch, fetchPageText } from "@/lib/tools/search";
+import { generateQuiz } from "@/lib/tools/quiz";
 import {
   addNote,
   searchNotes,
@@ -178,6 +179,26 @@ const defs: ToolSchema[] = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "make_quiz",
+      description:
+        "Generate an interactive multiple-choice quiz the user can play in the app. Use when the user asks for a quiz or to test their knowledge.",
+      parameters: {
+        type: "object",
+        properties: {
+          topic: { type: "string", description: "What the quiz is about." },
+          count: { type: "number", description: "Number of questions, 1-10. Default 5." },
+          difficulty: {
+            type: "string",
+            description: "easy, medium, or hard. Default medium.",
+          },
+        },
+        required: ["topic"],
+      },
+    },
+  },
 ];
 
 export function getToolDefs(toolCapable: boolean): ToolSchema[] {
@@ -240,6 +261,18 @@ export async function execTool(name: string, args: Record<string, unknown>): Pro
           subject: String(args.subject ?? ""),
           body: String(args.body ?? ""),
         });
+      }
+      case "make_quiz": {
+        const settings = await getSettings();
+        const quiz = await generateQuiz(
+          String(args.topic ?? "").slice(0, 300),
+          clampNum(args.count, 1, 10, 5),
+          String(args.difficulty ?? "medium").slice(0, 20),
+          settings,
+        );
+        // Marker is intercepted by the agent loop and delivered as a
+        // "quiz" widget event; the model only acknowledges it.
+        return `@@QUIZ@@${JSON.stringify(quiz)}@@END@@\nQuiz delivered to the user as an interactive widget. Acknowledge briefly — do NOT list the questions yourself.`;
       }
       default:
         return JSON.stringify({ error: `unknown tool: ${name}` });

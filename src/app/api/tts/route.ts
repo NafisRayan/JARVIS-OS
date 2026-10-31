@@ -3,11 +3,15 @@ import { getSettings } from "@/lib/settings";
 import { DEFAULT_VOICE, KNOWN_VOICES } from "@/lib/voices";
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as { text?: string } | null;
+  const body = (await request.json().catch(() => null)) as {
+    text?: string;
+    voice?: string;
+  } | null;
   const text = body?.text?.trim();
   if (!text) return Response.json({ error: "text is required" }, { status: 400 });
 
-  const requested = (await getSettings()).ttsVoice;
+  const settingsVoice = (await getSettings()).ttsVoice;
+  const requested = body?.voice ?? settingsVoice;
   const voice = KNOWN_VOICES.has(requested) ? requested : DEFAULT_VOICE;
 
   try {

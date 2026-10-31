@@ -57,6 +57,7 @@ export async function POST(request: Request) {
         for await (const event of runAgent(settings, history, userMessage)) {
           if (event.type === "delta") send({ delta: event.text });
           else if (event.type === "tool") send({ tool: event.name });
+          else if (event.type === "quiz") send({ quiz: event.quiz });
           else if (event.type === "error") send({ error: event.message });
           else if (event.type === "done") {
             await db.insert(messagesTable).values({ role: "user", content: text });

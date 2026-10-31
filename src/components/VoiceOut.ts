@@ -25,10 +25,11 @@ export function useVoiceOut() {
       if (muted || !text.trim()) return;
       stop();
       try {
+        const voice = typeof window !== "undefined" ? localStorage.getItem("jarvis-voice") : null;
         const res = await fetch("/api/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text, ...(voice ? { voice } : {}) }),
         });
         if (!res.ok) throw new Error(`tts ${res.status}`);
         const blob = await res.blob();

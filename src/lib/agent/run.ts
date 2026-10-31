@@ -4,9 +4,20 @@ import { execTool, getToolDefs } from "@/lib/agent/tools";
 import { buildSystemPrompt } from "@/lib/agent/prompt";
 import type { Settings } from "@/lib/settings";
 
+export type QuizWidget = {
+  title: string;
+  questions: {
+    question: string;
+    options: string[];
+    answerIndex: number;
+    explanation: string;
+  }[];
+};
+
 export type AgentEvent =
   | { type: "delta"; text: string }
   | { type: "tool"; name: string }
+  | { type: "quiz"; quiz: QuizWidget }
   | { type: "done"; fullText: string }
   | { type: "error"; message: string };
 
@@ -72,6 +83,23 @@ export async function* runAgent(
         // leave args empty — tool will report the problem
       }
       const result = await execTool(call.function.name, args);
+
+      const quizMarker = /^@@QUIZ@@([\s\S]+?)@@END@@/.exec(result);
+      if (quizMarker) {
+        try {
+          yield { type: "quiz", quiz: JSON.parse(quizMarker[1]) };
+        } catch {
+          yield { type: "error", message: "Quiz generation failed." };
+        }
+        messages.push({
+          role: "tool",
+          tool_call_id: call.id,
+          name: call.function.name,
+          content: "Quiz delivered to the user as an interactive widget. Acknowledge briefly — do NOT list the questions yourself.",
+        });
+        continue;
+      }
+
       messages.push({
         role: "tool",
         tool_call_id: call.id,

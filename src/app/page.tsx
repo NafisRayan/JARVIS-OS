@@ -1,7 +1,7 @@
-import { asc } from "drizzle-orm";
+import { asc, gte } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { messages as messagesTable } from "@/db/schema";
+import { events as eventsTable, messages as messagesTable } from "@/db/schema";
 import { getSettings } from "@/lib/settings";
 import ChatClient, { type ChatBootstrap } from "@/components/ChatClient";
 
@@ -23,10 +23,19 @@ export default async function Page() {
 
   const settings = await getSettings();
 
+  const upcoming = await db
+    .select({ title: eventsTable.title, startAt: eventsTable.startAt })
+    .from(eventsTable)
+    .where(gte(eventsTable.startAt, new Date().toISOString().slice(0, 16)))
+    .orderBy(asc(eventsTable.startAt))
+    .limit(1);
+  const nextEvent = upcoming[0] ?? null;
+
   const bootstrap: ChatBootstrap = {
     messages: recent,
     model: settings.model,
     visionCapable: settings.visionCapable,
+    nextEvent,
   };
 
   return <ChatClient bootstrap={bootstrap} />;
