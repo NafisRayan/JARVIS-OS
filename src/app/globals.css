@@ -23,16 +23,16 @@
 }
 
 .dark {
-  --background: #0f1419;      /* BG base */
-  --surface: #1a1f2e;         /* BG EL 1 */
-  --surface-hover: #252b3b;   /* BG EL 2 */
-  --sidebar: #1a1f2e;
-  --bubble: #252b3b;
+  --background: #000000;      /* pure black, per mockups */
+  --surface: #1e1f20;         /* composer / cards */
+  --surface-hover: #2a2b2d;
+  --sidebar: #1e1f20;
+  --bubble: #333537;          /* user bubble */
   --foreground: #f9fafb;      /* text base */
   --foreground-muted: #d1d5db;/* text sec 1 */
-  --border: #2f3647;          /* BG EL 3 / separators */
-  --input: #1a1f2e;
-  --accent: #3b82f6;          /* primary light (on dark) */
+  --border: #3c4043;
+  --input: #1e1f20;
+  --accent: #3b82f6;
   --accent-hover: #2563eb;
   --accent-soft: #1e3a5f;
   --success: #10b981;

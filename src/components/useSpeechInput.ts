@@ -38,6 +38,7 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
   const [supported, setSupported] = useState(true);
   const [interim, setInterim] = useState("");
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const recRef = useRef<SpeechRecognitionLike | null>(null);
   const finalRef = useRef("");
 
@@ -47,6 +48,7 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
 
   const start = useCallback(() => {
     setError("");
+    setErrorCode("");
     const rec = createRecognition();
     if (!rec) {
       setError("This browser has no speech recognition. Use Chrome or Edge, or type instead.");
@@ -85,6 +87,7 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
         aborted: "",
       };
       setError(messages[code] ?? `Speech recognition error: ${code}`);
+      setErrorCode(code);
     };
     setListening(true);
     try {
@@ -100,5 +103,5 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
     setListening(false);
   }, []);
 
-  return { listening, supported, interim, error, start, stop };
+  return { listening, supported, interim, error, errorCode, start, stop };
 }

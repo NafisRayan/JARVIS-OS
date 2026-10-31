@@ -47,13 +47,17 @@ export async function generateQuiz(
     if (chunk.delta) raw += chunk.delta;
   }
 
-  const jsonText = raw.replace(/^```(?:json)?/m, "").replace(/```\s*$/m, "").trim();
-  const start = jsonText.indexOf("{");
-  const end = jsonText.lastIndexOf("}");
+  // qwen-style models emit <think>…</think> and markdown fences around JSON.
+  const cleaned = raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/```(?:json)?/gi, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
   if (start === -1 || end === -1) throw new Error("Quiz generation returned no JSON.");
   let parsed: Quiz;
   try {
-    parsed = JSON.parse(jsonText.slice(start, end + 1)) as Quiz;
+    parsed = JSON.parse(cleaned.slice(start, end + 1)) as Quiz;
   } catch {
     throw new Error("Quiz generation returned malformed JSON.");
   }

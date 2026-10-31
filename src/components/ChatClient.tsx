@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useVoiceOut } from "@/components/VoiceOut";
-import { useSpeechInput } from "@/components/useSpeechInput";
+import { useVoiceInput } from "@/components/useVoiceInput";
 import QuizPlayer, { type QuizData } from "@/components/QuizPlayer";
 
-type Msg = { role: "user" | "assistant"; content: string; image?: string };
+type Msg = { role: "user" | "assistant"; content: string; image?: string; quiz?: QuizData };
 
 type Session = { title: string; messages: Msg[] };
 
@@ -217,7 +217,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const [dark, setDark] = useState(true);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [ratings, setRatings] = useState<Record<number, "up" | "down">>({});
-  const [quiz, setQuiz] = useState<QuizData | null>(null);
   const [voiceMode, setVoiceMode] = useState(false);
   const [voiceStage, setVoiceStage] = useState<"onboarding" | "picker" | "session">("session");
   const [voice, setVoice] = useState(VOICES[0].value);
@@ -228,7 +227,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const greetedRef = useRef(false);
   const { speak, stop: stopSpeech, muted, setMuted, speaking } = useVoiceOut();
-  const { listening, supported, interim, error: sttError, start, stop } = useSpeechInput((text) =>
+  const { listening, supported, interim, error: sttError, phase, start, stop } = useVoiceInput((text) =>
     send(text),
   );
 
@@ -336,8 +335,12 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             } else if (evt.tool) {
               setStatus(statusLabel(evt.tool));
             } else if (evt.quiz) {
-              setQuiz(evt.quiz);
-              updateLast((m) => ({ ...m, content: "Your quiz is ready, sir — press Start when you are." }));
+              updateLast((m) => ({
+                ...m,
+                content: "Your quiz is ready, sir — press Start when you are.",
+                quiz: evt.quiz,
+              }));
+              assistantText = "Your quiz is ready, sir — press Start when you are.";
             } else if (evt.error) {
               setError(evt.error);
             } else if (evt.done) {
@@ -475,12 +478,12 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   // Hands-free loop: after JARVIS finishes speaking, listen again — unless the
   // mic errored (permission, unsupported, etc.); then wait for a manual tap.
   useEffect(() => {
-    if (!voiceMode || voiceStage !== "session" || !supported || sttError || micPaused || streaming || listening || speaking) return;
+    if (!voiceMode || voiceStage !== "session" || sttError || micPaused || streaming || phase !== "idle" || speaking) return;
     const t = setTimeout(() => {
       if (voiceMode && !micPaused && !sttError) start();
     }, 500);
     return () => clearTimeout(t);
-  }, [voiceMode, voiceStage, supported, sttError, micPaused, streaming, listening, speaking, start]);
+  }, [voiceMode, voiceStage, sttError, micPaused, streaming, phase, speaking, start]);
 
   const sessions = useMemo(() => groupSessions(bootstrap.messages), [bootstrap.messages]);
   const busy = streaming || listening;
@@ -504,7 +507,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         onClick={() => {
           setMessages([]);
           setError("");
-          setQuiz(null);
           setSidebarOpen(false);
         }}
         className="mx-3 mt-2 flex h-10 items-center gap-3 rounded-full bg-surface px-4 text-sm font-medium text-foreground shadow-sm hover:bg-surface-hover"
@@ -591,7 +593,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <button
             onClick={() => {
               setMessages([]);
-              setQuiz(null);
               setError("");
             }}
             className="flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
@@ -657,6 +658,12 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               ) : (
                 <div key={i} className="min-w-0">
                   <p className="whitespace-pre-wrap text-base leading-7">{m.content || "…"}</p>
+                  {m.quiz && (
+                    <div className="mt-4">
+                      <p className="mb-3 text-lg font-medium">{m.quiz.title}</p>
+                      <QuizPlayer quiz={m.quiz} />
+                    </div>
+                  )}
                   {m.content && (
                     <div className="mt-2 flex items-center gap-1">
                       <button
@@ -698,12 +705,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 <div className="max-w-[85%] rounded-[18px] bg-surface-hover/60 px-5 py-[15px] text-base italic leading-6 text-muted">
                   {interim}
                 </div>
-              </div>
-            )}
-            {quiz && (
-              <div>
-                <p className="mb-3 text-lg font-medium">{quiz.title}</p>
-                <QuizPlayer quiz={quiz} />
               </div>
             )}
             {status && (
@@ -933,16 +934,19 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             >
               {sttError
                 || error
-                || interim
-                || (listening
-                  ? "I'm listening, sir…"
-                  : speaking
-                    ? "One moment, sir…"
-                    : micPaused
-                      ? "Microphone paused — tap the mic to resume."
-                      : supported
-                        ? "Starting the microphone…"
-                        : "This browser has no speech recognition — use Chrome or Edge, or type in the chat instead. Replies will still be spoken aloud.")}
+                || (phase === "transcribing"
+                  ? "Transcribing, one moment…"
+                  : phase === "loading"
+                    ? "Loading the on-device speech model (first time only, ~40 MB)…"
+                    : interim
+                      ? interim
+                      : listening
+                        ? "I'm listening, sir…"
+                        : speaking
+                          ? "One moment, sir…"
+                          : micPaused
+                            ? "Microphone paused — tap the mic to resume."
+                            : "Starting the microphone…")}
             </p>
           </div>
 
