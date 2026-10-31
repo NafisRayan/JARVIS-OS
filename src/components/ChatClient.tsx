@@ -164,21 +164,11 @@ const Icon = {
       <path d="M9 21h6v-1H9v1zm3-19a7 7 0 0 0-4 12.74c.6.53 1 1.22 1 1.96V17h6v-.3c0-.74.4-1.43 1-1.96A7 7 0 0 0 12 2z" />
     </svg>
   ),
-  Sun: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM2 13h2a1 1 0 0 0 0-2H2a1 1 0 0 0 0 2zm18 0h2a1 1 0 0 0 0-2h-2a1 1 0 0 0 0 2zM11 2v2a1 1 0 0 0 2 0V2a1 1 0 0 0-2 0zm0 18v2a1 1 0 0 0 2 0v-2a1 1 0 0 0-2 0zM5.99 4.58a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41L5.99 4.58zm12.37 12.37a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41l-1.06-1.06zm1.06-10.96a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06zM7.05 18.36a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06z" />
-    </svg>
-  ),
-  Moon: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12.3 22a9.4 9.4 0 0 1-6.66-2.76 9.42 9.42 0 0 1 0-13.32A9.36 9.36 0 0 1 12.3 3.16c.37 0 .74.02 1.1.07a1 1 0 0 1 .55 1.72 5.9 5.9 0 0 0-1.85 4.31c0 3.27 2.66 5.93 5.93 5.93.86 0 1.7-.19 2.47-.55a1 1 0 0 1 1.4.87A9.42 9.42 0 0 1 12.3 22z" />
-    </svg>
-  ),
 };
 
-/* Gradient logo tile — brand mark and assistant avatar. */
+/* Flat primary tile — brand mark and assistant avatar. */
 function LogoTile({ className }: { className?: string }) {
-  return <div className={`grad-bg shrink-0 rounded-[5px] ${className ?? "h-6 w-6"}`} />;
+  return <div className={`shrink-0 rounded-lg bg-accent ${className ?? "h-6 w-6"}`} />;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -235,7 +225,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const model = bootstrap.model;
   const [imageB64, setImageB64] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [dark, setDark] = useState(true);
   const [copiedIdx, setCopiedIdx] = useState<string | null>(null);
   const [speakingIdx, setSpeakingIdx] = useState<string | null>(null);
   const [ratings, setRatings] = useState<Record<string, "up" | "down">>({});
@@ -305,10 +294,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
   useEffect(() => {
     setGreeting(timeGreeting());
-    const stored = localStorage.getItem("jarvis-theme");
-    const prefersDark = stored ? stored === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-    setDark(prefersDark);
-    document.documentElement.classList.toggle("dark", prefersDark);
     const savedVoice = localStorage.getItem("jarvis-voice");
     if (savedVoice && VOICES.some((v) => v.value === savedVoice)) setVoice(savedVoice);
 
@@ -327,15 +312,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         .catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    setDark((d) => {
-      const next = !d;
-      document.documentElement.classList.toggle("dark", next);
-      localStorage.setItem("jarvis-theme", next ? "dark" : "light");
-      return next;
-    });
   }, []);
 
   // Speaking state clears when playback ends; clear the active button with it.
@@ -498,7 +474,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
   const sidebar = (
     <nav
-      className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-sidebar transition-transform md:static md:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-background transition-transform md:static md:translate-x-0 ${
         sidebarOpen ? "translate-x-0" : "-translate-x-full"
       }`}
     >
@@ -515,7 +491,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           setError("");
           setSidebarOpen(false);
         }}
-        className="mx-3 mt-2 flex h-10 items-center gap-3 rounded-full bg-surface px-4 text-sm font-medium text-foreground shadow-sm hover:bg-surface-hover"
+        className="mx-3 mt-2 flex h-10 items-center gap-3 rounded-full border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-surface-hover"
       >
         <Icon.Compose className="h-5 w-5" />
         New chat
@@ -533,7 +509,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   setError("");
                   setSidebarOpen(false);
                 }}
-                className="mb-1 w-full truncate rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
+                className="mb-1 w-full truncate rounded-xl px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
                 title={s.title}
               >
                 {s.title}
@@ -545,19 +521,12 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       <div className="border-t border-border p-3">
         <Link
           href="/settings"
-          className="flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover"
+          className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-foreground hover:bg-surface-hover"
           onClick={() => setSidebarOpen(false)}
         >
           <Icon.Settings className="h-5 w-5 text-muted" />
           Settings &amp; help
         </Link>
-        <button
-          onClick={toggleTheme}
-          className="flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
-        >
-          {dark ? <Icon.Sun className="h-5 w-5 text-muted" /> : <Icon.Moon className="h-5 w-5 text-muted" />}
-          {dark ? "Light theme" : "Dark theme"}
-        </button>
       </div>
     </nav>
   );
@@ -583,9 +552,9 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             >
               <Icon.Menu className="h-6 w-6" />
             </button>
-            <Link href="/settings" className="flex items-center gap-2 rounded-full px-2 py-1.5 hover:bg-surface-hover">
+            <Link href="/settings" className="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-surface-hover">
               <LogoTile className="h-5 w-5" />
-              <span className="text-base font-medium">{model ? model.split("/").pop() : "JARVIS"}</span>
+              <span className="text-base font-medium text-foreground">{model ? model.split("/").pop() : "JARVIS"}</span>
               <span className="text-xs text-muted">▾</span>
             </Link>
           </div>
@@ -603,8 +572,8 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
         {empty ? (
           <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 pb-6">
-            <p className="text-base font-medium text-foreground">{greeting}, sir</p>
-            <h2 className="mb-6 mt-2 text-4xl font-medium leading-tight">
+            <p className="text-base text-foreground">{greeting}, sir</p>
+            <h2 className="text-heading mb-6 mt-2 text-foreground">
               What can I help with?
             </h2>
             {/* context chips */}
@@ -633,7 +602,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   key={s.title}
                   onClick={() => send(s.prompt)}
                   disabled={streaming}
-                  className="flex h-36 flex-col justify-between rounded-2xl bg-surface p-4 text-left hover:bg-surface-hover disabled:opacity-50"
+                  className="flex h-36 flex-col justify-between rounded-2xl border border-border bg-background p-4 text-left hover:bg-surface-hover disabled:opacity-50"
                 >
                   <s.icon className="h-5 w-5 self-end text-muted" />
                   <span>
@@ -673,7 +642,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               return m.role === "user" ? (
                 <div key={m.id} className="flex flex-col items-end gap-1.5">
                   {editing?.id === m.id ? (
-                    <div className="w-full max-w-[85%] rounded-[18px] bg-surface-hover px-4 py-3">
+                    <div className="w-full max-w-[85%] rounded-[20px] bg-surface-hover px-4 py-3">
                       <textarea
                         autoFocus
                         value={editing.text}
@@ -699,7 +668,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     </div>
                   ) : (
                     <>
-                      <div className="max-w-[85%] whitespace-pre-wrap rounded-[18px] bg-surface-hover px-5 py-[15px] text-base leading-6">
+                      <div className="max-w-[85%] whitespace-pre-wrap rounded-[20px] bg-surface-hover px-5 py-4 text-base leading-6 text-foreground">
                         {m.parts
                           .filter((p): p is { type: "file"; mediaType: string; url: string } => p.type === "file")
                           .map((p, fi) => (
@@ -731,7 +700,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               ) : (
                 <div key={m.id} className="min-w-0">
                   {text ? (
-                    <div className="text-base leading-7 [&_a]:font-medium [&_a]:text-muted [&_a]:underline [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:font-semibold [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-6">
+                    <div className="text-body text-foreground [&_a]:font-medium [&_a]:text-muted [&_a]:underline [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:font-semibold [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-6">
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
                     </div>
                   ) : (
@@ -745,7 +714,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                           href={src.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-full bg-surface px-3 py-1.5 text-xs text-muted hover:bg-surface-hover"
+                          className="rounded-full border border-border px-3 py-1.5 text-xs text-muted hover:bg-surface-hover"
                           title={src.title}
                         >
                           {new URL(src.url).hostname.replace(/^www\./, "")}
@@ -770,21 +739,21 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                       </button>
                       <button
                         onClick={() => readAloud(m.id, text)}
-                        className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${speakingIdx === m.id ? "text-accent" : "text-muted"}`}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${speakingIdx === m.id ? "text-foreground" : "text-muted"}`}
                         title={speakingIdx === m.id ? "Stop reading" : "Read aloud"}
                       >
                         <Icon.Volume className="h-4 w-4" muted={speakingIdx === m.id} />
                       </button>
                       <button
                         onClick={() => rate(m.id, "up")}
-                        className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[m.id] === "up" ? "text-accent" : "text-muted"}`}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[m.id] === "up" ? "text-foreground" : "text-muted"}`}
                         title="Good response"
                       >
                         <Icon.ThumbUp className="h-4 w-4" filled={ratings[m.id] === "up"} />
                       </button>
                       <button
                         onClick={() => rate(m.id, "down")}
-                        className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[m.id] === "down" ? "text-danger" : "text-muted"}`}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[m.id] === "down" ? "text-foreground" : "text-muted"}`}
                         title="Bad response"
                       >
                         <Icon.ThumbDown className="h-4 w-4" filled={ratings[m.id] === "down"} />
@@ -804,7 +773,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             })}
             {interim && (
               <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-[18px] bg-surface-hover/60 px-5 py-[15px] text-base italic leading-6 text-muted">
+                <div className="max-w-[85%] rounded-[20px] bg-surface-hover px-5 py-4 text-base italic leading-6 text-muted">
                   {interim}
                 </div>
               </div>
@@ -816,7 +785,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               </div>
             )}
             {error && (
-              <p className="rounded-[18px] border border-danger/40 bg-danger/10 px-4 py-2 text-sm font-medium text-danger">
+              <p className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground">
                 {error}
               </p>
             )}
@@ -830,12 +799,12 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             {imageB64 && (
               <p className="mb-2 text-sm font-medium text-muted">Image attached ✓</p>
             )}
-            <div className="flex items-center gap-3 rounded-[32px] bg-surface-hover px-3 py-2.5">
+            <div className="flex items-center gap-2 rounded-[28px] border border-border bg-surface px-2 py-2 focus-within:border-foreground">
               {visionCapable ? (
                 <button
                   onClick={openCamera}
                   title="Share camera"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-border/60"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
                 >
                   <Icon.Plus className="h-6 w-6" />
                 </button>
@@ -858,7 +827,8 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               <button
                 onClick={() => (voiceMode ? endVoiceMode() : startVoiceMode())}
                 title="Voice conversation"
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full grad-bg text-white ${
+                aria-label="Voice conversation"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white ${
                   listening ? "animate-pulse" : "opacity-90 hover:opacity-100"
                 }`}
               >
@@ -868,7 +838,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 <button
                   onClick={() => stopChat()}
                   title="Stop"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full grad-bg text-white"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-foreground text-white hover:opacity-80"
                 >
                   <Icon.Square className="h-5 w-5" />
                 </button>
@@ -878,7 +848,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   disabled={!canSend}
                   title="Send"
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-colors ${
-                    canSend ? "bg-accent hover:bg-accent-hover" : "bg-[#2563eb]/40"
+                    canSend ? "bg-accent hover:bg-accent-hover" : "bg-accent/40"
                   }`}
                 >
                   <Icon.ArrowUp className="h-5 w-5" />
@@ -921,7 +891,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       {/* Voice mode: onboarding / picker / session */}
       {voiceMode && voiceStage === "onboarding" && (
         <div className="fixed inset-0 z-50 flex flex-col bg-background px-6 py-10">
-          <h2 className="text-center text-3xl font-medium">Chat with voice</h2>
+          <h2 className="text-heading text-center text-foreground">Chat with voice</h2>
           <div className="mx-auto mt-10 w-full max-w-sm space-y-7">
             {[
               ["Just start talking", "Speak naturally — JARVIS listens and answers out loud."],
@@ -929,9 +899,9 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               ["Pick a voice", "Ryan, Sonia, Guy, Aria and more — change it any time."],
             ].map(([title, desc]) => (
               <div key={title} className="flex items-start gap-4">
-                <div className="mt-1.5 h-3 w-3 shrink-0 rounded-full grad-bg" />
+                <div className="mt-1.5 h-3 w-3 shrink-0 rounded-lg bg-accent" />
                 <div>
-                  <p className="text-base font-semibold">{title}</p>
+                  <p className="text-base font-semibold text-foreground">{title}</p>
                   <p className="text-sm leading-5 text-muted">{desc}</p>
                 </div>
               </div>
@@ -955,16 +925,16 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       )}
 
       {voiceMode && voiceStage === "picker" && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center bg-black px-6 py-10">
+        <div className="fixed inset-0 z-50 flex flex-col items-center bg-background px-6 py-10">
           <div className="mt-4 text-center">
-            <p className="text-xl text-white">Choose a voice</p>
-            <p className="text-sm text-white/60">You can change this later.</p>
+            <p className="text-xl text-foreground">Choose a voice</p>
+            <p className="text-sm text-muted">You can change this later.</p>
           </div>
           <div className="mt-10 flex h-20 items-center gap-3">
             {[0, 1, 2, 3].map((n) => (
               <div
                 key={n}
-                className={`w-4 rounded-full bg-white ${listening || speaking ? "eq-bar" : ""}`}
+                className={`w-4 rounded-full bg-foreground ${listening || speaking ? "eq-bar" : ""}`}
                 style={{ height: n === 1 || n === 2 ? "5rem" : "3.5rem", animationDelay: `${n * 0.15}s` }}
               />
             ))}
@@ -974,21 +944,23 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               <button
                 key={v.value}
                 onClick={() => setVoice(v.value)}
-                className={`flex w-full items-center justify-between rounded-[20px] px-5 py-4 text-left ${
-                  voice === v.value ? "bg-white/25" : "bg-white/10 hover:bg-white/15"
+                className={`flex w-full items-center justify-between rounded-2xl border px-5 py-4 text-left ${
+                  voice === v.value
+                    ? "border-foreground bg-surface-hover"
+                    : "border-border bg-background hover:bg-surface-hover"
                 }`}
               >
                 <span>
-                  <span className="block text-base font-semibold text-white">{v.name}</span>
-                  <span className="block text-sm text-white/60">{v.desc}</span>
+                  <span className="block text-base font-semibold text-foreground">{v.name}</span>
+                  <span className="block text-sm text-muted">{v.desc}</span>
                 </span>
-                {voice === v.value && <Icon.Check className="h-5 w-5 text-white" />}
+                {voice === v.value && <Icon.Check className="h-5 w-5 text-foreground" />}
               </button>
             ))}
           </div>
           <button
             onClick={beginVoiceSession}
-            className="mt-auto w-full max-w-sm rounded-2xl bg-white py-4 text-base font-semibold text-black"
+            className="mt-auto w-full max-w-sm rounded-2xl bg-accent py-4 text-base font-semibold text-white hover:bg-accent-hover"
           >
             Confirm
           </button>
@@ -997,18 +969,18 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
       {voiceMode && voiceStage === "session" && (
         <div
-          className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-black px-6 py-10"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-background px-6 py-10"
           onClick={endVoiceMode}
         >
           <div className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
             <LogoTile className="h-7 w-7" />
-            <span className="text-xl font-bold text-white">JARVIS</span>
+            <span className="text-xl font-bold text-foreground">JARVIS</span>
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 setVoiceStage("picker");
               }}
-              className="ml-3 text-sm text-white/60 hover:text-white"
+              className="ml-3 text-sm text-muted hover:text-foreground"
               title="Change voice"
             >
               {VOICES.find((v) => v.value === voice)?.name ?? "Voice"} ▾
@@ -1020,7 +992,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               {[0, 1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="eq-bar w-4 rounded-full bg-white"
+                  className="eq-bar w-4 rounded-full bg-foreground"
                   style={{
                     height: n === 1 || n === 2 ? "7rem" : "5rem",
                     animationDelay: `${n * 0.15}s`,
@@ -1031,7 +1003,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             </div>
             <p
               className={`h-16 max-w-sm text-center text-base leading-6 ${
-                sttError || error ? "text-red-400" : "font-normal text-white"
+                sttError || error ? "font-medium text-foreground" : "font-normal text-foreground"
               }`}
             >
               {sttError
@@ -1058,20 +1030,20 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 e.stopPropagation();
                 toggleMicPaused();
               }}
-              className={`flex h-20 w-20 items-center justify-center rounded-full text-white hover:bg-white/30 ${
-                micPaused ? "bg-white/60 text-black" : "bg-white/20"
+              className={`flex h-20 w-20 items-center justify-center rounded-full hover:bg-surface-hover ${
+                micPaused ? "bg-foreground text-white hover:bg-foreground" : "border border-border bg-surface text-foreground"
               }`}
               title={micPaused ? "Resume microphone" : "Mute microphone"}
             >
               <Icon.Mic className="h-6 w-6" />
             </button>
-            <span className="text-base font-normal text-white/80">Tap anywhere to end</span>
+            <span className="text-base font-normal text-muted">Tap anywhere to end</span>
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 endVoiceMode();
               }}
-              className="flex h-20 w-20 items-center justify-center rounded-full bg-red-500 text-white hover:bg-red-600"
+              className="flex h-20 w-20 items-center justify-center rounded-full bg-foreground text-white hover:opacity-80"
               title="End conversation"
             >
               <Icon.Square className="h-6 w-6" />

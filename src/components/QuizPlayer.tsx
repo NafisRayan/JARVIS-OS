@@ -58,9 +58,9 @@ export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
     const total = quiz.questions.length;
     const perfect = score.right === total;
     return (
-      <div className="flex flex-col items-center gap-5 rounded-[24px] bg-surface p-8 text-center">
+      <div className="flex flex-col items-center gap-5 rounded-2xl border border-border bg-surface p-8 text-center">
         <p className="text-4xl">{perfect ? "🏆" : score.right >= total / 2 ? "👏" : "📚"}</p>
-        <p className="text-xl font-semibold">
+        <p className="text-xl font-semibold text-foreground">
           {score.right} / {total} correct
         </p>
         <p className="text-sm text-muted">
@@ -77,7 +77,7 @@ export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
   }
 
   return (
-    <div className="rounded-[24px] bg-surface p-6">
+    <div className="rounded-2xl border border-border bg-surface p-6">
       {/* progress dashes + score chips */}
       <div className="flex items-center gap-3">
         <div className="flex flex-1 gap-1.5">
@@ -92,15 +92,15 @@ export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
           {index + 1} / {quiz.questions.length}
         </span>
         {score.wrong > 0 && (
-          <span className="rounded-full bg-danger/20 px-2.5 py-0.5 text-xs font-semibold text-danger">✕ {score.wrong}</span>
+          <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-muted">✕ {score.wrong}</span>
         )}
         {score.right > 0 && (
-          <span className="rounded-full bg-success/20 px-2.5 py-0.5 text-xs font-semibold text-success">✓ {score.right}</span>
+          <span className="rounded-full bg-foreground/10 px-2.5 py-0.5 text-xs font-semibold text-foreground">✓ {score.right}</span>
         )}
       </div>
 
       {/* question */}
-      <p className="mt-5 text-base font-medium leading-6">
+      <p className="mt-5 text-base font-medium leading-6 text-foreground">
         <span className="mr-3">{index + 1}.</span>
         {q.question}
       </p>
@@ -110,32 +110,32 @@ export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
         {q.options.map((opt, i) => {
           const isAnswer = i === q.answerIndex;
           const isPicked = picked === i;
-          let cls = "bg-input";
+          let cls = "border-border bg-background hover:bg-surface-hover";
           let ring = "";
           if (answered && isAnswer) {
-            cls = "bg-input"; ring = "ring-1 ring-success";
+            cls = "border-border bg-background"; ring = "ring-2 ring-foreground";
           } else if (answered && isPicked) {
-            ring = "ring-1 ring-danger";
+            cls = "border-border bg-background"; ring = "ring-2 ring-accent";
           }
           return (
             <button
               key={i}
               onClick={() => pick(i)}
               disabled={answered}
-              className={`w-full rounded-[18px] ${cls} ${ring} px-5 py-4 text-left`}
+              className={`w-full rounded-xl border ${cls} ${ring} px-5 py-4 text-left text-foreground`}
             >
               <span className="flex gap-3">
                 <span className="font-semibold">{LETTERS[i]}.</span>
                 <span className="text-base leading-6">{opt}</span>
               </span>
               {answered && isPicked && i !== q.answerIndex && (
-                <span className="mt-3 flex items-start gap-2 text-sm text-danger">
+                <span className="mt-3 flex items-start gap-2 text-sm text-muted">
                   <span>✕</span>
                   <span className="font-medium">Not quite</span>
                 </span>
               )}
               {answered && isAnswer && (
-                <span className="mt-3 flex items-start gap-2 text-sm text-success">
+                <span className="mt-3 flex items-start gap-2 text-sm text-foreground">
                   <span>✓</span>
                   <span className="font-medium">Right answer</span>
                 </span>
@@ -153,14 +153,14 @@ export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
         <button
           onClick={back}
           disabled={index === 0}
-          className="flex-1 rounded-full border border-border py-3 text-sm font-medium text-accent disabled:opacity-40"
+          className="flex-1 rounded-full border border-border py-3 text-sm font-medium text-foreground hover:bg-surface-hover disabled:opacity-40"
         >
           Back
         </button>
         <button
           onClick={next}
           disabled={!answered}
-          className="flex-1 rounded-full bg-accent/60 py-3 text-sm font-medium text-white disabled:opacity-40"
+          className="flex-1 rounded-full bg-accent py-3 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-40"
         >
           {index + 1 >= quiz.questions.length ? "Finish" : "Next"}
         </button>

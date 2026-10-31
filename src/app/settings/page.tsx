@@ -94,13 +94,13 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-8">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold tracking-widest text-accent">SETTINGS</h1>
+        <h1 className="text-heading text-foreground">Settings</h1>
         <Link href="/" className="text-sm text-muted hover:text-foreground">
           ← Back to chat
         </Link>
       </div>
 
-      <section className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+      <section className="space-y-4 rounded-2xl border border-border bg-surface p-6">
         <h2 className="text-sm font-medium text-foreground">AI provider (any OpenAI-compatible API)</h2>
         <label className="block text-xs text-muted">
           Base URL
@@ -108,7 +108,7 @@ export default function SettingsPage() {
             value={s.baseUrl}
             onChange={(e) => patch({ baseUrl: e.target.value })}
             placeholder="https://api.openai.com/v1  ·  https://openrouter.ai/api/v1  ·  http://localhost:11434/v1"
-            className="mt-1 w-full rounded-lg border border-border bg-input px-3 py-2 text-sm outline-none focus:border-accent"
+            className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
           />
         </label>
         <label className="block text-xs text-muted">
@@ -118,13 +118,13 @@ export default function SettingsPage() {
             value={s.apiKey}
             onChange={(e) => patch({ apiKey: e.target.value })}
             placeholder="sk-…"
-            className="mt-1 w-full rounded-lg border border-border bg-input px-3 py-2 text-sm outline-none focus:border-accent"
+            className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
           />
         </label>
         <div className="flex items-center gap-2">
           <button
             onClick={fetchModels}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
+            className="rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
           >
             Fetch /models
           </button>
@@ -136,7 +136,7 @@ export default function SettingsPage() {
             <select
               value={s.model}
               onChange={(e) => patch({ model: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-border bg-input px-3 py-2 text-sm outline-none focus:border-accent"
+              className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
             >
               <option value="">— select a model —</option>
               {models.map((m) => (
@@ -153,7 +153,7 @@ export default function SettingsPage() {
               value={s.model}
               onChange={(e) => patch({ model: e.target.value })}
               placeholder="gpt-4o-mini"
-              className="mt-1 w-full rounded-lg border border-border bg-input px-3 py-2 text-sm outline-none focus:border-accent"
+              className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
             />
           </label>
         )}
@@ -177,14 +177,14 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+      <section className="space-y-4 rounded-2xl border border-border bg-surface p-6">
         <h2 className="text-sm font-medium text-foreground">Voice</h2>
         <label className="block text-xs text-muted">
           TTS voice (Edge neural voices, free)
           <select
             value={s.ttsVoice}
             onChange={(e) => patch({ ttsVoice: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border bg-input px-3 py-2 text-sm outline-none focus:border-accent"
+            className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
           >
             {VOICE_OPTIONS.map((v) => (
               <option key={v.value} value={v.value}>
@@ -201,22 +201,22 @@ export default function SettingsPage() {
             value={s.sttApiKey}
             onChange={(e) => patch({ sttApiKey: e.target.value })}
             placeholder="gsk_..."
-            className="mt-1 w-full rounded-lg border border-border bg-input px-3 py-2 text-sm outline-none focus:border-accent"
+            className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
           />
         </label>
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+      <section className="space-y-4 rounded-2xl border border-border bg-surface p-6">
         <h2 className="text-sm font-medium text-foreground">News feeds (RSS, one per line)</h2>
         <textarea
           value={s.rssFeeds.join("\n")}
           onChange={(e) => patch({ rssFeeds: e.target.value.split("\n") })}
           rows={5}
-          className="w-full rounded-lg border border-border bg-input px-3 py-2 font-mono text-xs outline-none focus:border-accent"
+          className="w-full rounded-xl border border-border bg-input px-3 py-2 font-mono text-xs outline-none focus:border-foreground"
         />
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-border bg-surface p-5">
+      <section className="space-y-3 rounded-2xl border border-border bg-surface p-6">
         <h2 className="text-sm font-medium text-foreground">Gmail</h2>
         <p className="text-xs text-muted">
           {gmailStatus === "connected" && "Connected ✓ — JARVIS can read your inbox and create drafts."}

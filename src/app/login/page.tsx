@@ -31,11 +31,11 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center p-6">
       <form
         onSubmit={submit}
-        className="w-full max-w-sm space-y-4 rounded-3xl bg-surface p-8"
+        className="w-full max-w-sm space-y-4 rounded-3xl border border-border bg-surface p-8"
       >
         <div className="flex items-center justify-center gap-3">
-          <div className="grad-bg h-8 w-8 rounded-[6px]" />
-          <h1 className="text-center text-2xl font-bold">JARVIS</h1>
+          <div className="h-8 w-8 rounded-lg bg-accent" />
+          <h1 className="text-display text-center text-foreground">JARVIS</h1>
         </div>
         <p className="text-center text-sm text-muted">Identify yourself to continue</p>
         <input
@@ -44,13 +44,13 @@ export default function LoginPage() {
           onChange={(e) => setPassphrase(e.target.value)}
           placeholder="Passphrase"
           autoFocus
-          className="w-full rounded-2xl border border-border bg-input px-4 py-2.5 text-sm outline-none focus:border-accent"
+          className="w-full rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-foreground"
         />
-        {error && <p className="text-sm text-red-400">{error}</p>}
+        {error && <p className="text-sm font-medium text-foreground">✕ {error}</p>}
         <button
           type="submit"
           disabled={busy || !passphrase}
-          className="w-full rounded-full bg-accent py-2.5 text-sm font-medium text-white hover:bg-accent-hover"
+          className="w-full rounded-full bg-accent py-3 text-sm font-medium text-white hover:bg-accent-hover"
         >
           {busy ? "Verifying…" : "Enter"}
         </button>

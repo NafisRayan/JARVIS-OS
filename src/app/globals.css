@@ -1,54 +1,30 @@
 @import "tailwindcss";
 
-/* Figma design-system tokens (light default, .dark on <html> switches). */
+/*
+ * OpenAI design system (design.md) — light interface.
+ * Primary #8e8ea0 · on-primary #ffffff · text #8e8ea0 · critical text #000000
+ * system-ui stack · 8px spacing grid · 5px radius universal · 400ms ease
+ */
 :root {
-  --background: #ffffff;      /* BG base */
-  --surface: #f9fafb;         /* BG EL 1 */
-  --surface-hover: #f3f4f6;   /* BG EL 2 */
-  --sidebar: #f9fafb;
-  --bubble: #ffffff;          /* user bubble: white + #E5E7EB outline */
-  --foreground: #111827;      /* text base */
-  --foreground-muted: #6b7280;/* text sec */
-  --border: #e5e7eb;          /* BG EL 3 / separators */
-  --input: #f9fafb;
-  --accent: #2563eb;          /* primary base */
-  --accent-hover: #1d4ed8;    /* primary dark */
-  --accent-soft: #bfdbfe;     /* primary light */
-  --success: #10b981;
-  --danger: #ef4444;
-  --warning: #f59e0b;
-  --info: #3b82f6;
-  --grad-from: #1e40af;
-  --grad-to: #8b5cf6;
-}
-
-.dark {
-  --background: #000000;      /* pure black, per mockups */
-  --surface: #1e1f20;         /* composer / cards */
-  --surface-hover: #2a2b2d;
-  --sidebar: #1e1f20;
-  --bubble: #333537;          /* user bubble */
-  --foreground: #f9fafb;      /* text base */
-  --foreground-muted: #d1d5db;/* text sec 1 */
-  --border: #3c4043;
-  --input: #1e1f20;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-soft: #1e3a5f;
-  --success: #10b981;
-  --danger: #ef4444;
-  --warning: #fbbf24;
-  --info: #60a5fa;
-  --grad-from: #1e40af;
-  --grad-to: #8b5cf6;
+  --background: #ffffff;
+  --surface: #f7f7f8;         /* primary tinted surface (≈6% over white) */
+  --surface-hover: #ececee;   /* ≈13% tint, hover value shift */
+  --foreground: #000000;      /* critical text — black, 21:1 on white */
+  --foreground-muted: #8e8ea0;/* design "text" token — secondary text */
+  --border: #e4e4e8;          /* ≈19% tint separators */
+  --input: #ffffff;
+  --accent: #8e8ea0;          /* primary */
+  --accent-hover: #79798c;    /* value shift of primary, no new hue */
+  --accent-soft: #ececf0;
+  --success: #000000;         /* monochrome system: intensity over hue */
+  --danger: #8e8ea0;
+  --warning: #62626f;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-surface-hover: var(--surface-hover);
-  --color-sidebar: var(--sidebar);
-  --color-bubble: var(--bubble);
   --color-foreground: var(--foreground);
   --color-muted: var(--foreground-muted);
   --color-border: var(--border);
@@ -59,8 +35,37 @@
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
-  --color-info: var(--info);
-  --font-sans: var(--font-jakarta);
+
+  --font-sans: system-ui, sans-serif;
+
+  /* Generous, smooth radius scale. */
+  --radius-sm: 5px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-3xl: 32px;
+
+  /* Uniform motion: every transition is 400ms ease. */
+  --default-transition-duration: 400ms;
+  --default-transition-timing-function: ease;
+}
+
+/* Type scale from the design tokens. */
+@utility text-display {
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+@utility text-heading {
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+@utility text-body {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
 }
 
 html,
@@ -70,12 +75,35 @@ body {
 
 body {
   background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-jakarta), system-ui, sans-serif;
+  color: var(--foreground-muted); /* default text = design "text" token */
+  font-family: system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
-.grad-bg {
-  background: linear-gradient(135deg, var(--grad-from) 0%, var(--grad-to) 100%);
+@layer base {
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition:
+      background-color 400ms ease,
+      border-color 400ms ease,
+      color 400ms ease,
+      opacity 400ms ease;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--foreground);
+  }
+
+  /* 2px focus indicator, 2px offset, high-visibility black. */
+  :focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
 }
 
 @keyframes eq {
@@ -88,7 +116,7 @@ body {
   }
 }
 .eq-bar {
-  animation: eq 0.9s ease-in-out infinite;
+  animation: eq 0.9s ease infinite;
   transform-origin: center;
 }
 
@@ -101,7 +129,7 @@ textarea {
 }
 ::-webkit-scrollbar-thumb {
   background: var(--border);
-  border-radius: 8px;
+  border-radius: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
