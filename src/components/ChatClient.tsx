@@ -541,7 +541,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       )}
       {sidebar}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
         {/* Top bar: hamburger, model, compose — per mockups */}
         <header className="flex items-center justify-between px-4 py-3 md:px-6">
           <div className="flex items-center gap-2">
@@ -571,7 +571,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         </header>
 
         {empty ? (
-          <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 pb-6">
+          <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 pb-40">
             <p className="text-base text-foreground">{greeting}, sir</p>
             <h2 className="text-heading mb-6 mt-2 text-foreground">
               What can I help with?
@@ -614,7 +614,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             </div>
           </main>
         ) : (
-          <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-y-auto px-4 pb-4 pt-2 md:px-6">
+          <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-y-auto px-4 pb-44 pt-2 md:px-6">
             {messages.map((m) => {
               const text = firstText(m);
               const quizPart =
@@ -793,9 +793,9 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           </main>
         )}
 
-        {/* Composer */}
-        <div className="px-4 pb-4 md:px-6">
-          <div className="mx-auto w-full max-w-3xl">
+        {/* Composer — floating over the transcript */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-4">
+          <div className="pointer-events-auto w-full max-w-3xl">
             {imageB64 && (
               <p className="mb-2 text-sm font-medium text-muted">Image attached ✓</p>
             )}
@@ -855,7 +855,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 </button>
               )}
             </div>
-            <p className="mt-2 text-center text-xs font-medium text-muted">
+            <p className="mx-auto mt-2 w-fit rounded-full bg-background px-3 py-1 text-center text-xs font-medium text-muted">
               JARVIS can make mistakes. Draft-only email — it never sends.
             </p>
           </div>
