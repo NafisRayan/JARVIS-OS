@@ -43,6 +43,33 @@ export async function POST(request: Request) {
   return result.toUIMessageStreamResponse({
     originalMessages: messages,
     generateMessageId: () => crypto.randomUUID(),
+    // The SDK masks provider errors by default ("An error occurred."); pass the
+    // real cause through so failures like OpenRouter 429s are actionable.
+    onError: (error: unknown) => {
+      const err = error as {
+        message?: string;
+        lastError?: { statusCode?: number; responseBody?: string; message?: string };
+        errors?: Array<{ statusCode?: number; responseBody?: string }>;
+      };
+      const last = err.lastError ?? err.errors?.[err.errors.length - 1];
+      let detail = last?.responseBody ?? "";
+      try {
+        const parsed = JSON.parse(detail);
+        detail = parsed?.error?.metadata?.raw ?? parsed?.error?.message ?? detail;
+      } catch {
+        // not JSON — keep raw body
+      }
+      if (last?.statusCode === 429 || /429|rate.?limit/i.test(detail)) {
+        return `The model provider is rate-limited right now: ${detail.slice(0, 180)}`;
+      }
+      if (last?.statusCode === 401 || /401|invalid api key/i.test(detail)) {
+        return "The provider rejected the API key. Check it in Settings.";
+      }
+      if (/vision|image|unsupported|multimodal/i.test(detail)) {
+        return "The current model rejected the image. Pick a vision-capable model in Settings.";
+      }
+      return [err.message, detail].filter(Boolean).join(" — ").slice(0, 300);
+    },
     onEnd: ({ messages: updated }) => {
       // Fire-and-forget persistence of the final UI messages.
       void saveChat(updated).catch(() => {});

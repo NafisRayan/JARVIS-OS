@@ -84,6 +84,8 @@ const Icon = {
   Idea: (p: IconProps) => Sym("lightbulb", p),
   Panel: (p: IconProps) => Sym("left_panel_close", p),
   ChevronDown: (p: IconProps) => Sym("arrow_drop_down", p),
+  Share: (p: IconProps) => Sym("share", p),
+  Upload: (p: IconProps) => Sym("add_photo_alternate", p),
   /* Brand spark stays a generic mark — the reference's logo itself is proprietary. */
   Spark: (p: { className?: string }) => (
     <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
@@ -95,6 +97,77 @@ const Icon = {
 /* Spark mark — brand and assistant avatar. */
 function LogoTile({ className }: { className?: string }) {
   return <Icon.Spark className={`shrink-0 text-link ${className ?? "h-6 w-6"}`} />;
+}
+
+/* Searchable model picker, mirroring the reference's model dropdown. */
+function ModelMenu({
+  current,
+  onSelect,
+  align,
+}: {
+  current: string;
+  onSelect: (m: string) => void;
+  align: "left" | "right";
+}) {
+  const [query, setQuery] = useState("");
+  const [models, setModels] = useState<string[] | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    fetch("/api/models")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d?.models)) setModels(d.models);
+        else setError(typeof d?.error === "string" ? d.error : "Could not load models");
+      })
+      .catch(() => setError("Could not load models"));
+  }, []);
+
+  const filtered = (models ?? []).filter((m) =>
+    m.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+
+  return (
+    <div
+      className={`menu-elevated absolute z-30 w-72 rounded-2xl border border-border bg-surface p-2 ${
+        align === "right" ? "bottom-full right-0 mb-2" : "left-0 top-full mt-2"
+      }`}
+    >
+      <input
+        autoFocus
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search models…"
+        className="w-full rounded-xl border border-border bg-input px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted focus:border-link"
+      />
+      <div className="mt-1 max-h-64 overflow-y-auto">
+        {models === null && !error && (
+          <p className="px-3 py-2 text-sm text-muted">Loading models…</p>
+        )}
+        {error && <p className="px-3 py-2 text-sm text-muted">{error} — set it in Settings.</p>}
+        {models !== null && filtered.length === 0 && (
+          <p className="px-3 py-2 text-sm text-muted">No models match “{query}”</p>
+        )}
+        {filtered.map((m) => (
+          <button
+            key={m}
+            onClick={() => onSelect(m)}
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
+          >
+            <Icon.Check className={`h-4 w-4 shrink-0 ${m === current ? "text-link" : "opacity-0"}`} />
+            <span className="truncate">{m}</span>
+          </button>
+        ))}
+      </div>
+      <Link
+        href="/settings"
+        className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground hover:bg-surface-hover"
+      >
+        <Icon.Settings className="h-4 w-4 text-muted" />
+        Change provider in Settings
+      </Link>
+    </div>
+  );
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -148,11 +221,24 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
   const visionCapable = bootstrap.visionCapable;
-  const model = bootstrap.model;
+  const [model, setModel] = useState(bootstrap.model);
+
+  const selectModel = useCallback((m: string) => {
+    setModel(m);
+    setModelMenuOpen(false);
+    fetch("/api/models", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: m }),
+    }).catch(() => {});
+  }, []);
   const [imageB64, setImageB64] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [followups, setFollowups] = useState<string[]>([]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<string | null>(null);
   const [speakingIdx, setSpeakingIdx] = useState<string | null>(null);
   const [ratings, setRatings] = useState<Record<string, "up" | "down">>({});
@@ -400,6 +486,51 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
   const canSend = input.trim().length > 0 && !streaming;
 
+  // Suggested follow-ups: fetched once a reply finishes, cleared on new input.
+  useEffect(() => {
+    if (streaming) return;
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== "assistant") {
+      setFollowups([]);
+      return;
+    }
+    const text = firstText(last).trim();
+    if (!text) {
+      setFollowups([]);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      fetch("/api/followups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reply: text }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!cancelled && Array.isArray(d?.suggestions) && d.suggestions.length) {
+            setFollowups(d.suggestions);
+          }
+        })
+        .catch(() => {});
+    }, 500);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [streaming, messages]);
+
+  const shareChat = useCallback(() => {
+    const text = messages
+      .map((m) => `${m.role === "user" ? "You" : "JARVIS"}: ${firstText(m)}`)
+      .join("\n\n");
+    if (navigator.share) {
+      navigator.share({ title: "JARVIS conversation", text }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+  }, [messages]);
+
   const imageAttached = imageB64 ? (
     <p className="mb-2 text-sm font-medium text-muted">Image attached ✓</p>
   ) : null;
@@ -407,13 +538,50 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const composerPill = (
     <div className="flex items-center gap-2 rounded-[28px] bg-surface px-2 py-2">
       {visionCapable ? (
-        <button
-          onClick={openCamera}
-          title="Share camera"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
-        >
-          <Icon.Plus className="h-6 w-6" />
-        </button>
+        <div className="relative">
+          <button
+            onClick={() => setAttachMenuOpen((o) => !o)}
+            title="Add photos"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
+          >
+            <Icon.Plus className="h-6 w-6" />
+          </button>
+          {attachMenuOpen && (
+            <div className="menu-elevated absolute bottom-full left-0 z-30 mb-2 w-56 rounded-2xl border border-border bg-surface p-2">
+              <button
+                onClick={() => {
+                  setAttachMenuOpen(false);
+                  fileInputRef.current?.click();
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
+              >
+                <Icon.Upload className="h-5 w-5 text-muted" />
+                Upload photo
+              </button>
+              <button
+                onClick={() => {
+                  setAttachMenuOpen(false);
+                  openCamera();
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
+              >
+                <Icon.Camera className="h-5 w-5 text-muted" />
+                Take a photo
+              </button>
+            </div>
+          )}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void onPickImage(f);
+              e.target.value = "";
+            }}
+          />
+        </div>
       ) : (
         <span className="w-2" />
       )}
@@ -440,21 +608,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <Icon.ChevronDown className="h-4 w-4" />
         </button>
         {modelMenuOpen && (
-          <div className="absolute bottom-full right-0 z-30 mb-2 w-64 rounded-2xl border border-border bg-surface p-2">
-            <p className="px-3 pb-1 pt-2 text-xs text-muted">Active model</p>
-            <p className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground">
-              <Icon.Check className="h-4 w-4 shrink-0 text-link" />
-              <span className="truncate">{model || "Not configured"}</span>
-            </p>
-            <Link
-              href="/settings"
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground hover:bg-surface-hover"
-              onClick={() => setModelMenuOpen(false)}
-            >
-              <Icon.Settings className="h-4 w-4 text-muted" />
-              Change in Settings
-            </Link>
-          </div>
+          <ModelMenu current={model} onSelect={selectModel} align="right" />
         )}
       </div>
       <button
@@ -594,34 +748,38 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 <Icon.ChevronDown className="h-4 w-4 text-muted" />
               </button>
               {modelMenuOpen && (
-                <div className="absolute left-0 top-full z-30 mt-2 w-64 rounded-2xl border border-border bg-surface p-2">
-                  <p className="px-3 pb-1 pt-2 text-xs text-muted">Active model</p>
-                  <p className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground">
-                    <Icon.Check className="h-4 w-4 shrink-0 text-link" />
-                    <span className="truncate">{model || "Not configured"}</span>
-                  </p>
-                  <Link
-                    href="/settings"
-                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground hover:bg-surface-hover"
-                    onClick={() => setModelMenuOpen(false)}
-                  >
-                    <Icon.Settings className="h-4 w-4 text-muted" />
-                    Change in Settings
-                  </Link>
-                </div>
+                <ModelMenu current={model} onSelect={selectModel} align="left" />
               )}
             </div>
           </div>
-          <button
-            onClick={() => {
-              setMessages([]);
-              setError("");
-            }}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
-            title="New chat"
-          >
-            <Icon.Compose className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            {messages.length > 0 && (
+              <button
+                onClick={shareChat}
+                className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
+                title="Share conversation"
+              >
+                <Icon.Share className="h-5 w-5" />
+              </button>
+            )}
+            <button
+              onClick={() => {
+                setMessages([]);
+                setError("");
+              }}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
+              title="New chat"
+            >
+              <Icon.Compose className="h-5 w-5" />
+            </button>
+            <Link
+              href="/settings"
+              className="ml-1 flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-sm font-medium text-on-accent-soft"
+              title="Settings & help"
+            >
+              J
+            </Link>
+          </div>
         </header>
 
         {empty ? (
@@ -743,9 +901,9 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     <div className="text-body text-foreground [&_a]:font-medium [&_a]:text-muted [&_a]:underline [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:font-semibold [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-6">
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
                     </div>
-                  ) : (
+                  ) : isLastAssistant && streaming ? (
                     <LogoTile className="h-6 w-6 animate-pulse" />
-                  )}
+                  ) : null}
                   {sources.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2">
                       {sources.slice(0, 3).map((src) => (
@@ -811,6 +969,22 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 </div>
               );
             })}
+            {followups.length > 0 && !streaming && (
+              <div className="flex flex-wrap gap-2 pt-2">
+                {followups.map((f) => (
+                  <button
+                    key={f}
+                    onClick={() => {
+                      setFollowups([]);
+                      send(f);
+                    }}
+                    className="rounded-full border border-border px-4 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+            )}
             {interim && (
               <div className="flex justify-end">
                 <div className="max-w-[85%] rounded-[24px] bg-bubble px-5 py-4 text-base italic leading-6 text-muted">

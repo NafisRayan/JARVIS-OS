@@ -1,5 +1,15 @@
 import { NextResponse } from "next/server";
-import { getSettings } from "@/lib/settings";
+import { getSettings, updateSettings } from "@/lib/settings";
+
+/* Sets the active model. */
+export async function PATCH(request: Request) {
+  const body = (await request.json().catch(() => null)) as { model?: string } | null;
+  if (typeof body?.model !== "string" || !body.model.trim()) {
+    return NextResponse.json({ error: "model is required" }, { status: 400 });
+  }
+  const updated = await updateSettings({ model: body.model.trim() });
+  return NextResponse.json({ model: updated.model });
+}
 
 /* Lists models from the user's OpenAI-compatible provider. */
 export async function GET(request: Request) {
