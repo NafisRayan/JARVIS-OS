@@ -236,7 +236,7 @@ export default function SettingsPage() {
         )}
       </section>
 
-      <div className="sticky bottom-4 flex items-center gap-3">
+      <div className="flex items-center gap-3 pb-2">
         <button
           onClick={save}
           disabled={saving}
