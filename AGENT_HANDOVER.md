@@ -1,5 +1,9 @@
 # AGENT HANDOVER — JARVIS Assistant
 
+**Update 2026-10-31c — Figma design system applied (a6a4ef1).** UI tokens/components now follow the user's Figma export: Plus Jakarta Sans, light/dark palettes (light #FFF/#F9FAFB/#F3F4F6, dark #0F1419/#1A1F2E/#252B3B, primary #2563EB, gradient 135deg #1E40AF→#8B5CF6), gradient logo tile, user bubbles white+outline (pill/r18), assistant actions (copy/thumbs/regenerate), composer r24 blue-glow, mic listening ring. `devIndicators: false` because the Next dev overlay intercepted Enter (reload) in the composer.
+
+**Incident note:** a workspace cleanup wiped `node_modules/`, `.env.local`, and `data/` (all untracked). All restored except: **the user's AI-provider settings in Neon were overwritten to empty during testing — user must re-enter base URL/API key/model in Settings.** `src/db/index.ts` now mkdirs the PGlite parent dir (fresh-clone bug).
+
 **Update 2026-10-31b — DB migrated to Neon Postgres (user decision, commit 6253545).** The Turso/libsql setup is GONE; do not reintroduce it. Current stack: `postgres-js` driver + `drizzle-orm/pg-core` schema; `DATABASE_URL` selects the backend:
 - **Neon URL** (`postgresql://…-pooler…neon.tech…?sslmode=require`) → Neon/Vercel prod. Pooled string + `max:1, prepare:false` are deliberate (pooler-safe).
 - **unset** locally → embedded real Postgres (PGlite) persisted to `./data/pg` (zero-setup dev preserved).
