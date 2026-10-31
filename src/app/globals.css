@@ -78,6 +78,20 @@ body {
   background: linear-gradient(135deg, var(--grad-from) 0%, var(--grad-to) 100%);
 }
 
+@keyframes eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.eq-bar {
+  animation: eq 0.9s ease-in-out infinite;
+  transform-origin: center;
+}
+
 textarea {
   field-sizing: content;
 }

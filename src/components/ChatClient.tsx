@@ -160,10 +160,10 @@ function statusLabel(tool: string): string {
 }
 
 const SUGGESTIONS = [
-  { icon: Icon.News, title: "What's in the news", prompt: "JARVIS, give me the latest news headlines" },
-  { icon: Icon.List, title: "Show my to-do list", prompt: "JARVIS, what is on my todo list?" },
-  { icon: Icon.Calendar, title: "My schedule", prompt: "JARVIS, what events do I have coming up?" },
-  { icon: Icon.Mail, title: "Check my email", prompt: "JARVIS, check my recent emails" },
+  { icon: Icon.News, title: "Latest news", subtitle: "headlines from around the world", prompt: "JARVIS, give me the latest news headlines" },
+  { icon: Icon.List, title: "My to-do list", subtitle: "what's left to get done", prompt: "JARVIS, what is on my todo list?" },
+  { icon: Icon.Calendar, title: "My schedule", subtitle: "upcoming events and meetings", prompt: "JARVIS, what events do I have coming up?" },
+  { icon: Icon.Mail, title: "Check my email", subtitle: "recent inbox activity", prompt: "JARVIS, check my recent emails" },
 ];
 
 function timeGreeting() {
@@ -187,9 +187,11 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const [dark, setDark] = useState(true);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [ratings, setRatings] = useState<Record<number, "up" | "down">>({});
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [micPaused, setMicPaused] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const greetedRef = useRef(false);
-  const { speak, muted, setMuted, speaking } = useVoiceOut();
+  const { speak, stop: stopSpeech, muted, setMuted, speaking } = useVoiceOut();
   const { listening, supported, interim, start, stop } = useSpeechInput((text) =>
     send(text),
   );
@@ -338,6 +340,37 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       return next;
     });
   }, []);
+
+  const startVoiceMode = useCallback(() => {
+    setMicPaused(false);
+    setVoiceMode(true);
+    if (supported) start();
+  }, [start, supported]);
+
+  const endVoiceMode = useCallback(() => {
+    setVoiceMode(false);
+    setMicPaused(false);
+    stop();
+    stopSpeech();
+  }, [stop, stopSpeech]);
+
+  const toggleMicPaused = useCallback(() => {
+    setMicPaused((p) => {
+      if (p) start();
+      else stop();
+      return !p;
+    });
+  }, [start, stop]);
+
+  // Hands-free loop: after JARVIS finishes speaking (and the mic isn't paused),
+  // start listening again until the user ends the session.
+  useEffect(() => {
+    if (!voiceMode || !supported || micPaused || streaming || listening || speaking) return;
+    const t = setTimeout(() => {
+      if (voiceMode && !micPaused) start();
+    }, 500);
+    return () => clearTimeout(t);
+  }, [voiceMode, supported, micPaused, streaming, listening, speaking, start]);
 
   const regenerate = useCallback(
     (assistantIdx: number) => {
@@ -489,10 +522,10 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   key={s.title}
                   onClick={() => send(s.prompt)}
                   disabled={streaming}
-                  className="flex h-36 flex-col justify-between rounded-[18px] bg-surface p-5 text-left hover:bg-surface-hover disabled:opacity-50"
+                  className="flex flex-col items-start gap-0.5 rounded-2xl bg-surface px-4 py-3 text-left hover:bg-surface-hover disabled:opacity-50"
                 >
-                  <span className="text-base font-medium text-foreground">{s.title}</span>
-                  <s.icon className="h-6 w-6 self-end text-muted" />
+                  <span className="text-base font-medium leading-5 text-foreground">{s.title}</span>
+                  <span className="text-base font-normal leading-5 text-muted">{s.subtitle}</span>
                 </button>
               ))}
             </div>
@@ -501,22 +534,25 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-y-auto px-4 pb-4 pt-2 md:px-6">
             {messages.map((m, i) =>
               m.role === "user" ? (
-                <div key={i} className="flex justify-end">
-                  <div
-                    className={`max-w-[85%] whitespace-pre-wrap border border-border bg-bubble px-5 py-[15px] text-base font-medium leading-6 ${
-                      m.content.length > 60 || m.content.includes("\n")
-                        ? "rounded-[18px]"
-                        : "rounded-full"
-                    }`}
-                  >
-                    {m.content}
+                <div key={i} className="flex items-start gap-3">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-white">
+                    N
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-base font-medium leading-5">You</p>
+                    <p className="whitespace-pre-wrap text-base font-normal leading-7">
+                      {m.content}
+                    </p>
                   </div>
                 </div>
               ) : (
-                <div key={i} className="flex gap-4">
-                  <LogoTile className="mt-0.5 h-6 w-6" />
+                <div key={i} className="flex items-start gap-3">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground">
+                    <div className="grad-bg h-3.5 w-3.5 rounded-[3px]" />
+                  </div>
                   <div className="min-w-0 flex-1">
-                    <p className="whitespace-pre-wrap text-base font-medium leading-6">
+                    <p className="text-base font-medium leading-5">JARVIS</p>
+                    <p className="whitespace-pre-wrap text-base font-normal leading-7">
                       {m.content || "…"}
                     </p>
                     {m.content && (
@@ -557,9 +593,13 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               ),
             )}
             {interim && (
-              <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-[18px] border border-dashed border-border bg-bubble/60 px-5 py-[15px] text-base font-medium italic leading-6 text-muted">
-                  {interim}
+              <div className="flex items-start gap-3">
+                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-white">
+                  N
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-medium leading-5">You</p>
+                  <p className="text-base font-normal italic leading-7 text-muted">{interim}</p>
                 </div>
               </div>
             )}
@@ -580,11 +620,25 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
         {/* Composer */}
         <div className="px-4 pb-4 md:px-6">
-          <div className="mx-auto w-full max-w-3xl">
-            {imageB64 && (
-              <p className="mb-2 text-sm font-medium text-muted">Image attached ✓</p>
+          <div className="mx-auto flex w-full max-w-3xl items-center gap-2.5">
+            {visionCapable && (
+              <label
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface-hover text-foreground hover:bg-border"
+                title="Attach image"
+              >
+                <Icon.Plus className="h-5 w-5" />
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) onPickImage(f);
+                  }}
+                />
+              </label>
             )}
-            <div className="rounded-[24px] bg-surface p-4 shadow-[0px_-2px_10px_3px_rgba(37,99,235,0.25)]">
+            <div className="flex min-w-0 flex-1 items-center gap-1 rounded-[32px] border border-border bg-surface px-4 py-2">
               <textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -595,71 +649,111 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   }
                 }}
                 rows={1}
-                placeholder={listening ? "Listening…" : "Chat with AI..."}
-                className="max-h-40 w-full resize-none bg-transparent px-2 text-lg font-medium leading-7 outline-none placeholder:text-muted"
+                placeholder={listening ? "Listening…" : "Message"}
+                className="max-h-40 min-w-0 flex-1 resize-none bg-transparent py-1 text-base font-normal leading-6 outline-none caret-accent placeholder:text-muted"
               />
-              <div className="mt-2 flex items-center justify-between">
-                {visionCapable ? (
-                  <label
-                    className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-border text-foreground hover:bg-surface-hover"
-                    title="Attach image"
-                  >
-                    <Icon.Paperclip className="h-5 w-5" />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) onPickImage(f);
-                      }}
-                    />
-                  </label>
-                ) : (
-                  <span />
-                )}
-                <div className="flex items-center gap-2.5">
-                  <button
-                    onClick={() => (listening ? stop() : start())}
-                    disabled={!supported || streaming}
-                    title={supported ? "Talk to JARVIS" : "Speech recognition not supported in this browser"}
-                    className={`flex h-11 w-11 items-center justify-center rounded-full ${
-                      listening
-                        ? "bg-accent-soft ring-4 ring-accent/50 text-foreground"
-                        : "text-foreground hover:bg-surface-hover disabled:opacity-40"
-                    }`}
-                  >
-                    <Icon.Mic className="h-6 w-6" />
-                  </button>
-                  {streaming ? (
-                    <button
-                      onClick={() => setStreaming(false)}
-                      title="Stop"
-                      className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-soft/60 text-accent"
-                    >
-                      <Icon.Square className="h-5 w-5" />
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => send(input, imageB64)}
-                      disabled={!canSend}
-                      title="Send"
-                      className={`flex h-11 w-11 items-center justify-center rounded-full text-white transition-colors ${
-                        canSend ? "bg-accent hover:bg-accent-hover" : "bg-accent/40"
-                      }`}
-                    >
-                      <Icon.ArrowUp className="h-6 w-6" />
-                    </button>
-                  )}
-                </div>
-              </div>
+              <button
+                onClick={() => (voiceMode ? endVoiceMode() : startVoiceMode())}
+                title="Start voice conversation"
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                  listening ? "animate-pulse text-accent" : "text-muted hover:text-foreground"
+                }`}
+              >
+                <Icon.Mic className="h-5 w-5" />
+              </button>
             </div>
-            <p className="mt-2 text-center text-xs font-medium text-muted">
-              JARVIS can make mistakes. Draft-only email — it never sends.
-            </p>
+            {streaming ? (
+              <button
+                onClick={() => setStreaming(false)}
+                title="Stop"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-hover text-foreground"
+              >
+                <Icon.Square className="h-5 w-5" />
+              </button>
+            ) : (
+              <button
+                onClick={() => send(input, imageB64)}
+                disabled={!canSend}
+                title="Send"
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${
+                  canSend ? "bg-foreground text-background hover:opacity-80" : "bg-surface-hover text-muted"
+                }`}
+              >
+                <Icon.ArrowUp className="h-5 w-5" />
+              </button>
+            )}
           </div>
+          <p className="mt-2 text-center text-xs font-medium text-muted">
+            JARVIS can make mistakes. Draft-only email — it never sends.
+          </p>
         </div>
       </div>
+
+      {/* 1-1 voice conversation overlay */}
+      {voiceMode && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-black px-6 py-10"
+          onClick={endVoiceMode}
+        >
+          <div className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
+            <LogoTile className="h-7 w-7" />
+            <span className="text-xl font-bold text-white">JARVIS</span>
+          </div>
+
+          <div className="flex flex-col items-center gap-10" onClick={(e) => e.stopPropagation()}>
+            <div className="flex h-28 items-center gap-3">
+              {[0, 1, 2, 3].map((n) => (
+                <div
+                  key={n}
+                  className={`w-4 rounded-full bg-white ${listening || speaking ? "eq-bar" : ""}`}
+                  style={{
+                    height: n === 1 || n === 2 ? "7rem" : "5rem",
+                    animationDelay: `${n * 0.15}s`,
+                  }}
+                />
+              ))}
+            </div>
+            <p className="h-10 max-w-xs text-center text-base font-normal leading-5 text-white">
+              {interim
+                || (listening
+                  ? "I'm listening, sir…"
+                  : speaking
+                    ? "One moment, sir…"
+                    : micPaused
+                      ? "Microphone paused."
+                      : supported
+                        ? ""
+                        : "Speech recognition is unavailable here — replies will still be spoken aloud.")}
+            </p>
+          </div>
+
+          <div className="flex w-full items-center justify-between">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleMicPaused();
+              }}
+              className={`flex h-20 w-20 items-center justify-center rounded-full text-white hover:bg-white/30 ${
+                micPaused ? "bg-white/60 text-black" : "bg-white/20"
+              }`}
+              title={micPaused ? "Resume microphone" : "Mute microphone"}
+            >
+              <Icon.Mic className="h-6 w-6" />
+            </button>
+            <span className="text-base font-normal text-white/80">Tap anywhere to end</span>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                endVoiceMode();
+              }}
+              className="flex h-20 w-20 items-center justify-center rounded-full bg-red-500 text-white hover:bg-red-600"
+              title="End conversation"
+            >
+              <Icon.Square className="h-6 w-6" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
