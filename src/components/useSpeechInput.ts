@@ -16,7 +16,7 @@ type SpeechRecognitionLike = {
   stop: () => void;
   onresult: ((event: { results: ArrayLike<RecognitionResult> }) => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
 };
 
 function createRecognition(): SpeechRecognitionLike | null {
@@ -37,6 +37,7 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
   const [listening, setListening] = useState(false);
   const [supported, setSupported] = useState(true);
   const [interim, setInterim] = useState("");
+  const [error, setError] = useState("");
   const recRef = useRef<SpeechRecognitionLike | null>(null);
   const finalRef = useRef("");
 
@@ -45,8 +46,12 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
   }, []);
 
   const start = useCallback(() => {
+    setError("");
     const rec = createRecognition();
-    if (!rec) return;
+    if (!rec) {
+      setError("This browser has no speech recognition. Use Chrome or Edge, or type instead.");
+      return;
+    }
     recRef.current = rec;
     finalRef.current = "";
     setInterim("");
@@ -67,12 +72,27 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
       const text = finalRef.current.trim();
       if (text) onFinalTranscript(text);
     };
-    rec.onerror = () => {
+    rec.onerror = (event: unknown) => {
       setListening(false);
       setInterim("");
+      const code = (event as { error?: string } | undefined)?.error ?? "unknown";
+      const messages: Record<string, string> = {
+        "not-allowed": "Microphone blocked — allow mic access for this site, then tap the mic again.",
+        "service-not-allowed": "Speech service blocked — allow mic access in browser settings.",
+        "no-speech": "I didn't catch that — tap the mic and speak again.",
+        network: "Speech recognition needs an internet connection.",
+        "audio-capture": "No microphone found on this device.",
+        aborted: "",
+      };
+      setError(messages[code] ?? `Speech recognition error: ${code}`);
     };
     setListening(true);
-    rec.start();
+    try {
+      rec.start();
+    } catch {
+      setListening(false);
+      setError("Could not start the microphone — is another app using it?");
+    }
   }, [onFinalTranscript]);
 
   const stop = useCallback(() => {
@@ -80,5 +100,5 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
     setListening(false);
   }, []);
 
-  return { listening, supported, interim, start, stop };
+  return { listening, supported, interim, error, start, stop };
 }

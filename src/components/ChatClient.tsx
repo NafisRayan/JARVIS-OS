@@ -228,7 +228,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const greetedRef = useRef(false);
   const { speak, stop: stopSpeech, muted, setMuted, speaking } = useVoiceOut();
-  const { listening, supported, interim, start, stop } = useSpeechInput((text) =>
+  const { listening, supported, interim, error: sttError, start, stop } = useSpeechInput((text) =>
     send(text),
   );
 
@@ -472,14 +472,15 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     });
   }, [start, stop]);
 
-  // Hands-free loop: after JARVIS finishes speaking, listen again.
+  // Hands-free loop: after JARVIS finishes speaking, listen again — unless the
+  // mic errored (permission, unsupported, etc.); then wait for a manual tap.
   useEffect(() => {
-    if (!voiceMode || voiceStage !== "session" || !supported || micPaused || streaming || listening || speaking) return;
+    if (!voiceMode || voiceStage !== "session" || !supported || sttError || micPaused || streaming || listening || speaking) return;
     const t = setTimeout(() => {
-      if (voiceMode && !micPaused) start();
+      if (voiceMode && !micPaused && !sttError) start();
     }, 500);
     return () => clearTimeout(t);
-  }, [voiceMode, voiceStage, supported, micPaused, streaming, listening, speaking, start]);
+  }, [voiceMode, voiceStage, supported, sttError, micPaused, streaming, listening, speaking, start]);
 
   const sessions = useMemo(() => groupSessions(bootstrap.messages), [bootstrap.messages]);
   const busy = streaming || listening;
@@ -916,25 +917,32 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               {[0, 1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className={`w-4 rounded-full bg-white ${listening || speaking ? "eq-bar" : ""}`}
+                  className="eq-bar w-4 rounded-full bg-white"
                   style={{
                     height: n === 1 || n === 2 ? "7rem" : "5rem",
                     animationDelay: `${n * 0.15}s`,
+                    animationDuration: listening || speaking ? "0.9s" : "2.6s",
                   }}
                 />
               ))}
             </div>
-            <p className="h-10 max-w-xs text-center text-base font-normal leading-5 text-white">
-              {interim
+            <p
+              className={`h-16 max-w-sm text-center text-base leading-6 ${
+                sttError || error ? "text-red-400" : "font-normal text-white"
+              }`}
+            >
+              {sttError
+                || error
+                || interim
                 || (listening
                   ? "I'm listening, sir…"
                   : speaking
                     ? "One moment, sir…"
                     : micPaused
-                      ? "Microphone paused."
+                      ? "Microphone paused — tap the mic to resume."
                       : supported
-                        ? ""
-                        : "Speech recognition is unavailable here — replies will still be spoken aloud.")}
+                        ? "Starting the microphone…"
+                        : "This browser has no speech recognition — use Chrome or Edge, or type in the chat instead. Replies will still be spoken aloud.")}
             </p>
           </div>
 
