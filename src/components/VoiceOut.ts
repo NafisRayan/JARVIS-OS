@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { speechText } from "@/lib/speech";
 
 export function useVoiceOut() {
   const [muted, setMuted] = useState(false);
@@ -28,7 +29,8 @@ export function useVoiceOut() {
 
   const speak = useCallback(
     async (text: string) => {
-      if (muted || !text.trim()) return;
+      const clean = speechText(text);
+      if (muted || !clean) return;
       const myEpoch = ++epochRef.current;
       audioRef.current?.pause();
       if (typeof window !== "undefined") window.speechSynthesis?.cancel();
@@ -39,7 +41,7 @@ export function useVoiceOut() {
         const res = await fetch("/api/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, ...(voice ? { voice } : {}) }),
+          body: JSON.stringify({ text: clean, ...(voice ? { voice } : {}) }),
         });
         if (!res.ok) throw new Error(`tts ${res.status}`);
         if (superseded()) return;
@@ -60,7 +62,7 @@ export function useVoiceOut() {
           setSpeaking(false);
           return;
         }
-        const utterance = new SpeechSynthesisUtterance(text);
+        const utterance = new SpeechSynthesisUtterance(clean);
         const british = synth.getVoices().find((v) => v.lang.startsWith("en-GB"));
         if (british) utterance.voice = british;
         utterance.onend = () => {
