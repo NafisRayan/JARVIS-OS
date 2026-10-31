@@ -217,7 +217,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const [greeting, setGreeting] = useState("");
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
-  const [toolStatus, setToolStatus] = useState("");
   const visionCapable = bootstrap.visionCapable;
   const model = bootstrap.model;
   const [imageB64, setImageB64] = useState<string | null>(null);
@@ -239,9 +238,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const chat = useChat({
     id: "jarvis",
     messages: bootstrap.messages,
-    onToolCall: ({ toolCall }) => setToolStatus(statusLabel(toolCall.toolName)),
     onFinish: ({ message }) => {
-      setToolStatus("");
       const text = message.parts
         .filter((p): p is { type: "text"; text: string } => p.type === "text")
         .map((p) => p.text)
@@ -249,7 +246,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       if (text.trim()) speak(text);
     },
     onError: (e) => {
-      setToolStatus("");
       setError(e.message);
     },
   });
@@ -285,7 +281,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, toolStatus, scrollToBottom]);
+  }, [messages, messages.at(-1)?.parts, scrollToBottom]);
 
   useEffect(() => {
     setGreeting(timeGreeting());
@@ -431,6 +427,22 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const sessions = useMemo(() => groupSessions(bootstrap.messages), [bootstrap.messages]);
   const busy = streaming || listening;
   const empty = messages.length === 0;
+  // Running tool, derived from the AI SDK's streamed tool parts (input
+  // streaming/available = tool executing; output-available = finished).
+  const runningTool = useMemo(() => {
+    if (!streaming) return "";
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== "assistant") return "";
+    const part = last.parts.find(
+      (p) =>
+        typeof p.type === "string" &&
+        p.type.startsWith("tool-") &&
+        ((p as { state?: string }).state === "input-streaming" ||
+          (p as { state?: string }).state === "input-available"),
+    );
+    return part ? statusLabel(part.type.replace("tool-", "")) : "";
+  }, [streaming, messages]);
+
   const canSend = input.trim().length > 0 && !streaming;
 
   const sidebar = (
@@ -663,10 +675,10 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 </div>
               </div>
             )}
-            {toolStatus && (
+            {runningTool && (
               <div className="flex items-center gap-3 px-1">
                 <LogoTile className="h-6 w-6 animate-pulse" />
-                <span className="text-lg font-medium text-accent">{toolStatus}</span>
+<span className="text-lg font-medium text-accent">{statusLabel(runningTool)}...</span>
               </div>
             )}
             {error && (
