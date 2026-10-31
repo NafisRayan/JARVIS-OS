@@ -1,20 +1,12 @@
-import {
-  sqliteTable,
-  text,
-  integer,
-} from "drizzle-orm/sqlite-core";
+import { pgTable, text, integer, boolean, serial, timestamp } from "drizzle-orm/pg-core";
 
-export const settings = sqliteTable("settings", {
+export const settings = pgTable("settings", {
   id: integer("id").primaryKey().default(1),
   baseUrl: text("base_url").notNull().default(""),
   apiKey: text("api_key").notNull().default(""),
   model: text("model").notNull().default(""),
-  visionCapable: integer("vision_capable", { mode: "boolean" })
-    .notNull()
-    .default(false),
-  toolCapable: integer("tool_capable", { mode: "boolean" })
-    .notNull()
-    .default(true),
+  visionCapable: boolean("vision_capable").notNull().default(false),
+  toolCapable: boolean("tool_capable").notNull().default(true),
   ttsVoice: text("tts_voice").notNull().default("en-GB-RyanNeural"),
   rssFeeds: text("rss_feeds")
     .notNull()
@@ -26,61 +18,61 @@ export const settings = sqliteTable("settings", {
         "https://feeds.npr.org/1001/rss.xml",
       ]),
     ),
-  updatedAt: integer("updated_at", { mode: "timestamp" })
+  updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
 });
 
-export const messages = sqliteTable("messages", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
   role: text("role", { enum: ["user", "assistant"] }).notNull(),
   content: text("content").notNull(),
-  createdAt: integer("created_at", { mode: "timestamp" })
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
 });
 
-export const notes = sqliteTable("notes", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const notes = pgTable("notes", {
+  id: serial("id").primaryKey(),
   title: text("title").notNull(),
   body: text("body").notNull().default(""),
-  createdAt: integer("created_at", { mode: "timestamp" })
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
 });
 
-export const todos = sqliteTable("todos", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const todos = pgTable("todos", {
+  id: serial("id").primaryKey(),
   text: text("text").notNull(),
-  done: integer("done", { mode: "boolean" }).notNull().default(false),
-  createdAt: integer("created_at", { mode: "timestamp" })
+  done: boolean("done").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
-  completedAt: integer("completed_at", { mode: "timestamp" }),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
 });
 
-export const events = sqliteTable("events", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const events = pgTable("events", {
+  id: serial("id").primaryKey(),
   title: text("title").notNull(),
   startAt: text("start_at").notNull(), // ISO 8601 datetime
   notes: text("notes").notNull().default(""),
-  createdAt: integer("created_at", { mode: "timestamp" })
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
 });
 
-export const gmailTokens = sqliteTable("gmail_tokens", {
+export const gmailTokens = pgTable("gmail_tokens", {
   id: integer("id").primaryKey().default(1),
   accessToken: text("access_token").notNull().default(""),
   refreshToken: text("refresh_token").notNull().default(""),
-  expiry: integer("expiry", { mode: "timestamp" }),
-  updatedAt: integer("updated_at", { mode: "timestamp" })
+  expiry: timestamp("expiry", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
 });
 
-export const emailCache = sqliteTable("email_cache", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
+export const emailCache = pgTable("email_cache", {
+  id: serial("id").primaryKey(),
   gmailId: text("gmail_id").notNull().unique(),
   fromAddr: text("from_addr").notNull(),
   subject: text("subject").notNull(),

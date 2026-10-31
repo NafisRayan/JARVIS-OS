@@ -1,24 +1,39 @@
-import { createClient } from "@libsql/client";
-import { drizzle } from "drizzle-orm/libsql";
+import { drizzle } from "drizzle-orm/postgres-js";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
+import postgres from "postgres";
+import { resolve } from "node:path";
 import * as schema from "./schema";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
 
-function createDb() {
-  const tursoUrl = process.env.TURSO_DATABASE_URL;
-  if (tursoUrl) {
-    const client = createClient({
-      url: tursoUrl,
-      authToken: process.env.TURSO_AUTH_TOKEN,
-    });
-    return drizzle(client, { schema });
-  }
-  const localPath = process.env.LOCAL_DB_PATH ?? "./data/jarvis.db";
-  mkdirSync(dirname(localPath), { recursive: true });
-  return drizzle(createClient({ url: `file:${localPath}` }), { schema });
+export type Database = PostgresJsDatabase<typeof schema>;
+
+function pgliteDb(dir?: string): Database {
+  // Real Postgres (WASM). `dir` undefined = in-memory; else persisted to disk.
+  return drizzlePglite(new PGlite(dir), { schema }) as unknown as Database;
 }
 
-const globalForDb = globalThis as unknown as { __jarvisDb?: ReturnType<typeof createDb> };
+function createDb(): Database {
+  const url = process.env.DATABASE_URL;
+  if (url === "pglite:") {
+    // In-memory Postgres — for tests.
+    return pgliteDb();
+  }
+  if (url) {
+    // Neon / any Postgres. max: 1 + prepare: false are pooler-safe (Neon pooler, PgBouncer).
+    const client = postgres(url, { max: 1, prepare: false });
+    return drizzle(client, { schema });
+  }
+  if (process.env.VERCEL) {
+    throw new Error(
+      "DATABASE_URL is required on Vercel (serverless has no persistent filesystem). Create a free Neon database and set DATABASE_URL.",
+    );
+  }
+  // Local dev without a Postgres server: embedded real Postgres persisted to disk.
+  return pgliteDb(resolve(process.env.LOCAL_DB_PATH ?? "./data/pg"));
+}
+
+const globalForDb = globalThis as unknown as { __jarvisDb?: Database };
 
 export const db = globalForDb.__jarvisDb ?? createDb();
 if (!globalForDb.__jarvisDb) globalForDb.__jarvisDb = db;

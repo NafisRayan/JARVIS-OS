@@ -25,7 +25,7 @@ Open http://localhost:3000 and log in with the passphrase (default `jarvis`, set
 
 - **Voice in/out**: Web Speech API (mic) + edge-tts `en-GB-RyanNeural` (JARVIS-style) with browser `speechSynthesis` fallback. Mute toggle in the UI.
 - **Greeting**: time-of-day greeting + live headlines (RSS) on first load.
-- **Personal data**: notes, todos, calendar events — stored locally in SQLite (libsql).
+- **Personal data**: notes, todos, calendar events — stored in Postgres (Neon in prod; embedded PGlite locally).
 - **Web**: DuckDuckGo search + page reader.
 - **Gmail**: read recent emails, read a message, create drafts. The app **never sends** email — drafts land in your Gmail Drafts folder.
 
@@ -40,17 +40,13 @@ Until configured, Gmail tools report "not configured" — everything else works.
 
 ## Deploy (free tier)
 
-1. Create a free [Turso](https://turso.tech) database (libsql-compatible SQLite cloud):
-   ```bash
-   turso db create jarvis
-   turso db show jarvis --url          # → TURSO_DATABASE_URL
-   turso db tokens create jarvis       # → TURSO_AUTH_TOKEN
-   ```
+1. Create a free [Neon](https://neon.tech) Postgres database and copy the **pooled** connection string:
+   `postgresql://user:password@ep-xxx-pooler.<region>.aws.neon.tech/neondb?sslmode=require`
 2. Deploy to [Vercel](https://vercel.com) and set env:
-   - `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`
+   - `DATABASE_URL` — the Neon pooled connection string
    - `APP_URL=https://<your-app>.vercel.app`
    - `JARVIS_PASSPHRASE` — **must** be changed from the default.
-3. Run `npx drizzle-kit push` against the Turso URL once to create tables.
+3. Run `DATABASE_URL=<neon-url> npx drizzle-kit push` once to create tables.
 
 ## Android / iOS (Capacitor)
 
@@ -76,4 +72,4 @@ npx vitest run       # unit tests
 npm run build        # production build
 ```
 
-Stack: Next.js 16 (App Router, Turbopack), TypeScript, Tailwind, Drizzle ORM + libsql, edge-tts, vitest. DB is a local file (`data/jarvis.db`) in dev, Turso in prod — same schema.
+Stack: Next.js 16 (App Router, Turbopack), TypeScript, Tailwind, Drizzle ORM + Postgres (Neon in prod, embedded PGlite locally), edge-tts, vitest.

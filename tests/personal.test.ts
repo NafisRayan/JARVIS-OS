@@ -1,19 +1,16 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { sql } from "drizzle-orm";
 
-process.env.LOCAL_DB_PATH = join(mkdtempSync(tmpdir() + "/jarvis-"), "test.db");
+process.env.DATABASE_URL = "pglite:";
 
 const DDL = [
-  `CREATE TABLE settings (id INTEGER PRIMARY KEY DEFAULT 1, base_url TEXT NOT NULL DEFAULT '', api_key TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', vision_capable INTEGER NOT NULL DEFAULT 0, tool_capable INTEGER NOT NULL DEFAULT 1, tts_voice TEXT NOT NULL DEFAULT 'en-GB-RyanNeural', rss_feeds TEXT NOT NULL DEFAULT '[]', updated_at INTEGER NOT NULL)`,
-  `CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, content TEXT NOT NULL, created_at INTEGER NOT NULL)`,
-  `CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`,
-  `CREATE TABLE todos (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, completed_at INTEGER)`,
-  `CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, start_at TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`,
-  `CREATE TABLE gmail_tokens (id INTEGER PRIMARY KEY DEFAULT 1, access_token TEXT NOT NULL DEFAULT '', refresh_token TEXT NOT NULL DEFAULT '', expiry INTEGER, updated_at INTEGER NOT NULL)`,
-  `CREATE TABLE email_cache (id INTEGER PRIMARY KEY AUTOINCREMENT, gmail_id TEXT NOT NULL UNIQUE, from_addr TEXT NOT NULL, subject TEXT NOT NULL, snippet TEXT NOT NULL DEFAULT '', date TEXT NOT NULL DEFAULT '')`,
+  `CREATE TABLE settings (id INTEGER PRIMARY KEY DEFAULT 1, base_url TEXT NOT NULL DEFAULT '', api_key TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', vision_capable BOOLEAN NOT NULL DEFAULT FALSE, tool_capable BOOLEAN NOT NULL DEFAULT TRUE, tts_voice TEXT NOT NULL DEFAULT 'en-GB-RyanNeural', rss_feeds TEXT NOT NULL DEFAULT '[]', updated_at TIMESTAMPTZ NOT NULL)`,
+  `CREATE TABLE messages (id SERIAL PRIMARY KEY, role TEXT NOT NULL, content TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL)`,
+  `CREATE TABLE notes (id SERIAL PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL)`,
+  `CREATE TABLE todos (id SERIAL PRIMARY KEY, text TEXT NOT NULL, done BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL, completed_at TIMESTAMPTZ)`,
+  `CREATE TABLE events (id SERIAL PRIMARY KEY, title TEXT NOT NULL, start_at TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL)`,
+  `CREATE TABLE gmail_tokens (id INTEGER PRIMARY KEY DEFAULT 1, access_token TEXT NOT NULL DEFAULT '', refresh_token TEXT NOT NULL DEFAULT '', expiry TIMESTAMPTZ, updated_at TIMESTAMPTZ NOT NULL)`,
+  `CREATE TABLE email_cache (id SERIAL PRIMARY KEY, gmail_id TEXT NOT NULL UNIQUE, from_addr TEXT NOT NULL, subject TEXT NOT NULL, snippet TEXT NOT NULL DEFAULT '', date TEXT NOT NULL DEFAULT '')`,
 ];
 
 let personal: typeof import("@/lib/tools/personal");
@@ -21,7 +18,7 @@ let personal: typeof import("@/lib/tools/personal");
 beforeAll(async () => {
   const { db } = await import("@/db");
   for (const statement of DDL) {
-    await db.run(sql.raw(statement));
+    await db.execute(sql.raw(statement));
   }
   personal = await import("@/lib/tools/personal");
 });

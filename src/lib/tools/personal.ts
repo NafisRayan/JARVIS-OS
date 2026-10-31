@@ -1,4 +1,4 @@
-import { desc, eq, like, or } from "drizzle-orm";
+import { desc, eq, ilike, or } from "drizzle-orm";
 import { db } from "@/db";
 import { notes, todos, events } from "@/db/schema";
 
@@ -15,7 +15,7 @@ export async function searchNotes(query?: string): Promise<string> {
     ? await db
         .select()
         .from(notes)
-        .where(or(like(notes.title, `%${query}%`), like(notes.body, `%${query}%`)))
+        .where(or(ilike(notes.title, `%${query}%`), ilike(notes.body, `%${query}%`)))
         .orderBy(desc(notes.createdAt))
         .limit(20)
     : await db.select().from(notes).orderBy(desc(notes.createdAt)).limit(20);
