@@ -1,17 +1,49 @@
 @import "tailwindcss";
 
+/* Gemini-style palette. Light is default; `.dark` on <html> switches. */
 :root {
-  --background: #09090b;
-  --foreground: #e4e4e7;
-  --accent: #38bdf8;
+  --background: #ffffff;
+  --surface: #f0f4f9;
+  --surface-hover: #e9eef6;
+  --sidebar: #f0f4f9;
+  --bubble: #f0f4f9;
+  --foreground: #1f1f1f;
+  --foreground-muted: #444746;
+  --border: #dadce0;
+  --input: #f0f4f9;
+  --accent: #0b57d0;
+  --grad-from: #4285f4;
+  --grad-via: #9b72cb;
+  --grad-to: #d96570;
+}
+
+.dark {
+  --background: #131314;
+  --surface: #1e1f20;
+  --surface-hover: #2a2b2d;
+  --sidebar: #1e1f20;
+  --bubble: #333537;
+  --foreground: #e3e3e3;
+  --foreground-muted: #c4c7c5;
+  --border: #3c4043;
+  --input: #1e1f20;
+  --accent: #a8c7fa;
+  --grad-from: #4285f4;
+  --grad-via: #9b72cb;
+  --grad-to: #d96570;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-sidebar: var(--sidebar);
+  --color-bubble: var(--bubble);
   --color-foreground: var(--foreground);
+  --color-muted: var(--foreground-muted);
+  --color-border: var(--border);
+  --color-input: var(--input);
   --color-accent: var(--accent);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
 }
 
 html,
@@ -22,5 +54,27 @@ body {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-geist-sans), "Google Sans", system-ui, sans-serif;
+}
+
+.grad-text {
+  background: linear-gradient(74deg, var(--grad-from) 0%, var(--grad-via) 48%, var(--grad-to) 98%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+textarea {
+  field-sizing: content;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
 }

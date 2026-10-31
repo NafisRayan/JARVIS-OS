@@ -1,20 +1,149 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useVoiceOut } from "@/components/VoiceOut";
 import { useSpeechInput } from "@/components/useSpeechInput";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
+type Session = { title: string; messages: Msg[] };
+
+function groupSessions(all: Msg[]): Session[] {
+  const sessions: Session[] = [];
+  for (const m of all) {
+    if (m.role === "user") sessions.push({ title: m.content.slice(0, 60), messages: [] });
+    if (sessions.length) sessions[sessions.length - 1].messages.push(m);
+  }
+  return sessions.reverse();
+}
+
+/* ---- Material-style icons (inline, no emoji) ---- */
+const Icon = {
+  Menu: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
+    </svg>
+  ),
+  Edit: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+    </svg>
+  ),
+  Plus: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+    </svg>
+  ),
+  Mic: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z" />
+    </svg>
+  ),
+  ArrowUp: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 4l-8 8 1.41 1.41L11 7.83V20h2V7.83l5.59 5.58L20 12l-8-8z" />
+    </svg>
+  ),
+  Copy: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z" />
+    </svg>
+  ),
+  Check: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+    </svg>
+  ),
+  Volume: (p: { className?: string; muted?: boolean }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      {p.muted ? (
+        <path d="M16.5 12A4.5 4.5 0 0 0 14 8v2.18l2.45 2.45c.03-.2.05-.41.05-.63zm2.86.66A6.5 6.5 0 0 0 20 12c0-1.77-.77-3.35-2-4.44v1.53c.62.82 1 1.83 1 2.91 0 .22-.02.44-.05.66l1.41 1.41v-.01zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25A6.47 6.47 0 0 1 13.5 18.5c-.36 0-.71-.04-1.05-.1v2.02c.34.05.69.08 1.05.08 1.62 0 3.11-.5 4.35-1.36L19.73 21 21 19.73 4.27 3zM12 4L9.91 6.09 12 8.18V4z" />
+      ) : (
+        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.23v2.06A7 7 0 0 1 14 19.94v2.06A9 9 0 0 0 14 3.23z" />
+      )}
+    </svg>
+  ),
+  Settings: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M19.14 12.94a7.07 7.07 0 0 0 .05-.94 7.07 7.07 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.71 8.38a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.42.34.61.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.42.49.42h3.8c.24 0 .44-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.23.09.47 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z" />
+    </svg>
+  ),
+  Spark: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24">
+      <defs>
+        <linearGradient id="spark-grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="var(--grad-from)" />
+          <stop offset="50%" stopColor="var(--grad-via)" />
+          <stop offset="100%" stopColor="var(--grad-to)" />
+        </linearGradient>
+      </defs>
+      <path
+        fill="url(#spark-grad)"
+        d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"
+      />
+    </svg>
+  ),
+  News: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-9 14H6v-2h4v2zm0-4H6v-2h4v2zm8 4h-6v-2h6v2zm0-4h-6v-2h6v2zm0-4H6V6h12v3z" />
+    </svg>
+  ),
+  List: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3 5h2V3a2 2 0 0 0-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2a2 2 0 0 0-2-2zM5 21v-2H3a2 2 0 0 0 2 2zm-2-4h2v-2H3v2zm12 4h2v-2h-2v2zm4-18h-2v2h2V3zm0 12h2v-2h-2v2zm0 4a2 2 0 0 0 2-2h-2v2zm0-8h2v-2h-2v2zm-4 8h2v-2h-2v2zm0-16h2V3h-2v2zM9 5h2V3H9v2zM7 17h10v-2H7v2zm0-6h10V9H7v2z" />
+    </svg>
+  ),
+  Calendar: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zM5 8V6h14v2H5z" />
+    </svg>
+  ),
+  Mail: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" />
+    </svg>
+  ),
+  Sun: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM2 13h2a1 1 0 0 0 0-2H2a1 1 0 0 0 0 2zm18 0h2a1 1 0 0 0 0-2h-2a1 1 0 0 0 0 2zM11 2v2a1 1 0 0 0 2 0V2a1 1 0 0 0-2 0zm0 18v2a1 1 0 0 0 2 0v-2a1 1 0 0 0-2 0zM5.99 4.58a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41L5.99 4.58zm12.37 12.37a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41l-1.06-1.06zm1.06-10.96a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06zM7.05 18.36a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06z" />
+    </svg>
+  ),
+  Moon: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12.3 22a9.4 9.4 0 0 1-6.66-2.76 9.42 9.42 0 0 1 0-13.32A9.36 9.36 0 0 1 12.3 3.16c.37 0 .74.02 1.1.07a1 1 0 0 1 .55 1.72 5.9 5.9 0 0 0-1.85 4.31c0 3.27 2.66 5.93 5.93 5.93.86 0 1.7-.19 2.47-.55a1 1 0 0 1 1.4.87A9.42 9.42 0 0 1 12.3 22z" />
+    </svg>
+  ),
+};
+
+const SUGGESTIONS = [
+  { icon: Icon.News, title: "What's in the news", prompt: "JARVIS, give me the latest news headlines" },
+  { icon: Icon.List, title: "Show my to-do list", prompt: "JARVIS, what is on my todo list?" },
+  { icon: Icon.Calendar, title: "My schedule", prompt: "JARVIS, what events do I have coming up?" },
+  { icon: Icon.Mail, title: "Check my email", prompt: "JARVIS, check my recent emails" },
+];
+
+function timeGreeting() {
+  const h = new Date().getHours();
+  if (h < 12) return "Good morning";
+  if (h < 18) return "Good afternoon";
+  return "Good evening";
+}
+
 export default function ChatPage() {
+  const [greeting, setGreeting] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
+  const [history, setHistory] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [visionCapable, setVisionCapable] = useState(false);
+  const [model, setModel] = useState("");
   const [imageB64, setImageB64] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [dark, setDark] = useState(true);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const greetedRef = useRef(false);
   const { speak, muted, setMuted, speaking } = useVoiceOut();
@@ -31,19 +160,29 @@ export default function ChatPage() {
   }, [messages, status, scrollToBottom]);
 
   useEffect(() => {
+    setGreeting(timeGreeting());
+    const stored = localStorage.getItem("jarvis-theme");
+    const prefersDark = stored ? stored === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    setDark(prefersDark);
+    document.documentElement.classList.toggle("dark", prefersDark);
+
     fetch("/api/settings")
       .then((r) => (r.ok ? r.json() : null))
       .then((s) => {
-        if (s) setVisionCapable(Boolean(s.visionCapable));
+        if (s) {
+          setVisionCapable(Boolean(s.visionCapable));
+          setModel(s.model || "");
+        }
       })
       .catch(() => {});
 
     fetch("/api/history")
       .then((r) => (r.ok ? r.json() : null))
       .then((h) => {
-        const history: Msg[] = h?.messages ?? [];
-        setMessages(history);
-        if (!history.length && !greetedRef.current) {
+        const all: Msg[] = h?.messages ?? [];
+        setHistory(all);
+        setMessages(all);
+        if (!all.length && !greetedRef.current) {
           greetedRef.current = true;
           const local = new Date().toISOString();
           fetch(`/api/greeting?local=${encodeURIComponent(local)}&headlines=1`)
@@ -58,6 +197,15 @@ export default function ChatPage() {
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setDark((d) => {
+      const next = !d;
+      document.documentElement.classList.toggle("dark", next);
+      localStorage.setItem("jarvis-theme", next ? "dark" : "light");
+      return next;
+    });
   }, []);
 
   const send = useCallback(
@@ -142,136 +290,276 @@ export default function ChatPage() {
   );
 
   async function onPickImage(file: File) {
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-    setImageB64(dataUrl);
+    const { promise, resolve, reject } = Promise.withResolvers<string>();
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+    setImageB64(await promise);
   }
 
+  const copy = useCallback((idx: number, text: string) => {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopiedIdx(idx);
+      setTimeout(() => setCopiedIdx(null), 1500);
+    });
+  }, []);
+
+  const sessions = useMemo(() => groupSessions(history), [history]);
   const busy = streaming || listening;
+  const empty = messages.length === 0;
+
+  const sidebar = (
+    <nav
+      className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-sidebar transition-transform md:static md:translate-x-0 ${
+        sidebarOpen ? "translate-x-0" : "-translate-x-full"
+      }`}
+    >
+      <button
+        onClick={() => setSidebarOpen((o) => !o)}
+        className="mx-2 mt-3 flex h-10 w-10 items-center justify-center self-start rounded-full text-muted hover:bg-surface-hover"
+        title="Menu"
+      >
+        <Icon.Menu className="h-6 w-6" />
+      </button>
+      <button
+        onClick={() => {
+          setMessages([]);
+          setError("");
+          setSidebarOpen(false);
+        }}
+        className="mx-3 mt-2 flex h-10 items-center gap-3 rounded-full bg-surface px-4 text-sm font-medium text-foreground shadow-sm hover:bg-surface-hover"
+      >
+        <Icon.Edit className="h-5 w-5" />
+        New chat
+      </button>
+      <div className="mt-6 flex-1 overflow-y-auto px-3">
+        {sessions.length > 0 && (
+          <p className="mb-2 ml-3 text-sm font-medium text-muted">Recent</p>
+        )}
+        <ul>
+          {sessions.slice(0, 8).map((s, i) => (
+            <li key={i}>
+              <button
+                onClick={() => {
+                  setMessages(s.messages);
+                  setError("");
+                  setSidebarOpen(false);
+                }}
+                className="mb-1 w-full truncate rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
+                title={s.title}
+              >
+                {s.title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="border-t border-border p-3">
+        <Link
+          href="/settings"
+          className="flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover"
+          onClick={() => setSidebarOpen(false)}
+        >
+          <Icon.Settings className="h-5 w-5 text-muted" />
+          Settings & help
+        </Link>
+        <button
+          onClick={toggleTheme}
+          className="flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
+        >
+          {dark ? <Icon.Sun className="h-5 w-5 text-muted" /> : <Icon.Moon className="h-5 w-5 text-muted" />}
+          {dark ? "Light theme" : "Dark theme"}
+        </button>
+      </div>
+    </nav>
+  );
 
   return (
-    <div className="mx-auto flex h-screen w-full max-w-3xl flex-col">
-      <header className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <span
-            className={`h-2.5 w-2.5 rounded-full ${
-              speaking
-                ? "animate-pulse bg-sky-400"
-                : busy
-                  ? "animate-pulse bg-amber-400"
-                  : "bg-emerald-500"
-            }`}
-          />
-          <h1 className="text-sm font-semibold tracking-[0.3em] text-sky-400">
-            J.A.R.V.I.S.
-          </h1>
-        </div>
-        <div className="flex items-center gap-3 text-sm">
-          <button
-            onClick={() => (muted ? setMuted(false) : setMuted(true))}
-            className="rounded-md border border-zinc-700 px-2 py-1 hover:bg-zinc-800"
-            title={muted ? "Unmute voice" : "Mute voice"}
-          >
-            {muted ? "🔇" : "🔊"}
-          </button>
-          <Link
-            href="/settings"
-            className="rounded-md border border-zinc-700 px-2 py-1 hover:bg-zinc-800"
-          >
-            Settings
-          </Link>
-        </div>
-      </header>
+    <div className="flex h-screen w-full overflow-hidden">
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      {sidebar}
 
-      <main className="flex-1 space-y-4 overflow-y-auto px-4 py-6">
-        {messages.map((m, i) => (
-          <div
-            key={i}
-            className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-              m.role === "user"
-                ? "ml-auto bg-sky-500/15 text-sky-100"
-                : "bg-zinc-900 text-zinc-200"
-            }`}
-          >
-            <span className="mb-1 block text-[10px] uppercase tracking-wider text-zinc-500">
-              {m.role === "user" ? "You" : "JARVIS"}
-            </span>
-            {m.content || "…"}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top bar */}
+        <header className="flex items-center justify-between px-4 py-3 md:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setSidebarOpen((o) => !o)}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface-hover md:hidden"
+              title="Menu"
+            >
+              <Icon.Menu className="h-6 w-6" />
+            </button>
+            <h1 className="grad-text text-xl font-medium tracking-tight md:text-2xl">
+              JARVIS
+            </h1>
+            {model && (
+              <span className="hidden rounded-full px-3 py-1 text-sm text-muted sm:inline">
+                {model} ▾
+              </span>
+            )}
           </div>
-        ))}
-        {interim && (
-          <div className="max-w-[85%] rounded-2xl bg-zinc-900/50 px-4 py-3 text-sm italic text-zinc-400">
-            {interim}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => (muted ? setMuted(false) : setMuted(true))}
+              className={`flex h-10 w-10 items-center justify-center rounded-full hover:bg-surface-hover ${muted ? "text-muted" : "text-accent"}`}
+              title={muted ? "Unmute voice" : "Mute voice"}
+            >
+              <Icon.Volume className="h-5 w-5" muted={muted} />
+            </button>
+            <div
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-sm font-medium"
+              style={{ color: "var(--background)" }}
+              title="Signed in"
+            >
+              J
+            </div>
           </div>
-        )}
-        {status && (
-          <p className="text-center text-xs text-amber-400/80">{status}</p>
-        )}
-        {error && (
-          <p className="rounded-lg border border-red-900/50 bg-red-950/40 px-4 py-2 text-xs text-red-300">
-            {error}
-          </p>
-        )}
-        <div ref={bottomRef} />
-      </main>
+        </header>
 
-      <footer className="border-t border-zinc-800 px-4 py-3">
-        {imageB64 && (
-          <p className="mb-2 text-xs text-sky-400">Image attached ✓</p>
+        {/* Conversation / welcome */}
+        {empty ? (
+          <main className="flex flex-1 flex-col justify-center px-4">
+            <h2 className="grad-text mb-8 text-4xl font-medium md:text-5xl">
+              {greeting ? `${greeting}, sir` : "Hello, sir"}
+            </h2>
+            <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s.title}
+                  onClick={() => send(s.prompt)}
+                  disabled={streaming}
+                  className="flex h-36 flex-col justify-between rounded-2xl bg-surface p-5 text-left hover:bg-surface-hover disabled:opacity-50"
+                >
+                  <span className="text-sm font-medium text-foreground">{s.title}</span>
+                  <s.icon className="h-6 w-6 self-end text-muted" />
+                </button>
+              ))}
+            </div>
+          </main>
+        ) : (
+          <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-y-auto px-4 pb-4 pt-2 md:px-6">
+            {messages.map((m, i) =>
+              m.role === "user" ? (
+                <div key={i} className="flex justify-end">
+                  <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl bg-bubble px-5 py-3 text-[15px] leading-relaxed">
+                    {m.content}
+                  </div>
+                </div>
+              ) : (
+                <div key={i} className="flex gap-4">
+                  <Icon.Spark className="mt-1 h-6 w-6 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="whitespace-pre-wrap text-[15px] leading-relaxed">
+                      {m.content || "…"}
+                    </p>
+                    {m.content && (
+                      <div className="mt-2 flex gap-1">
+                        <button
+                          onClick={() => copy(i, m.content)}
+                          className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
+                          title="Copy"
+                        >
+                          {copiedIdx === i ? <Icon.Check className="h-4 w-4" /> : <Icon.Copy className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ),
+            )}
+            {interim && (
+              <div className="flex justify-end">
+                <div className="max-w-[85%] rounded-3xl bg-bubble/60 px-5 py-3 text-[15px] italic text-muted">
+                  {interim}
+                </div>
+              </div>
+            )}
+            {status && <p className="text-center text-xs text-muted">{status}</p>}
+            {error && (
+              <p className="rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-2 text-xs text-red-400">
+                {error}
+              </p>
+            )}
+            <div ref={bottomRef} />
+          </main>
         )}
-        <div className="flex items-end gap-2">
-          <button
-            onClick={() => (listening ? stop() : start())}
-            disabled={!supported || streaming}
-            title={supported ? "Talk to JARVIS" : "Speech recognition not supported in this browser"}
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-lg ${
-              listening
-                ? "animate-pulse border-amber-400 bg-amber-500/20 text-amber-300"
-                : "border-zinc-700 text-zinc-300 hover:bg-zinc-800 disabled:opacity-40"
-            }`}
-          >
-            🎙
-          </button>
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                send(input, imageB64);
-              }
-            }}
-            rows={1}
-            placeholder={listening ? "Listening…" : "Type a message, or press the mic…"}
-            className="max-h-32 flex-1 resize-none rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm outline-none focus:border-sky-500"
-          />
-          {visionCapable && (
-            <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-700 text-lg text-zinc-300 hover:bg-zinc-800">
-              📎
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) onPickImage(f);
+
+        {/* Composer */}
+        <div className="px-4 pb-4 md:px-6">
+          <div className="mx-auto w-full max-w-3xl">
+            {imageB64 && (
+              <p className="mb-2 text-xs text-muted">Image attached ✓</p>
+            )}
+            <div className="flex items-end gap-1 rounded-[28px] bg-input px-2 py-2">
+              {visionCapable && (
+                <label
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-surface-hover"
+                  title="Attach image"
+                >
+                  <Icon.Plus className="h-5 w-5" />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) onPickImage(f);
+                    }}
+                  />
+                </label>
+              )}
+              <textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    send(input, imageB64);
+                  }
                 }}
+                rows={1}
+                placeholder={listening ? "Listening…" : "Type a message, or press the mic…"}
+                className="max-h-40 flex-1 resize-none bg-transparent px-3 py-2.5 text-[15px] outline-none placeholder:text-muted"
               />
-            </label>
-          )}
-          <button
-            onClick={() => send(input, imageB64)}
-            disabled={streaming || !input.trim()}
-            className="h-11 shrink-0 rounded-xl bg-sky-500 px-5 text-sm font-medium text-zinc-950 hover:bg-sky-400 disabled:opacity-40"
-          >
-            Send
-          </button>
+              <button
+                onClick={() => (listening ? stop() : start())}
+                disabled={!supported || streaming}
+                title={supported ? "Talk to JARVIS" : "Speech recognition not supported in this browser"}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                  listening
+                    ? "animate-pulse bg-accent"
+                    : "text-muted hover:bg-surface-hover disabled:opacity-40"
+                }`}
+              >
+                <Icon.Mic className={`h-5 w-5 ${listening ? "" : ""}`} />
+              </button>
+              <button
+                onClick={() => send(input, imageB64)}
+                disabled={streaming || !input.trim()}
+                title="Send"
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${
+                  input.trim() && !streaming
+                    ? "bg-accent"
+                    : "bg-surface text-muted"
+                }`}
+                style={input.trim() && !streaming ? { color: "var(--background)" } : undefined}
+              >
+                <Icon.ArrowUp className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="mt-2 text-center text-xs text-muted">
+              JARVIS can make mistakes. Draft-only email — it never sends.
+            </p>
+          </div>
         </div>
-      </footer>
+      </div>
     </div>
   );
 }

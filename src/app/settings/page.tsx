@@ -84,7 +84,7 @@ export default function SettingsPage() {
 
   if (!s) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-zinc-400">
+      <div className="flex min-h-screen items-center justify-center text-sm text-muted">
         Loading settings…
       </div>
     );
@@ -93,49 +93,49 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-8">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold tracking-widest text-sky-400">SETTINGS</h1>
-        <Link href="/" className="text-sm text-zinc-400 hover:text-zinc-200">
+        <h1 className="text-lg font-semibold tracking-widest text-accent">SETTINGS</h1>
+        <Link href="/" className="text-sm text-muted hover:text-foreground">
           ← Back to chat
         </Link>
       </div>
 
-      <section className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5">
-        <h2 className="text-sm font-medium text-zinc-300">AI provider (any OpenAI-compatible API)</h2>
-        <label className="block text-xs text-zinc-400">
+      <section className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+        <h2 className="text-sm font-medium text-foreground">AI provider (any OpenAI-compatible API)</h2>
+        <label className="block text-xs text-muted">
           Base URL
           <input
             value={s.baseUrl}
             onChange={(e) => patch({ baseUrl: e.target.value })}
             placeholder="https://api.openai.com/v1  ·  https://openrouter.ai/api/v1  ·  http://localhost:11434/v1"
-            className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-sky-500"
+            className="mt-1 w-full rounded-lg border border-border bg-input px-3 py-2 text-sm outline-none focus:border-accent"
           />
         </label>
-        <label className="block text-xs text-zinc-400">
+        <label className="block text-xs text-muted">
           API key
           <input
             type="password"
             value={s.apiKey}
             onChange={(e) => patch({ apiKey: e.target.value })}
             placeholder="sk-…"
-            className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-sky-500"
+            className="mt-1 w-full rounded-lg border border-border bg-input px-3 py-2 text-sm outline-none focus:border-accent"
           />
         </label>
         <div className="flex items-center gap-2">
           <button
             onClick={fetchModels}
-            className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs hover:bg-zinc-800"
+            className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
           >
             Fetch /models
           </button>
-          {s.model && <span className="text-xs text-emerald-400">Current: {s.model}</span>}
+          {s.model && <span className="text-xs text-accent">Current: {s.model}</span>}
         </div>
         {models.length > 0 ? (
-          <label className="block text-xs text-zinc-400">
+          <label className="block text-xs text-muted">
             Model
             <select
               value={s.model}
               onChange={(e) => patch({ model: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-sky-500"
+              className="mt-1 w-full rounded-lg border border-border bg-input px-3 py-2 text-sm outline-none focus:border-accent"
             >
               <option value="">— select a model —</option>
               {models.map((m) => (
@@ -146,18 +146,18 @@ export default function SettingsPage() {
             </select>
           </label>
         ) : (
-          <label className="block text-xs text-zinc-400">
+          <label className="block text-xs text-muted">
             Model ID (manual)
             <input
               value={s.model}
               onChange={(e) => patch({ model: e.target.value })}
               placeholder="gpt-4o-mini"
-              className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-sky-500"
+              className="mt-1 w-full rounded-lg border border-border bg-input px-3 py-2 text-sm outline-none focus:border-accent"
             />
           </label>
         )}
         <div className="flex gap-6 pt-1">
-          <label className="flex items-center gap-2 text-xs text-zinc-300">
+          <label className="flex items-center gap-2 text-xs text-foreground">
             <input
               type="checkbox"
               checked={s.visionCapable}
@@ -165,7 +165,7 @@ export default function SettingsPage() {
             />
             Model can see images
           </label>
-          <label className="flex items-center gap-2 text-xs text-zinc-300">
+          <label className="flex items-center gap-2 text-xs text-foreground">
             <input
               type="checkbox"
               checked={s.toolCapable}
@@ -176,14 +176,14 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5">
-        <h2 className="text-sm font-medium text-zinc-300">Voice</h2>
-        <label className="block text-xs text-zinc-400">
+      <section className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+        <h2 className="text-sm font-medium text-foreground">Voice</h2>
+        <label className="block text-xs text-muted">
           TTS voice (Edge neural voices, free)
           <select
             value={s.ttsVoice}
             onChange={(e) => patch({ ttsVoice: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-sky-500"
+            className="mt-1 w-full rounded-lg border border-border bg-input px-3 py-2 text-sm outline-none focus:border-accent"
           >
             {VOICE_OPTIONS.map((v) => (
               <option key={v.value} value={v.value}>
@@ -194,19 +194,19 @@ export default function SettingsPage() {
         </label>
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5">
-        <h2 className="text-sm font-medium text-zinc-300">News feeds (RSS, one per line)</h2>
+      <section className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+        <h2 className="text-sm font-medium text-foreground">News feeds (RSS, one per line)</h2>
         <textarea
           value={s.rssFeeds.join("\n")}
           onChange={(e) => patch({ rssFeeds: e.target.value.split("\n") })}
           rows={5}
-          className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs outline-none focus:border-sky-500"
+          className="w-full rounded-lg border border-border bg-input px-3 py-2 font-mono text-xs outline-none focus:border-accent"
         />
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5">
-        <h2 className="text-sm font-medium text-zinc-300">Gmail</h2>
-        <p className="text-xs text-zinc-500">
+      <section className="space-y-3 rounded-2xl border border-border bg-surface p-5">
+        <h2 className="text-sm font-medium text-foreground">Gmail</h2>
+        <p className="text-xs text-muted">
           {gmailStatus === "connected" && "Connected ✓ — JARVIS can read your inbox and create drafts."}
           {gmailStatus === "disconnected" && "Not connected yet."}
           {gmailStatus === "unconfigured" &&
@@ -217,7 +217,7 @@ export default function SettingsPage() {
         {gmailStatus !== "connected" && gmailStatus !== "unconfigured" && (
           <button
             onClick={connectGmail}
-            className="rounded-lg bg-sky-500 px-4 py-2 text-xs font-medium text-zinc-950 hover:bg-sky-400"
+            className="rounded-lg bg-accent px-4 py-2 text-xs font-medium  hover:bg-accent"
           >
             Connect Gmail
           </button>
@@ -228,11 +228,11 @@ export default function SettingsPage() {
         <button
           onClick={save}
           disabled={saving}
-          className="rounded-xl bg-sky-500 px-6 py-2.5 text-sm font-medium text-zinc-950 hover:bg-sky-400 disabled:opacity-50"
+          className="rounded-xl bg-accent px-6 py-2.5 text-sm font-medium  hover:bg-accent disabled:opacity-50"
         >
           {saving ? "Saving…" : "Save settings"}
         </button>
-        {message && <span className="text-xs text-zinc-400">{message}</span>}
+        {message && <span className="text-xs text-muted">{message}</span>}
       </div>
     </div>
   );
