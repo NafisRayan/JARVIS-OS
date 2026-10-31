@@ -6,14 +6,84 @@ export type SearchResult = {
   description: string;
 };
 
+const RETRY_DELAYS_MS = [1_500, 4_000];
+
 export async function webSearch(query: string, limit = 8): Promise<SearchResult[]> {
-  const res = await search(query, { safeSearch: SafeSearchType.OFF });
-  if (res.noResults || !res.results?.length) return [];
-  return res.results.slice(0, limit).map((r) => ({
-    title: r.title,
-    url: r.url,
-    description: stripTags(r.description ?? ""),
-  }));
+  const trimmed = query.trim();
+  if (!trimmed) throw new Error("web_search requires a non-empty query");
+
+  // The scraping client is frequently rate-limited ("anomaly" responses), so retry
+  // with backoff before giving up.
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+    if (attempt > 0) await new Promise<void>((r) => setTimeout(r, RETRY_DELAYS_MS[attempt - 1]));
+    try {
+      const res = await search(trimmed, { safeSearch: SafeSearchType.OFF });
+      if (res.noResults || !res.results?.length) return [];
+      return res.results.slice(0, limit).map((r) => ({
+        title: r.title,
+        url: r.url,
+        description: stripTags(r.description ?? ""),
+      }));
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  // Fallback: the lightweight HTML endpoint, parsed directly.
+  try {
+    return await htmlSearch(trimmed, limit);
+  } catch {
+    // fall through to the combined error
+  }
+
+  throw new Error(
+    `Web search is temporarily unavailable (the search engine is rate limiting us): ${
+      lastError instanceof Error ? lastError.message : "unknown error"
+    }`,
+  );
+}
+
+async function htmlSearch(query: string, limit: number): Promise<SearchResult[]> {
+  const res = await fetch(
+    `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`,
+    {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+      },
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (!res.ok) throw new Error(`html endpoint returned ${res.status}`);
+  const html = await res.text();
+
+  const results: SearchResult[] = [];
+  const linkRe = /<a[^>]+class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
+  const snippetRe = /<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
+  const snippets: string[] = [];
+  let s: RegExpExecArray | null;
+  while ((s = snippetRe.exec(html))) snippets.push(stripTags(s[1]));
+  let m: RegExpExecArray | null;
+  while ((m = linkRe.exec(html)) && results.length < limit) {
+    const url = decodeDdgHref(m[1]);
+    if (!url) continue;
+    results.push({
+      title: stripTags(m[2]),
+      url,
+      description: snippets[results.length] ?? "",
+    });
+  }
+  if (!results.length) throw new Error("html endpoint returned no results");
+  return results;
+}
+
+function decodeDdgHref(href: string): string | null {
+  // html.duckduckgo.com wraps target URLs in /l/?uddg=<urlencoded>
+  const m = /[?&]uddg=([^&]+)/.exec(href);
+  if (m) return decodeURIComponent(m[1]);
+  if (href.startsWith("http")) return href;
+  return null;
 }
 
 export function stripTags(html: string): string {

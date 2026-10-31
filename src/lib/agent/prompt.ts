@@ -14,6 +14,7 @@ export function buildSystemPrompt(opts: {
     parts.push(
       "You have tools for: news headlines, web search, reading web pages, notes, todos, calendar events, and Gmail (read inbox, read message, create draft).",
       "Use tools whenever they would give a better answer than memory alone. For news, email, todos, notes and schedule questions, ALWAYS use tools — never guess.",
+      "If a tool returns an error or no data, tell the user the tool failed and offer to retry. NEVER invent or estimate facts to fill the gap — a wrong price or headline is worse than admitting a failure.",
       "When creating an email draft, confirm recipient, subject and body with the user first, then call create_email_draft. Drafts are only saved — you never send mail.",
     );
   } else {
