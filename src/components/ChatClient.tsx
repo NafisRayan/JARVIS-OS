@@ -237,6 +237,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [dark, setDark] = useState(true);
   const [copiedIdx, setCopiedIdx] = useState<string | null>(null);
+  const [speakingIdx, setSpeakingIdx] = useState<string | null>(null);
   const [ratings, setRatings] = useState<Record<string, "up" | "down">>({});
   const [voiceMode, setVoiceMode] = useState(false);
   const [voiceStage, setVoiceStage] = useState<"onboarding" | "picker" | "session">("session");
@@ -258,7 +259,10 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         .filter((p): p is { type: "text"; text: string } => p.type === "text")
         .map((p) => p.text)
         .join("\n");
-      if (text.trim()) speak(text);
+      if (text.trim()) {
+        setSpeakingIdx(message.id);
+        speak(text).then(() => setSpeakingIdx(null));
+      }
     },
     onError: (e) => {
       setError(e.message);
@@ -333,6 +337,20 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       return next;
     });
   }, []);
+
+  const readAloud = useCallback(
+    (id: string, text: string) => {
+      if (speakingIdx === id) {
+        stopSpeech();
+        setSpeakingIdx(null);
+        return;
+      }
+      stopSpeech();
+      setSpeakingIdx(id);
+      speak(text).then(() => setSpeakingIdx(null));
+    },
+    [speakingIdx, speak, stopSpeech],
+  );
 
 
   const saveEdit = useCallback(
@@ -531,17 +549,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <Icon.Settings className="h-5 w-5 text-muted" />
           Settings &amp; help
         </Link>
-        <button
-          onClick={() => {
-            const next = !muted;
-            setMuted(next);
-            if (next) stopSpeech();
-          }}
-          className="flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
-        >
-          <Icon.Volume className={`h-5 w-5 ${muted ? "text-muted" : "text-accent"}`} muted={muted} />
-          {muted ? "Voice off" : "Voice on"}
-        </button>
         <button
           onClick={toggleTheme}
           className="flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
@@ -758,6 +765,13 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                         title="Copy message"
                       >
                         {copiedIdx === m.id ? <Icon.Check className="h-4 w-4" /> : <Icon.Copy className="h-4 w-4" />}
+                      </button>
+                      <button
+                        onClick={() => readAloud(m.id, text)}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${speakingIdx === m.id ? "text-accent" : "text-muted"}`}
+                        title={speakingIdx === m.id ? "Stop reading" : "Read aloud"}
+                      >
+                        <Icon.Volume className="h-4 w-4" muted={speakingIdx === m.id} />
                       </button>
                       <button
                         onClick={() => rate(m.id, "up")}
