@@ -338,18 +338,20 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     });
   }, []);
 
+  // Speaking state clears when playback ends; clear the active button with it.
+  useEffect(() => {
+    if (!speaking) setSpeakingIdx(null);
+  }, [speaking]);
+
   const readAloud = useCallback(
     (id: string, text: string) => {
-      if (speakingIdx === id) {
-        stopSpeech();
-        setSpeakingIdx(null);
-        return;
-      }
+      if (muted) return;
+      const isThis = speakingIdx === id;
       stopSpeech();
-      setSpeakingIdx(id);
-      speak(text).then(() => setSpeakingIdx(null));
+      setSpeakingIdx(isThis ? null : id);
+      if (!isThis) speak(text);
     },
-    [speakingIdx, speak, stopSpeech],
+    [muted, speakingIdx, speak, stopSpeech],
   );
 
 
