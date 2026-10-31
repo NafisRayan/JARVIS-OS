@@ -1,8 +1,9 @@
 import { asc, gte } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { events as eventsTable, messages as messagesTable } from "@/db/schema";
+import { events as eventsTable } from "@/db/schema";
 import { getSettings } from "@/lib/settings";
+import { loadChat } from "@/lib/chatStore";
 import ChatClient, { type ChatBootstrap } from "@/components/ChatClient";
 
 // Blocking dynamic route: the transcript and settings are read directly from the
@@ -14,13 +15,7 @@ export const instant = false;
 export default async function Page() {
   await connection();
 
-  const rows = await db
-    .select()
-    .from(messagesTable)
-    .orderBy(asc(messagesTable.id))
-    .limit(200);
-  const recent = rows.slice(-50).map((r) => ({ role: r.role, content: r.content }));
-
+  const messages = await loadChat();
   const settings = await getSettings();
 
   const upcoming = await db
@@ -32,7 +27,7 @@ export default async function Page() {
   const nextEvent = upcoming[0] ?? null;
 
   const bootstrap: ChatBootstrap = {
-    messages: recent,
+    messages,
     model: settings.model,
     visionCapable: settings.visionCapable,
     nextEvent,

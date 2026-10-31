@@ -4,16 +4,25 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useVoiceOut } from "@/components/VoiceOut";
 import { useVoiceInput } from "@/components/useVoiceInput";
+import { useChat } from "@ai-sdk/react";
+import type { UIMessage } from "ai";
 import QuizPlayer, { type QuizData } from "@/components/QuizPlayer";
 
-type Msg = { role: "user" | "assistant"; content: string; image?: string; quiz?: QuizData };
+type Msg = UIMessage;
 
 type Session = { title: string; messages: Msg[] };
+
+function firstText(m: Msg): string {
+  return m.parts
+    .filter((p): p is { type: "text"; text: string } => p.type === "text")
+    .map((p) => p.text)
+    .join(" ");
+}
 
 function groupSessions(all: Msg[]): Session[] {
   const sessions: Session[] = [];
   for (const m of all) {
-    if (m.role === "user") sessions.push({ title: m.content.slice(0, 60), messages: [] });
+    if (m.role === "user") sessions.push({ title: firstText(m).slice(0, 60), messages: [] });
     if (sessions.length) sessions[sessions.length - 1].messages.push(m);
   }
   return sessions.reverse();
@@ -206,18 +215,16 @@ function timeGreeting() {
 
 export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) {
   const [greeting, setGreeting] = useState("");
-  const [messages, setMessages] = useState<Msg[]>(bootstrap.messages);
   const [input, setInput] = useState("");
-  const [streaming, setStreaming] = useState(false);
-  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [toolStatus, setToolStatus] = useState("");
   const visionCapable = bootstrap.visionCapable;
   const model = bootstrap.model;
   const [imageB64, setImageB64] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [dark, setDark] = useState(true);
-  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
-  const [ratings, setRatings] = useState<Record<number, "up" | "down">>({});
+  const [copiedIdx, setCopiedIdx] = useState<string | null>(null);
+  const [ratings, setRatings] = useState<Record<string, "up" | "down">>({});
   const [voiceMode, setVoiceMode] = useState(false);
   const [voiceStage, setVoiceStage] = useState<"onboarding" | "picker" | "session">("session");
   const [voice, setVoice] = useState(VOICES[0].value);
@@ -228,6 +235,45 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const greetedRef = useRef(false);
   const { speak, stop: stopSpeech, muted, setMuted, speaking } = useVoiceOut();
+
+  const chat = useChat({
+    id: "jarvis",
+    messages: bootstrap.messages,
+    onToolCall: ({ toolCall }) => setToolStatus(statusLabel(toolCall.toolName)),
+    onFinish: ({ message }) => {
+      setToolStatus("");
+      const text = message.parts
+        .filter((p): p is { type: "text"; text: string } => p.type === "text")
+        .map((p) => p.text)
+        .join("\n");
+      if (text.trim()) speak(text);
+    },
+    onError: (e) => {
+      setToolStatus("");
+      setError(e.message);
+    },
+  });
+  const { messages, sendMessage, status: chatStatus, stop: stopChat, regenerate: regenerateChat, setMessages, clearError } =
+    chat;
+
+  const streaming = chatStatus === "submitted" || chatStatus === "streaming";
+
+  const send = useCallback(
+    (text: string, image?: string | null) => {
+      const trimmed = text.trim();
+      if (!trimmed || streaming) return;
+      setError("");
+      clearError();
+      setInput("");
+      setImageB64(null);
+      sendMessage({
+        text: trimmed,
+        ...(image ? { files: [{ type: "file" as const, mediaType: "image/jpeg", url: image }] } : {}),
+      });
+    },
+    [streaming, sendMessage, clearError],
+  );
+
   const { listening, supported, interim, error: sttError, phase, start, stop } = useVoiceInput(
     (text) => send(text),
     { cloudStt: bootstrap.cloudStt },
@@ -239,7 +285,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, status, scrollToBottom]);
+  }, [messages, toolStatus, scrollToBottom]);
 
   useEffect(() => {
     setGreeting(timeGreeting());
@@ -257,7 +303,9 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         .then((r) => (r.ok ? r.json() : null))
         .then((g) => {
           if (!g?.text) return;
-          setMessages([{ role: "assistant", content: g.text }]);
+          setMessages([
+            { id: "greeting", role: "assistant", parts: [{ type: "text", text: g.text }] },
+          ]);
           speak(g.text);
         })
         .catch(() => {});
@@ -274,96 +322,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     });
   }, []);
 
-  const send = useCallback(
-    async (text: string, image?: string | null) => {
-      const trimmed = text.trim();
-      if (!trimmed || streaming) return;
-      setError("");
-      setStreaming(true);
-      setStatus("");
-      setInput("");
-      setImageB64(null);
-      setMessages((prev) => [
-        ...prev,
-        image ? { role: "user", content: trimmed, image } : { role: "user", content: trimmed },
-      ]);
-
-      let assistantText = "";
-      setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
-      const updateLast = (patch: (m: Msg) => Msg) =>
-        setMessages((prev) => {
-          const copy = [...prev];
-          copy[copy.length - 1] = patch(copy[copy.length - 1]);
-          return copy;
-        });
-
-      try {
-        const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: trimmed, imageB64: image ?? undefined }),
-        });
-        if (!res.ok || !res.body) {
-          const err = (await res.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(err?.error ?? `request failed (${res.status})`);
-        }
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-        let done = false;
-        while (!done) {
-          const { done: rd, value } = await reader.read();
-          if (rd) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() ?? "";
-          for (const line of lines) {
-            const t = line.trim();
-            if (!t.startsWith("data:")) continue;
-            const payload = t.slice(5).trim();
-            if (payload === "[DONE]") {
-              done = true;
-              continue;
-            }
-            let evt: { delta?: string; tool?: string; error?: string; done?: boolean; quiz?: QuizData };
-            try {
-              evt = JSON.parse(payload);
-            } catch {
-              continue;
-            }
-            if (evt.delta) {
-              assistantText += evt.delta;
-              updateLast((m) => ({ ...m, content: assistantText }));
-            } else if (evt.tool) {
-              setStatus(statusLabel(evt.tool));
-            } else if (evt.quiz) {
-              updateLast((m) => ({
-                ...m,
-                content: "Your quiz is ready, sir — press Start when you are.",
-                quiz: evt.quiz,
-              }));
-              assistantText = "Your quiz is ready, sir — press Start when you are.";
-            } else if (evt.error) {
-              setError(evt.error);
-            } else if (evt.done) {
-              done = true;
-            }
-          }
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Something went wrong");
-      } finally {
-        setStreaming(false);
-        setStatus("");
-        if (!assistantText.trim()) {
-          updateLast((m) => ({ ...m, content: m.content || "(JARVIS did not reply — see error above.)" }));
-        } else {
-          speak(assistantText);
-        }
-      }
-    },
-    [streaming, speak],
-  );
 
   async function onPickImage(file: File) {
     const { promise, resolve, reject } = Promise.withResolvers<string>();
@@ -374,14 +332,14 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     setImageB64(await promise);
   }
 
-  const copy = useCallback((idx: number, text: string) => {
+  const copy = useCallback((idx: string, text: string) => {
     navigator.clipboard.writeText(text).then(() => {
       setCopiedIdx(idx);
       setTimeout(() => setCopiedIdx(null), 1500);
     });
   }, []);
 
-  const rate = useCallback((idx: number, value: "up" | "down") => {
+  const rate = useCallback((idx: string, value: "up" | "down") => {
     setRatings((prev) => {
       const next = { ...prev };
       if (next[idx] === value) delete next[idx];
@@ -390,23 +348,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     });
   }, []);
 
-  const regenerate = useCallback(
-    (assistantIdx: number) => {
-      if (streaming) return;
-      let userText = "";
-      for (let i = assistantIdx - 1; i >= 0; i--) {
-        if (messages[i].role === "user") {
-          userText = messages[i].content;
-          break;
-        }
-      }
-      if (userText) {
-        setMessages((prev) => prev.slice(0, assistantIdx));
-        send(userText);
-      }
-    },
-    [messages, streaming, send],
-  );
 
   /* ---- Camera (live) mode ---- */
   const openCamera = useCallback(async () => {
@@ -646,51 +587,64 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           </main>
         ) : (
           <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-y-auto px-4 pb-4 pt-2 md:px-6">
-            {messages.map((m, i) =>
-              m.role === "user" ? (
-                <div key={i} className="flex justify-end">
+            {messages.map((m) => {
+              const text = firstText(m);
+              const quizPart =
+                m.role === "assistant"
+                  ? (m.parts.find(
+                      (p): p is Extract<typeof p, { type: "tool-make_quiz"; state: "output-available" }> =>
+                        p.type === "tool-make_quiz" && p.state === "output-available",
+                    ) as { output?: { quiz?: QuizData } } | undefined)
+                  : undefined;
+              const quiz = quizPart?.output?.quiz;
+              const isLastAssistant =
+                m.role === "assistant" && messages[messages.length - 1]?.id === m.id;
+              return m.role === "user" ? (
+                <div key={m.id} className="flex justify-end">
                   <div className="max-w-[85%] whitespace-pre-wrap rounded-[18px] bg-surface-hover px-5 py-[15px] text-base leading-6">
-                    {m.image && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={m.image} alt="Attached" className="mb-3 max-h-72 w-auto rounded-xl" />
-                    )}
-                    {m.content}
+                    {m.parts
+                      .filter((p): p is { type: "file"; mediaType: string; url: string } => p.type === "file")
+                      .map((p, fi) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img key={fi} src={p.url} alt="Attached" className="mb-3 max-h-72 w-auto rounded-xl" />
+                      ))}
+                    {text}
                   </div>
                 </div>
               ) : (
-                <div key={i} className="min-w-0">
-                  <p className="whitespace-pre-wrap text-base leading-7">{m.content || "…"}</p>
-                  {m.quiz && (
+                <div key={m.id} className="min-w-0">
+                  <p className="whitespace-pre-wrap text-base leading-7">{text || "…"}</p>
+                  {quiz && (
                     <div className="mt-4">
-                      <p className="mb-3 text-lg font-medium">{m.quiz.title}</p>
-                      <QuizPlayer quiz={m.quiz} />
+                      <p className="mb-3 text-lg font-medium">{quiz.title}</p>
+                      <QuizPlayer quiz={quiz} />
                     </div>
                   )}
-                  {m.content && (
+                  {text && (
                     <div className="mt-2 flex items-center gap-1">
                       <button
-                        onClick={() => copy(i, m.content)}
+                        onClick={() => copy(m.id, text)}
                         className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
                         title="Copy message"
                       >
-                        {copiedIdx === i ? <Icon.Check className="h-4 w-4" /> : <Icon.Copy className="h-4 w-4" />}
+                        {copiedIdx === m.id ? <Icon.Check className="h-4 w-4" /> : <Icon.Copy className="h-4 w-4" />}
                       </button>
                       <button
-                        onClick={() => rate(i, "up")}
-                        className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[i] === "up" ? "text-accent" : "text-muted"}`}
+                        onClick={() => rate(m.id, "up")}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[m.id] === "up" ? "text-accent" : "text-muted"}`}
                         title="Good response"
                       >
-                        <Icon.ThumbUp className="h-4 w-4" filled={ratings[i] === "up"} />
+                        <Icon.ThumbUp className="h-4 w-4" filled={ratings[m.id] === "up"} />
                       </button>
                       <button
-                        onClick={() => rate(i, "down")}
-                        className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[i] === "down" ? "text-danger" : "text-muted"}`}
+                        onClick={() => rate(m.id, "down")}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[m.id] === "down" ? "text-danger" : "text-muted"}`}
                         title="Bad response"
                       >
-                        <Icon.ThumbDown className="h-4 w-4" filled={ratings[i] === "down"} />
+                        <Icon.ThumbDown className="h-4 w-4" filled={ratings[m.id] === "down"} />
                       </button>
                       <button
-                        onClick={() => regenerate(i)}
+                        onClick={() => regenerateChat()}
                         disabled={streaming}
                         className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover disabled:opacity-40"
                         title="Regenerate"
@@ -700,8 +654,8 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     </div>
                   )}
                 </div>
-              ),
-            )}
+              );
+            })}
             {interim && (
               <div className="flex justify-end">
                 <div className="max-w-[85%] rounded-[18px] bg-surface-hover/60 px-5 py-[15px] text-base italic leading-6 text-muted">
@@ -709,10 +663,10 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 </div>
               </div>
             )}
-            {status && (
+            {toolStatus && (
               <div className="flex items-center gap-3 px-1">
                 <LogoTile className="h-6 w-6 animate-pulse" />
-                <span className="text-lg font-medium text-accent">{status}</span>
+                <span className="text-lg font-medium text-accent">{toolStatus}</span>
               </div>
             )}
             {error && (
@@ -766,7 +720,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               </button>
               {streaming ? (
                 <button
-                  onClick={() => setStreaming(false)}
+                  onClick={() => stopChat()}
                   title="Stop"
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full grad-bg text-white"
                 >

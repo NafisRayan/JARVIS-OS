@@ -1,4 +1,4 @@
-import { pgTable, text, integer, boolean, serial, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, boolean, serial, timestamp, jsonb } from "drizzle-orm/pg-core";
 
 export const settings = pgTable("settings", {
   id: integer("id").primaryKey().default(1),
@@ -28,6 +28,7 @@ export const messages = pgTable("messages", {
   id: serial("id").primaryKey(),
   role: text("role", { enum: ["user", "assistant"] }).notNull(),
   content: text("content").notNull(),
+  parts: jsonb("parts"), // AI SDK UIMessage JSON (null for legacy rows)
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),

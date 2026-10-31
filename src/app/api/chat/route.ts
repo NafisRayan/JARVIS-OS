@@ -1,20 +1,17 @@
-import { desc } from "drizzle-orm";
-import { db } from "@/db";
-import { messages as messagesTable } from "@/db/schema";
+import { streamText, convertToModelMessages, stepCountIs, type UIMessage } from "ai";
+import { getChatModel } from "@/lib/ai";
+import { createJarvisTools } from "@/lib/chat-tools";
+import { buildSystemPrompt } from "@/lib/agent/prompt";
 import { getSettings } from "@/lib/settings";
-import { runAgent } from "@/lib/agent/run";
-import type { ChatMessage } from "@/lib/openai";
-
-const HISTORY_LIMIT = 30;
+import { saveChat } from "@/lib/chatStore";
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
-    text?: string;
-    imageB64?: string;
+    messages?: UIMessage[];
+    visionCapable?: boolean;
   } | null;
-  const text = body?.text?.trim();
-  if (!text) {
-    return Response.json({ error: "text is required" }, { status: 400 });
+  if (!body?.messages?.length) {
+    return Response.json({ error: "messages are required" }, { status: 400 });
   }
 
   const settings = await getSettings();
@@ -25,64 +22,49 @@ export async function POST(request: Request) {
     );
   }
 
-  const historyRows = await db
-    .select()
-    .from(messagesTable)
-    .orderBy(desc(messagesTable.id))
-    .limit(HISTORY_LIMIT);
-
-  const history: ChatMessage[] = historyRows
-    .reverse()
-    .map((row) => ({ role: row.role, content: row.content }));
-
-  let userMessage: ChatMessage;
-  if (body?.imageB64 && settings.visionCapable) {
-    userMessage = {
-      role: "user",
-      content: [
-        { type: "text", text },
-        { type: "image_url", image_url: { url: body.imageB64 } },
-      ],
-    };
-  } else {
-    userMessage = { role: "user", content: text };
+  let model;
+  try {
+    model = await getChatModel();
+  } catch (err) {
+    return Response.json(
+      { error: err instanceof Error ? err.message : "Model unavailable." },
+      { status: 400 },
+    );
   }
 
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    async start(controller) {
-      const send = (obj: unknown) =>
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
-      try {
-        for await (const event of runAgent(settings, history, userMessage)) {
-          if (event.type === "delta") send({ delta: event.text });
-          else if (event.type === "tool") send({ tool: event.name });
-          else if (event.type === "quiz") send({ quiz: event.quiz });
-          else if (event.type === "error") send({ error: event.message });
-          else if (event.type === "done") {
-            await db.insert(messagesTable).values({ role: "user", content: text });
-            await db.insert(messagesTable).values({
-              role: "assistant",
-              content: event.fullText || "(no reply)",
-            });
-            send({ done: true });
-          }
-        }
-      } catch (err) {
-        send({ error: err instanceof Error ? err.message : "Provider request failed" });
-        send({ done: true });
-      } finally {
-        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-        controller.close();
-      }
-    },
+  const messages = body.messages;
+  const tools = settings.toolCapable ? createJarvisTools() : undefined;
+
+  // Some models write quizzes as plain text instead of calling the tool.
+  // When the user clearly asks for a quiz, force the tool call so the
+  // interactive widget is guaranteed.
+  const lastUserText = [...(messages.at(-1)?.parts ?? [])]
+    .reverse()
+    .find((p) => p.type === "text");
+  const quizIntent =
+    tools !== undefined &&
+    typeof lastUserText?.text === "string" &&
+    /quiz/i.test(lastUserText.text);
+
+  const result = streamText({
+    model,
+    system: buildSystemPrompt({
+      toolCapable: settings.toolCapable,
+      visionCapable: body.visionCapable ?? settings.visionCapable,
+      now: new Date(),
+    }),
+    messages: await convertToModelMessages(messages),
+    ...(tools ? { tools } : {}),
+    ...(tools && quizIntent ? { toolChoice: { type: "tool" as const, toolName: "make_quiz" } } : {}),
+    stopWhen: stepCountIs(6),
   });
 
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
+  return result.toUIMessageStreamResponse({
+    originalMessages: messages,
+    generateMessageId: () => crypto.randomUUID(),
+    onEnd: ({ messages: updated }) => {
+      // Fire-and-forget persistence of the final UI messages.
+      void saveChat(updated).catch(() => {});
     },
   });
 }

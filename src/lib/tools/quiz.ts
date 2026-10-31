@@ -1,6 +1,5 @@
-import { streamChat } from "@/lib/openai";
-import type { ChatMessage } from "@/lib/openai";
-import type { Settings } from "@/lib/settings";
+import { generateText } from "ai";
+import type { LanguageModel } from "ai";
 
 export type QuizQuestion = {
   question: string;
@@ -20,32 +19,17 @@ export async function generateQuiz(
   topic: string,
   count: number,
   difficulty: string,
-  settings: Settings,
+  model: LanguageModel,
 ): Promise<Quiz> {
   const n = Math.min(Math.max(Math.trunc(count) || 5, 1), MAX_QUESTIONS);
-  const messages: ChatMessage[] = [
-    {
-      role: "system",
-      content:
-        "You are a quiz generator. Reply with ONLY raw JSON — no markdown fences, no commentary. " +
-        'Shape: {"title": string, "questions": [{"question": string, "options": [string, string, string, string], "answerIndex": 0-3, "explanation": string}]}. ' +
-        "Exactly 4 options per question; answerIndex is the zero-based index of the correct option; explanation teaches why the answer is right in 1-2 sentences.",
-    },
-    {
-      role: "user",
-      content: `Create a ${difficulty} quiz with exactly ${n} questions about: ${topic}`,
-    },
-  ];
-
-  let raw = "";
-  for await (const chunk of streamChat({
-    baseUrl: settings.baseUrl,
-    apiKey: settings.apiKey,
-    model: settings.model,
-    messages,
-  })) {
-    if (chunk.delta) raw += chunk.delta;
-  }
+  const { text: raw } = await generateText({
+    model,
+    system:
+      "You are a quiz generator. Reply with ONLY raw JSON — no markdown fences, no commentary. " +
+      'Shape: {"title": string, "questions": [{"question": string, "options": [string, string, string, string], "answerIndex": 0-3, "explanation": string}]}. ' +
+      "Exactly 4 options per question; answerIndex is the zero-based index of the correct option; explanation teaches why the answer is right in 1-2 sentences.",
+    prompt: `Create a ${difficulty} quiz with exactly ${n} questions about: ${topic}`,
+  });
 
   // qwen-style models emit <think>…</think> and markdown fences around JSON.
   const cleaned = raw

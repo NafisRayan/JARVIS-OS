@@ -1,19 +1,27 @@
 import { NextResponse } from "next/server";
-import { listModels } from "@/lib/openai";
 import { getSettings } from "@/lib/settings";
 
+/* Lists models from the user's OpenAI-compatible provider. */
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const baseUrl = url.searchParams.get("baseUrl") ?? (await getSettings()).baseUrl;
-  const apiKey = url.searchParams.get("apiKey") ?? (await getSettings()).apiKey;
+  const settings = await getSettings();
+  const baseUrl = url.searchParams.get("baseUrl") ?? settings.baseUrl;
+  const apiKey = url.searchParams.get("apiKey") ?? settings.apiKey;
   if (!baseUrl || !apiKey) {
-    return NextResponse.json(
-      { error: "Set base URL and API key first" },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Set base URL and API key first" }, { status: 400 });
   }
   try {
-    return NextResponse.json({ models: await listModels(baseUrl, apiKey) });
+    const res = await fetch(`${baseUrl}/models`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!res.ok) {
+      throw new Error(`Provider /models failed: ${res.status} ${await res.text()}`);
+    }
+    const json = (await res.json()) as { data?: Array<{ id?: string }> };
+    const models = (json.data ?? [])
+      .map((m) => m.id)
+      .filter((id): id is string => Boolean(id));
+    return NextResponse.json({ models });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to list models" },
