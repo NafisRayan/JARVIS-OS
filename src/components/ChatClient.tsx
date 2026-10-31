@@ -24,6 +24,7 @@ export type ChatBootstrap = {
   model: string;
   visionCapable: boolean;
   nextEvent: { title: string; startAt: string } | null;
+  cloudStt: boolean;
 };
 
 /* ---- Icons (inline, no emoji) ---- */
@@ -227,8 +228,9 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const greetedRef = useRef(false);
   const { speak, stop: stopSpeech, muted, setMuted, speaking } = useVoiceOut();
-  const { listening, supported, interim, error: sttError, phase, start, stop } = useVoiceInput((text) =>
-    send(text),
+  const { listening, supported, interim, error: sttError, phase, start, stop } = useVoiceInput(
+    (text) => send(text),
+    { cloudStt: bootstrap.cloudStt },
   );
 
   const scrollToBottom = useCallback(() => {

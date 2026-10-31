@@ -36,6 +36,7 @@ export default async function Page() {
     model: settings.model,
     visionCapable: settings.visionCapable,
     nextEvent,
+    cloudStt: Boolean(settings.sttApiKey),
   };
 
   return <ChatClient bootstrap={bootstrap} />;

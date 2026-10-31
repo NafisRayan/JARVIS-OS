@@ -11,6 +11,7 @@ type SettingsShape = {
   visionCapable: boolean;
   toolCapable: boolean;
   ttsVoice: string;
+  sttApiKey: string;
   rssFeeds: string[];
 };
 
@@ -191,6 +192,17 @@ export default function SettingsPage() {
               </option>
             ))}
           </select>
+        </label>
+        <label className="block text-xs text-muted">
+          Speech-to-text API key (Groq — free at console.groq.com; enables instant
+          voice transcription in browsers where native speech is blocked)
+          <input
+            type="password"
+            value={s.sttApiKey}
+            onChange={(e) => patch({ sttApiKey: e.target.value })}
+            placeholder="gsk_..."
+            className="mt-1 w-full rounded-lg border border-border bg-input px-3 py-2 text-sm outline-none focus:border-accent"
+          />
         </label>
       </section>
 

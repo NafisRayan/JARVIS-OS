@@ -8,6 +8,7 @@ export const settings = pgTable("settings", {
   visionCapable: boolean("vision_capable").notNull().default(false),
   toolCapable: boolean("tool_capable").notNull().default(true),
   ttsVoice: text("tts_voice").notNull().default("en-GB-RyanNeural"),
+  sttApiKey: text("stt_api_key").notNull().default(""),
   rssFeeds: text("rss_feeds")
     .notNull()
     .default(

@@ -9,6 +9,7 @@ export type Settings = {
   visionCapable: boolean;
   toolCapable: boolean;
   ttsVoice: string;
+  sttApiKey: string;
   rssFeeds: string[];
 };
 
@@ -37,6 +38,7 @@ export async function getSettings(): Promise<Settings> {
         visionCapable: false,
         toolCapable: true,
         ttsVoice: "en-GB-RyanNeural",
+        sttApiKey: "",
         rssFeeds: JSON.stringify(DEFAULT_FEEDS),
       },
     );
@@ -53,6 +55,7 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   if (patch.visionCapable !== undefined) values.visionCapable = patch.visionCapable;
   if (patch.toolCapable !== undefined) values.toolCapable = patch.toolCapable;
   if (patch.ttsVoice !== undefined) values.ttsVoice = patch.ttsVoice;
+  if (patch.sttApiKey !== undefined) values.sttApiKey = patch.sttApiKey;
   if (patch.rssFeeds !== undefined) values.rssFeeds = JSON.stringify(patch.rssFeeds);
   await db.update(settings).set(values).where(eq(settings.id, 1));
   return getSettings();
@@ -65,6 +68,7 @@ type SettingsRowLike = {
   visionCapable: boolean;
   toolCapable: boolean;
   ttsVoice: string;
+  sttApiKey: string;
   rssFeeds: string;
 };
 
@@ -83,6 +87,7 @@ function toSettings(row: SettingsRowLike): Settings {
     visionCapable: row.visionCapable,
     toolCapable: row.toolCapable,
     ttsVoice: row.ttsVoice,
+    sttApiKey: row.sttApiKey,
     rssFeeds: feeds,
   };
 }

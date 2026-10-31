@@ -8,7 +8,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type WhisperPhase = "idle" | "recording" | "loading" | "transcribing";
 
-export function useWhisper(onTranscript: (text: string) => void) {
+export function useWhisper(
+  onTranscript: (text: string) => void,
+  backend: "device" | "cloud" = "device",
+) {
   const [phase, setPhase] = useState<WhisperPhase>("idle");
   const [error, setError] = useState("");
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -117,6 +120,20 @@ export function useWhisper(onTranscript: (text: string) => void) {
           }
           setPhase("transcribing");
           try {
+            if (backend === "cloud") {
+              const form = new FormData();
+              form.set("audio", blob, "recording.webm");
+              const res = await fetch("/api/stt", { method: "POST", body: form });
+              const data = (await res.json().catch(() => null)) as { text?: string; error?: string } | null;
+              setPhase("idle");
+              if (!res.ok || !data) {
+                setError(data?.error ?? `Transcription failed (${res.status})`);
+                return;
+              }
+              if (data.text) onTranscriptRef.current(data.text);
+              return;
+            }
+
             const arrayBuffer = await blob.arrayBuffer();
             const decodeCtx = new AudioContext({ sampleRate: 16_000 });
             const decoded = await decodeCtx.decodeAudioData(arrayBuffer);
