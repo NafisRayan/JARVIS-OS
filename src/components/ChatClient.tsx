@@ -164,11 +164,26 @@ const Icon = {
       <path d="M9 21h6v-1H9v1zm3-19a7 7 0 0 0-4 12.74c.6.53 1 1.22 1 1.96V17h6v-.3c0-.74.4-1.43 1-1.96A7 7 0 0 0 12 2z" />
     </svg>
   ),
+  Spark: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 2c.6 4.8 4.2 8.4 9 9-4.8.6-8.4 4.2-9 9-.6-4.8-4.2-8.4-9-9 4.8-.6 8.4-4.2 9-9z" />
+    </svg>
+  ),
+  Panel: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5zm9 0v14h7V5h-7z" />
+    </svg>
+  ),
+  ChevronDown: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M7 10l5 5 5-5z" />
+    </svg>
+  ),
 };
 
-/* Flat primary tile — brand mark and assistant avatar. */
+/* Spark mark — brand and assistant avatar. */
 function LogoTile({ className }: { className?: string }) {
-  return <div className={`shrink-0 rounded-lg bg-accent ${className ?? "h-6 w-6"}`} />;
+  return <Icon.Spark className={`shrink-0 text-link ${className ?? "h-6 w-6"}`} />;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -225,6 +240,8 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const model = bootstrap.model;
   const [imageB64, setImageB64] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState<string | null>(null);
   const [speakingIdx, setSpeakingIdx] = useState<string | null>(null);
   const [ratings, setRatings] = useState<Record<string, "up" | "down">>({});
@@ -474,29 +491,40 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
   const sidebar = (
     <nav
-      className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-background transition-transform md:static md:translate-x-0 ${
-        sidebarOpen ? "translate-x-0" : "-translate-x-full"
-      }`}
+      className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-background transition-all md:static md:translate-x-0 ${
+        railCollapsed ? "md:w-16" : "md:w-72"
+      } border-r border-border ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
     >
-      <button
-        onClick={() => setSidebarOpen((o) => !o)}
-        className="mx-2 mt-3 flex h-10 w-10 items-center justify-center self-start rounded-full text-muted hover:bg-surface-hover"
-        title="Menu"
-      >
-        <Icon.Menu className="h-6 w-6" />
-      </button>
+      <div className="flex h-14 items-center gap-1 px-3 pt-3">
+        <button
+          onClick={() => setRailCollapsed((c) => !c)}
+          className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-hover md:flex"
+          title={railCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          <Icon.Panel className="h-5 w-5" />
+        </button>
+        {!railCollapsed && (
+          <span className="flex items-center gap-2 pl-1 text-lg font-medium text-foreground">
+            <Icon.Spark className="h-6 w-6 text-link" />
+            JARVIS
+          </span>
+        )}
+      </div>
       <button
         onClick={() => {
           setMessages([]);
           setError("");
           setSidebarOpen(false);
         }}
-        className="mx-3 mt-2 flex h-10 items-center gap-3 rounded-full border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-surface-hover"
+        title="New chat"
+        className={`mx-3 mt-2 flex h-10 items-center gap-3 rounded-full bg-surface px-4 text-sm font-medium text-foreground hover:bg-surface-hover ${
+          railCollapsed ? "md:mx-auto md:w-10 md:justify-center md:px-0" : ""
+        }`}
       >
-        <Icon.Compose className="h-5 w-5" />
-        New chat
+        <Icon.Compose className="h-5 w-5 shrink-0" />
+        {!railCollapsed && "New chat"}
       </button>
-      <div className="mt-6 flex-1 overflow-y-auto px-3">
+      <div className={`mt-6 flex-1 overflow-y-auto px-3 ${railCollapsed ? "md:hidden" : ""}`}>
         {sessions.length > 0 && (
           <p className="mb-2 ml-3 text-sm font-medium text-muted">Recent</p>
         )}
@@ -509,7 +537,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   setError("");
                   setSidebarOpen(false);
                 }}
-                className="mb-1 w-full truncate rounded-xl px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
+                className="mb-1 w-full truncate rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
                 title={s.title}
               >
                 {s.title}
@@ -518,14 +546,16 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           ))}
         </ul>
       </div>
-      <div className="border-t border-border p-3">
+      <div className={`border-t border-border p-3 ${railCollapsed ? "md:px-2" : ""}`}>
         <Link
           href="/settings"
-          className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-foreground hover:bg-surface-hover"
+          className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
+            railCollapsed ? "md:justify-center" : ""
+          }`}
           onClick={() => setSidebarOpen(false)}
         >
-          <Icon.Settings className="h-5 w-5 text-muted" />
-          Settings &amp; help
+          <Icon.Settings className="h-5 w-5 shrink-0 text-muted" />
+          {!railCollapsed && "Settings & help"}
         </Link>
       </div>
     </nav>
@@ -547,16 +577,39 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSidebarOpen((o) => !o)}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface-hover md:hidden"
               title="Menu"
             >
               <Icon.Menu className="h-6 w-6" />
             </button>
-            <Link href="/settings" className="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-surface-hover">
-              <LogoTile className="h-5 w-5" />
-              <span className="text-base font-medium text-foreground">{model ? model.split("/").pop() : "JARVIS"}</span>
-              <span className="text-xs text-muted">▾</span>
-            </Link>
+            <div className="relative">
+              <button
+                onClick={() => setModelMenuOpen((o) => !o)}
+                className="flex items-center gap-2 rounded-full px-3 py-1.5 hover:bg-surface-hover"
+                title="Model"
+              >
+                <LogoTile className="h-5 w-5" />
+                <span className="text-base font-medium text-foreground">{model ? model.split("/").pop() : "JARVIS"}</span>
+                <Icon.ChevronDown className="h-4 w-4 text-muted" />
+              </button>
+              {modelMenuOpen && (
+                <div className="absolute left-0 top-full z-30 mt-2 w-64 rounded-2xl border border-border bg-surface p-2">
+                  <p className="px-3 pb-1 pt-2 text-xs text-muted">Active model</p>
+                  <p className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground">
+                    <Icon.Check className="h-4 w-4 shrink-0 text-link" />
+                    <span className="truncate">{model || "Not configured"}</span>
+                  </p>
+                  <Link
+                    href="/settings"
+                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground hover:bg-surface-hover"
+                    onClick={() => setModelMenuOpen(false)}
+                  >
+                    <Icon.Settings className="h-4 w-4 text-muted" />
+                    Change in Settings
+                  </Link>
+                </div>
+              )}
+            </div>
           </div>
           <button
             onClick={() => {
@@ -571,17 +624,17 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         </header>
 
         {empty ? (
-          <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 pb-40">
-            <p className="text-base text-foreground">{greeting}, sir</p>
-            <h2 className="text-heading mb-6 mt-2 text-foreground">
-              What can I help with?
+          <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pb-40 text-center">
+            <p className="text-base text-muted">{greeting}, sir</p>
+            <h2 className="text-greeting mb-6 mt-2 text-foreground">
+              Hi, I&apos;m JARVIS. Where should we start?
             </h2>
             {/* context chips */}
             <div className="mb-5 flex flex-wrap gap-2">
               {bootstrap.nextEvent && (
                 <button
                   onClick={() => send(`JARVIS, tell me about my upcoming event: ${bootstrap.nextEvent!.title}`)}
-                  className="flex items-center gap-2 rounded-full border border-border px-3.5 py-2 text-sm text-foreground hover:bg-surface-hover"
+                  className="flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-sm text-foreground hover:bg-surface-hover"
                 >
                   <Icon.Calendar className="h-4 w-4 text-accent" />
                   {bootstrap.nextEvent.title}
@@ -589,7 +642,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               )}
               <button
                 onClick={() => send("JARVIS, check my recent emails")}
-                className="flex items-center gap-2 rounded-full border border-border px-3.5 py-2 text-sm text-foreground hover:bg-surface-hover"
+                className="flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-sm text-foreground hover:bg-surface-hover"
               >
                 <Icon.Mail className="h-4 w-4 text-accent" />
                 Recent email
@@ -602,7 +655,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   key={s.title}
                   onClick={() => send(s.prompt)}
                   disabled={streaming}
-                  className="flex h-36 flex-col justify-between rounded-2xl border border-border bg-background p-4 text-left hover:bg-surface-hover disabled:opacity-50"
+                  className="flex h-36 flex-col justify-between rounded-2xl bg-surface p-4 text-left hover:bg-surface-hover disabled:opacity-50"
                 >
                   <s.icon className="h-5 w-5 self-end text-muted" />
                   <span>
@@ -668,7 +721,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     </div>
                   ) : (
                     <>
-                      <div className="max-w-[85%] whitespace-pre-wrap rounded-[20px] bg-surface-hover px-5 py-4 text-base leading-6 text-foreground">
+                      <div className="max-w-[85%] whitespace-pre-wrap rounded-[24px] bg-bubble px-5 py-4 text-base leading-6 text-foreground">
                         {m.parts
                           .filter((p): p is { type: "file"; mediaType: string; url: string } => p.type === "file")
                           .map((p, fi) => (
@@ -773,7 +826,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             })}
             {interim && (
               <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-[20px] bg-surface-hover px-5 py-4 text-base italic leading-6 text-muted">
+                <div className="max-w-[85%] rounded-[24px] bg-bubble px-5 py-4 text-base italic leading-6 text-muted">
                   {interim}
                 </div>
               </div>
@@ -799,7 +852,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             {imageB64 && (
               <p className="mb-2 text-sm font-medium text-muted">Image attached ✓</p>
             )}
-            <div className="flex items-center gap-2 rounded-[28px] border border-border bg-surface px-2 py-2 focus-within:border-foreground">
+            <div className="flex items-center gap-2 rounded-[28px] bg-surface px-2 py-2">
               {visionCapable ? (
                 <button
                   onClick={openCamera}
@@ -821,9 +874,36 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   }
                 }}
                 rows={1}
-                placeholder={listening ? "Listening…" : "Ask Gemini"}
+                placeholder={listening ? "Listening…" : "Type @ for connectors, skills and more"}
                 className="max-h-40 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base font-normal leading-6 outline-none caret-accent placeholder:text-muted"
               />
+              <div className="relative hidden sm:block">
+                <button
+                  onClick={() => setModelMenuOpen((o) => !o)}
+                  title="Model"
+                  className="flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm text-muted hover:bg-surface-hover"
+                >
+                  <span className="max-w-32 truncate">{model ? model.split("/").pop() : "JARVIS"}</span>
+                  <Icon.ChevronDown className="h-4 w-4" />
+                </button>
+                {modelMenuOpen && (
+                  <div className="absolute bottom-full right-0 z-30 mb-2 w-64 rounded-2xl border border-border bg-surface p-2">
+                    <p className="px-3 pb-1 pt-2 text-xs text-muted">Active model</p>
+                    <p className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground">
+                      <Icon.Check className="h-4 w-4 shrink-0 text-link" />
+                      <span className="truncate">{model || "Not configured"}</span>
+                    </p>
+                    <Link
+                      href="/settings"
+                      className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground hover:bg-surface-hover"
+                      onClick={() => setModelMenuOpen(false)}
+                    >
+                      <Icon.Settings className="h-4 w-4 text-muted" />
+                      Change in Settings
+                    </Link>
+                  </div>
+                )}
+              </div>
               <button
                 onClick={() => (voiceMode ? endVoiceMode() : startVoiceMode())}
                 title="Voice conversation"
@@ -838,7 +918,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 <button
                   onClick={() => stopChat()}
                   title="Stop"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-foreground text-white hover:opacity-80"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover"
                 >
                   <Icon.Square className="h-5 w-5" />
                 </button>
@@ -855,7 +935,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 </button>
               )}
             </div>
-            <p className="mx-auto mt-2 w-fit rounded-full bg-background px-3 py-1 text-center text-xs font-medium text-muted">
+            <p className="mt-2 text-center text-[13px] text-muted">
               JARVIS can make mistakes. Draft-only email — it never sends.
             </p>
           </div>
@@ -1031,7 +1111,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 toggleMicPaused();
               }}
               className={`flex h-20 w-20 items-center justify-center rounded-full hover:bg-surface-hover ${
-                micPaused ? "bg-foreground text-white hover:bg-foreground" : "border border-border bg-surface text-foreground"
+                micPaused ? "bg-accent-soft text-on-accent-soft hover:bg-accent-soft" : "border border-border bg-surface text-foreground"
               }`}
               title={micPaused ? "Resume microphone" : "Mute microphone"}
             >
@@ -1043,7 +1123,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 e.stopPropagation();
                 endVoiceMode();
               }}
-              className="flex h-20 w-20 items-center justify-center rounded-full bg-foreground text-white hover:opacity-80"
+              className="flex h-20 w-20 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover"
               title="End conversation"
             >
               <Icon.Square className="h-6 w-6" />

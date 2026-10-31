@@ -1,30 +1,35 @@
 @import "tailwindcss";
 
 /*
- * OpenAI design system (design.md) — light interface.
- * Primary #8e8ea0 · on-primary #ffffff · text #8e8ea0 · critical text #000000
- * system-ui stack · 8px spacing grid · 5px radius universal · 400ms ease
+ * Gemini-style dark theme, measured from gemini.google.com.
+ * bg #0f0f0f · text #e3e3e3 · muted #c4c7c5 · link #a8c7fa
+ * surfaces #1e1f20 / hover #282a2c · filled blue #0b57d0 · tonal #c2e7ff/#001d35
+ * pill radii · 400ms ease motion
  */
 :root {
-  --background: #ffffff;
-  --surface: #f7f7f8;         /* primary tinted surface (≈6% over white) */
-  --surface-hover: #ececee;   /* ≈13% tint, hover value shift */
-  --foreground: #000000;      /* critical text — black, 21:1 on white */
-  --foreground-muted: #8e8ea0;/* design "text" token — secondary text */
-  --border: #e4e4e8;          /* ≈19% tint separators */
-  --input: #ffffff;
-  --accent: #8e8ea0;          /* primary */
-  --accent-hover: #79798c;    /* value shift of primary, no new hue */
-  --accent-soft: #ececf0;
-  --success: #000000;         /* monochrome system: intensity over hue */
-  --danger: #8e8ea0;
-  --warning: #62626f;
+  --background: #0f0f0f;
+  --surface: #1e1f20;         /* composer, cards, menus */
+  --surface-hover: #282a2c;   /* hover value shift */
+  --bubble: #333537;          /* user message pill */
+  --foreground: #e3e3e3;      /* primary text */
+  --foreground-muted: #c4c7c5;/* secondary text */
+  --border: #282a2c;
+  --input: #1e1f20;
+  --accent: #0b57d0;          /* filled blue */
+  --accent-hover: #1b6ef3;    /* hover */
+  --accent-soft: #c2e7ff;     /* tonal container */
+  --on-accent-soft: #001d35;
+  --link: #a8c7fa;            /* light blue links/brand */
+  --success: #a8c7fa;
+  --danger: #c4c7c5;
+  --warning: #c4c7c5;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-surface-hover: var(--surface-hover);
+  --color-bubble: var(--bubble);
   --color-foreground: var(--foreground);
   --color-muted: var(--foreground-muted);
   --color-border: var(--border);
@@ -32,11 +37,13 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
+  --color-on-accent-soft: var(--on-accent-soft);
+  --color-link: var(--link);
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
 
-  --font-sans: system-ui, sans-serif;
+  --font-sans: "Google Sans Flex", "Google Sans", system-ui, sans-serif;
 
   /* Generous, smooth radius scale. */
   --radius-sm: 5px;
@@ -51,16 +58,21 @@
   --default-transition-timing-function: ease;
 }
 
-/* Type scale from the design tokens. */
+/* Type scale. */
 @utility text-display {
   font-size: 48px;
-  font-weight: 700;
-  line-height: 1.5;
+  font-weight: 400;
+  line-height: 1.25;
 }
 @utility text-heading {
   font-size: 32px;
-  font-weight: 600;
-  line-height: 1.5;
+  font-weight: 400;
+  line-height: 1.3;
+}
+@utility text-greeting {
+  font-size: 36px;
+  font-weight: 400;
+  line-height: 1.25;
 }
 @utility text-body {
   font-size: 16px;
@@ -75,8 +87,8 @@ body {
 
 body {
   background: var(--background);
-  color: var(--foreground-muted); /* default text = design "text" token */
-  font-family: system-ui, sans-serif;
+  color: var(--foreground); /* default text */
+  font-family: "Google Sans Flex", "Google Sans", system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.5;
 }
@@ -96,12 +108,12 @@ body {
 
   input[type="checkbox"],
   input[type="radio"] {
-    accent-color: var(--foreground);
+    accent-color: var(--link);
   }
 
-  /* 2px focus indicator, 2px offset, high-visibility black. */
+  /* 2px focus indicator, 2px offset. */
   :focus-visible {
-    outline: 2px solid var(--foreground);
+    outline: 2px solid var(--link);
     outline-offset: 2px;
   }
 }
