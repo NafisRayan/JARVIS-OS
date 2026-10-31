@@ -38,145 +38,56 @@ export type ChatBootstrap = {
   cloudStt: boolean;
 };
 
-/* ---- Icons (inline, no emoji) ---- */
+
+/* ---- Icons: Material Symbols Rounded (the exact family the reference renders) ---- */
+type IconProps = { className?: string; filled?: boolean; muted?: boolean };
+
+function Sym(name: string, p: IconProps) {
+  const m = p.className?.match(/(?:^|\s)h-(\d+(?:\.\d+)?)/);
+  const px = m ? parseFloat(m[1]) * 4 : 24;
+  return (
+    <span
+      aria-hidden
+      className={`material-symbols-rounded select-none ${p.className ?? ""}`}
+      style={{
+        fontSize: `${px}px`,
+        fontVariationSettings: `'FILL' ${p.filled ? 1 : 0}, 'wght' 400, 'GRAD' 0, 'opsz' 24`,
+      }}
+    >
+      {name}
+    </span>
+  );
+}
+
 const Icon = {
-  Menu: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
-    </svg>
-  ),
-  Edit: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
-    </svg>
-  ),
-  Compose: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M12 20h9" strokeLinecap="round" />
-      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  Plus: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
-    </svg>
-  ),
-  Camera: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M20 5h-3.2l-1.2-1.8a1 1 0 0 0-.83-.45H9.23a1 1 0 0 0-.83.45L7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-8 12.5A4.75 4.75 0 1 1 16.75 12.75 4.75 4.75 0 0 1 12 17.5z" />
-    </svg>
-  ),
-  Waveform: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <rect x="4" y="9" width="2.6" height="6" rx="1.3" />
-      <rect x="10.7" y="5" width="2.6" height="14" rx="1.3" />
-      <rect x="17.4" y="9" width="2.6" height="6" rx="1.3" />
-    </svg>
-  ),
-  Mic: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z" />
-    </svg>
-  ),
-  ArrowUp: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 4l-8 8 1.41 1.41L11 7.83V20h2V7.83l5.59 5.58L20 12l-8-8z" />
-    </svg>
-  ),
-  Square: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <rect x="6" y="6" width="12" height="12" rx="1.5" />
-    </svg>
-  ),
-  Close: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
-    </svg>
-  ),
-  Copy: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z" />
-    </svg>
-  ),
-  Check: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
-    </svg>
-  ),
-  ThumbUp: (p: { className?: string; filled?: boolean }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill={p.filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8">
-      <path d="M7 10v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3zm0 0l4.2-7.4a1.8 1.8 0 0 1 3.3 1L13.5 9H19a2 2 0 0 1 2 2.4l-1.2 6A2 2 0 0 1 17.8 19H7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  ThumbDown: (p: { className?: string; filled?: boolean }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill={p.filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" style={{ transform: "rotate(180deg)" }}>
-      <path d="M7 10v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3zm0 0l4.2-7.4a1.8 1.8 0 0 1 3.3 1L13.5 9H19a2 2 0 0 1 2 2.4l-1.2 6A2 2 0 0 1 17.8 19H7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  Refresh: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M20 5v5h-5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M4 19v-5h5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M6.3 9a7 7 0 0 1 11.5-2.3L20 9M4 15l2.2 2.3A7 7 0 0 0 17.7 15" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  Volume: (p: { className?: string; muted?: boolean }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      {p.muted ? (
-        <path d="M16.5 12A4.5 4.5 0 0 0 14 8v2.18l2.45 2.45c.03-.2.05-.41.05-.63zm2.86.66A6.5 6.5 0 0 0 20 12c0-1.77-.77-3.35-2-4.44v1.53c.62.82 1 1.83 1 2.91 0 .22-.02.44-.05.66l1.41 1.41v-.01zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25A6.47 6.47 0 0 1 13.5 18.5c-.36 0-.71-.04-1.05-.1v2.02c.34.05.69.08 1.05.08 1.62 0 3.11-.5 4.35-1.36L19.73 21 21 19.73 4.27 3zM12 4L9.91 6.09 12 8.18V4z" />
-      ) : (
-        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.23v2.06A7 7 0 0 1 14 19.94v2.06A9 9 0 0 0 14 3.23z" />
-      )}
-    </svg>
-  ),
-  Settings: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M19.14 12.94a7.07 7.07 0 0 0 .05-.94 7.07 7.07 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.71 8.38a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.42.34.61.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.42.49.42h3.8c.24 0 .44-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.23.09.47 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z" />
-    </svg>
-  ),
-  Quiz: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-8.7 12.6l-2.8-2.8 1.4-1.4 1.4 1.4 3.9-3.9 1.4 1.4-5.3 5.3z" />
-    </svg>
-  ),
-  Calendar: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zM5 8V6h14v2H5z" />
-    </svg>
-  ),
-  Mail: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" />
-    </svg>
-  ),
-  News: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-9 14H6v-2h4v2zm0-4H6v-2h4v2zm8 4h-6v-2h6v2zm0-4h-6v-2h6v2zm0-4H6V6h12v3z" />
-    </svg>
-  ),
-  List: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M3 5h2V3a2 2 0 0 0-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2a2 2 0 0 0-2-2zM5 21v-2H3a2 2 0 0 0 2 2zm-2-4h2v-2H3v2zm12 4h2v-2h-2v2zm4-18h-2v2h2V3zm0 12h2v-2h-2v2zm0 4a2 2 0 0 0 2-2h-2v2zm0-8h2v-2h-2v2zm-4 8h2v-2h-2v2zm0-16h2V3h-2v2zM9 5h2V3H9v2zM7 17h10v-2H7v2zm0-6h10V9H7v2z" />
-    </svg>
-  ),
-  Idea: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M9 21h6v-1H9v1zm3-19a7 7 0 0 0-4 12.74c.6.53 1 1.22 1 1.96V17h6v-.3c0-.74.4-1.43 1-1.96A7 7 0 0 0 12 2z" />
-    </svg>
-  ),
+  Menu: (p: IconProps) => Sym("menu", p),
+  Edit: (p: IconProps) => Sym("edit", p),
+  Compose: (p: IconProps) => Sym("edit_square", p),
+  Plus: (p: IconProps) => Sym("add", p),
+  Camera: (p: IconProps) => Sym("photo_camera", p),
+  Mic: (p: IconProps) => Sym("mic", p),
+  ArrowUp: (p: IconProps) => Sym("arrow_upward", p),
+  Square: (p: IconProps) => Sym("stop", p),
+  Close: (p: IconProps) => Sym("close", p),
+  Copy: (p: IconProps) => Sym("content_copy", p),
+  Check: (p: IconProps) => Sym("check", p),
+  ThumbUp: (p: IconProps) => Sym("thumb_up", p),
+  ThumbDown: (p: IconProps) => Sym("thumb_down", p),
+  Refresh: (p: IconProps) => Sym("refresh", p),
+  Volume: (p: IconProps) => Sym(p.muted ? "volume_off" : "volume_up", p),
+  Settings: (p: IconProps) => Sym("settings", p),
+  Quiz: (p: IconProps) => Sym("quiz", p),
+  Calendar: (p: IconProps) => Sym("calendar_month", p),
+  Mail: (p: IconProps) => Sym("mail", p),
+  News: (p: IconProps) => Sym("newspaper", p),
+  List: (p: IconProps) => Sym("checklist", p),
+  Idea: (p: IconProps) => Sym("lightbulb", p),
+  Panel: (p: IconProps) => Sym("left_panel_close", p),
+  ChevronDown: (p: IconProps) => Sym("arrow_drop_down", p),
+  /* Brand spark stays a generic mark — the reference's logo itself is proprietary. */
   Spark: (p: { className?: string }) => (
     <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
       <path d="M12 2c.6 4.8 4.2 8.4 9 9-4.8.6-8.4 4.2-9 9-.6-4.8-4.2-8.4-9-9 4.8-.6 8.4-4.2 9-9z" />
-    </svg>
-  ),
-  Panel: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5zm9 0v14h7V5h-7z" />
-    </svg>
-  ),
-  ChevronDown: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M7 10l5 5 5-5z" />
     </svg>
   ),
 };
@@ -489,6 +400,96 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
   const canSend = input.trim().length > 0 && !streaming;
 
+  const imageAttached = imageB64 ? (
+    <p className="mb-2 text-sm font-medium text-muted">Image attached ✓</p>
+  ) : null;
+
+  const composerPill = (
+    <div className="flex items-center gap-2 rounded-[28px] bg-surface px-2 py-2">
+      {visionCapable ? (
+        <button
+          onClick={openCamera}
+          title="Share camera"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
+        >
+          <Icon.Plus className="h-6 w-6" />
+        </button>
+      ) : (
+        <span className="w-2" />
+      )}
+      <textarea
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            send(input, imageB64);
+          }
+        }}
+        rows={1}
+        placeholder={listening ? "Listening…" : "Type @ for connectors, skills and more"}
+        className="max-h-40 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base font-normal leading-6 outline-none caret-accent placeholder:text-muted"
+      />
+      <div className="relative hidden sm:block">
+        <button
+          onClick={() => setModelMenuOpen((o) => !o)}
+          title="Model"
+          className="flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm text-muted hover:bg-surface-hover"
+        >
+          <span className="max-w-32 truncate">{model ? model.split("/").pop() : "JARVIS"}</span>
+          <Icon.ChevronDown className="h-4 w-4" />
+        </button>
+        {modelMenuOpen && (
+          <div className="absolute bottom-full right-0 z-30 mb-2 w-64 rounded-2xl border border-border bg-surface p-2">
+            <p className="px-3 pb-1 pt-2 text-xs text-muted">Active model</p>
+            <p className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground">
+              <Icon.Check className="h-4 w-4 shrink-0 text-link" />
+              <span className="truncate">{model || "Not configured"}</span>
+            </p>
+            <Link
+              href="/settings"
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground hover:bg-surface-hover"
+              onClick={() => setModelMenuOpen(false)}
+            >
+              <Icon.Settings className="h-4 w-4 text-muted" />
+              Change in Settings
+            </Link>
+          </div>
+        )}
+      </div>
+      <button
+        onClick={() => (voiceMode ? endVoiceMode() : startVoiceMode())}
+        title="Voice conversation"
+        aria-label="Voice conversation"
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white ${
+          listening ? "animate-pulse" : "opacity-90 hover:opacity-100"
+        }`}
+      >
+        <Icon.Mic className="h-5 w-5" />
+      </button>
+      {streaming ? (
+        <button
+          onClick={() => stopChat()}
+          title="Stop"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover"
+        >
+          <Icon.Square className="h-5 w-5" />
+        </button>
+      ) : (
+        <button
+          onClick={() => send(input, imageB64)}
+          disabled={!canSend}
+          title="Send"
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-colors ${
+            canSend ? "bg-accent hover:bg-accent-hover" : "bg-accent/40"
+          }`}
+        >
+          <Icon.ArrowUp className="h-5 w-5" />
+        </button>
+      )}
+    </div>
+  );
+
   const sidebar = (
     <nav
       className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-background transition-all md:static md:translate-x-0 ${
@@ -624,44 +625,30 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         </header>
 
         {empty ? (
-          <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pb-40 text-center">
+          <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pb-6 text-center">
             <p className="text-base text-muted">{greeting}, sir</p>
-            <h2 className="text-greeting mb-6 mt-2 text-foreground">
+            <h2 className="text-greeting mb-8 mt-2 text-foreground">
               Hi, I&apos;m JARVIS. Where should we start?
             </h2>
-            {/* context chips */}
-            <div className="mb-5 flex flex-wrap gap-2">
-              {bootstrap.nextEvent && (
-                <button
-                  onClick={() => send(`JARVIS, tell me about my upcoming event: ${bootstrap.nextEvent!.title}`)}
-                  className="flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-sm text-foreground hover:bg-surface-hover"
-                >
-                  <Icon.Calendar className="h-4 w-4 text-accent" />
-                  {bootstrap.nextEvent.title}
-                </button>
-              )}
-              <button
-                onClick={() => send("JARVIS, check my recent emails")}
-                className="flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-sm text-foreground hover:bg-surface-hover"
-              >
-                <Icon.Mail className="h-4 w-4 text-accent" />
-                Recent email
-              </button>
+            <div className="w-full">
+              {imageAttached}
+              {composerPill}
             </div>
-            {/* template cards */}
-            <div className="grid max-w-3xl grid-cols-2 gap-3 md:grid-cols-3">
+            <p className="mt-4 text-[13px] text-muted">
+              JARVIS can make mistakes. Draft-only email — it never sends.
+            </p>
+            {/* suggestion chips */}
+            <div className="mt-8 flex max-w-2xl flex-wrap items-center justify-center gap-3">
               {TEMPLATES.map((s) => (
                 <button
                   key={s.title}
                   onClick={() => send(s.prompt)}
                   disabled={streaming}
-                  className="flex h-36 flex-col justify-between rounded-2xl bg-surface p-4 text-left hover:bg-surface-hover disabled:opacity-50"
+                  title={s.subtitle}
+                  className="flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm text-foreground hover:bg-surface-hover disabled:opacity-50"
                 >
-                  <s.icon className="h-5 w-5 self-end text-muted" />
-                  <span>
-                    <span className="block text-base font-medium leading-5 text-foreground">{s.title}</span>
-                    <span className="block text-sm font-normal leading-5 text-muted">{s.subtitle}</span>
-                  </span>
+                  <s.icon className="h-4 w-4 text-link" />
+                  {s.title}
                 </button>
               ))}
             </div>
@@ -847,99 +834,17 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         )}
 
         {/* Composer — floating over the transcript */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-4">
-          <div className="pointer-events-auto w-full max-w-3xl">
-            {imageB64 && (
-              <p className="mb-2 text-sm font-medium text-muted">Image attached ✓</p>
-            )}
-            <div className="flex items-center gap-2 rounded-[28px] bg-surface px-2 py-2">
-              {visionCapable ? (
-                <button
-                  onClick={openCamera}
-                  title="Share camera"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
-                >
-                  <Icon.Plus className="h-6 w-6" />
-                </button>
-              ) : (
-                <span className="w-2" />
-              )}
-              <textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    send(input, imageB64);
-                  }
-                }}
-                rows={1}
-                placeholder={listening ? "Listening…" : "Type @ for connectors, skills and more"}
-                className="max-h-40 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base font-normal leading-6 outline-none caret-accent placeholder:text-muted"
-              />
-              <div className="relative hidden sm:block">
-                <button
-                  onClick={() => setModelMenuOpen((o) => !o)}
-                  title="Model"
-                  className="flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm text-muted hover:bg-surface-hover"
-                >
-                  <span className="max-w-32 truncate">{model ? model.split("/").pop() : "JARVIS"}</span>
-                  <Icon.ChevronDown className="h-4 w-4" />
-                </button>
-                {modelMenuOpen && (
-                  <div className="absolute bottom-full right-0 z-30 mb-2 w-64 rounded-2xl border border-border bg-surface p-2">
-                    <p className="px-3 pb-1 pt-2 text-xs text-muted">Active model</p>
-                    <p className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground">
-                      <Icon.Check className="h-4 w-4 shrink-0 text-link" />
-                      <span className="truncate">{model || "Not configured"}</span>
-                    </p>
-                    <Link
-                      href="/settings"
-                      className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground hover:bg-surface-hover"
-                      onClick={() => setModelMenuOpen(false)}
-                    >
-                      <Icon.Settings className="h-4 w-4 text-muted" />
-                      Change in Settings
-                    </Link>
-                  </div>
-                )}
-              </div>
-              <button
-                onClick={() => (voiceMode ? endVoiceMode() : startVoiceMode())}
-                title="Voice conversation"
-                aria-label="Voice conversation"
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white ${
-                  listening ? "animate-pulse" : "opacity-90 hover:opacity-100"
-                }`}
-              >
-                <Icon.Mic className="h-5 w-5" />
-              </button>
-              {streaming ? (
-                <button
-                  onClick={() => stopChat()}
-                  title="Stop"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover"
-                >
-                  <Icon.Square className="h-5 w-5" />
-                </button>
-              ) : (
-                <button
-                  onClick={() => send(input, imageB64)}
-                  disabled={!canSend}
-                  title="Send"
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-colors ${
-                    canSend ? "bg-accent hover:bg-accent-hover" : "bg-accent/40"
-                  }`}
-                >
-                  <Icon.ArrowUp className="h-5 w-5" />
-                </button>
-              )}
+        {!empty && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-4">
+            <div className="pointer-events-auto w-full max-w-3xl">
+              {imageAttached}
+              {composerPill}
+              <p className="mt-2 text-center text-[13px] text-muted">
+                JARVIS can make mistakes. Draft-only email — it never sends.
+              </p>
             </div>
-            <p className="mt-2 text-center text-[13px] text-muted">
-              JARVIS can make mistakes. Draft-only email — it never sends.
-            </p>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Camera (live) overlay */}
