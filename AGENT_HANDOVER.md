@@ -1,5 +1,19 @@
 # AGENT HANDOVER — JARVIS Assistant
 
+**Update 2026-10-31b — DB migrated to Neon Postgres (user decision, commit 6253545).** The Turso/libsql setup is GONE; do not reintroduce it. Current stack: `postgres-js` driver + `drizzle-orm/pg-core` schema; `DATABASE_URL` selects the backend:
+- **Neon URL** (`postgresql://…-pooler…neon.tech…?sslmode=require`) → Neon/Vercel prod. Pooled string + `max:1, prepare:false` are deliberate (pooler-safe).
+- **unset** locally → embedded real Postgres (PGlite) persisted to `./data/pg` (zero-setup dev preserved).
+- **`pglite:`** → in-memory; tests only (`tests/personal.test.ts` uses it with PG DDL).
+
+Gotchas learned:
+- `searchNotes` uses `ilike` — Postgres `LIKE` is case-sensitive (SQLite's wasn't); don't "simplify" back.
+- PGlite MUST be in `serverExternalPackages` (next.config.ts); a bundled `require()` of it breaks WASM loading ("File URL path must be absolute").
+- PGlite data dir must be absolute (`resolve()` in `src/db/index.ts`).
+- PGlite holds the data dir exclusively — a second process (script while dev server runs) fails to open it.
+- On Vercel, `DATABASE_URL` is REQUIRED — `src/db/index.ts` throws a clear error when `VERCEL` is set without it.
+- Deploy: `DATABASE_URL=<neon-pooled-url> npx drizzle-kit push` once to create tables.
+- Reset local dev DB: delete `data/pg`, then `npx drizzle-kit push --force`.
+
 **Update 2026-10-31 (new machine, `C:\Users\Nafis Rayan\Documents\GitHub\jarvis-assistant`):** All handover items complete. Fresh clone verified: `npm run build` green, `npx tsc --noEmit` clean, **21/21 vitest pass**. README fully rewritten (run, provider setup, Turso deploy, Gmail, Capacitor, security). Browser E2E PASSED headless: login `jarvis` → redirect → history render → chat "JARVIS, what is on my todo list?" → `list_todos` executed → streamed reply → TTS 200. Chat `messages` table cleared, settings reset to empty (intentional, as before).
 
 New-machine notes:
