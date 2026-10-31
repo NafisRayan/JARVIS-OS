@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useVoiceOut } from "@/components/VoiceOut";
 import { useVoiceInput } from "@/components/useVoiceInput";
 import { useChat } from "@ai-sdk/react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import type { UIMessage } from "ai";
 import QuizPlayer, { type QuizData } from "@/components/QuizPlayer";
 
@@ -62,6 +64,13 @@ const Icon = {
   Camera: (p: { className?: string }) => (
     <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
       <path d="M20 5h-3.2l-1.2-1.8a1 1 0 0 0-.83-.45H9.23a1 1 0 0 0-.83.45L7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-8 12.5A4.75 4.75 0 1 1 16.75 12.75 4.75 4.75 0 0 1 12 17.5z" />
+    </svg>
+  ),
+  Waveform: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <rect x="4" y="9" width="2.6" height="6" rx="1.3" />
+      <rect x="10.7" y="5" width="2.6" height="14" rx="1.3" />
+      <rect x="17.4" y="9" width="2.6" height="6" rx="1.3" />
     </svg>
   ),
   Mic: (p: { className?: string }) => (
@@ -638,8 +647,20 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     ) as { output?: { quiz?: QuizData } } | undefined)
                   : undefined;
               const quiz = quizPart?.output?.quiz;
+              const sources =
+                m.role === "assistant"
+                  ? (() => {
+                      const ws = m.parts.find(
+                        (p): p is Extract<typeof p, { type: "tool-web_search"; state: "output-available" }> =>
+                          p.type === "tool-web_search" && p.state === "output-available",
+                      ) as { output?: { results?: { title: string; url: string }[] } } | undefined;
+                      return ws?.output?.results ?? [];
+                    })()
+                  : [];
               const isLastAssistant =
                 m.role === "assistant" && messages[messages.length - 1]?.id === m.id;
+              const lastUserId = [...messages].reverse().find((x) => x.role === "user")?.id;
+              const showUserActions = m.id === lastUserId && !streaming;
               return m.role === "user" ? (
                 <div key={m.id} className="flex flex-col items-end gap-1.5">
                   {editing?.id === m.id ? (
@@ -678,7 +699,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                           ))}
                         {text}
                       </div>
-                      <div className="flex items-center gap-1">
+                      <div className={`flex items-center gap-1 ${showUserActions ? "" : "invisible"}`}>
                         <button
                           onClick={() => copy(m.id, text)}
                           className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
@@ -700,14 +721,36 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 </div>
               ) : (
                 <div key={m.id} className="min-w-0">
-                  <p className="whitespace-pre-wrap text-base leading-7">{text || "…"}</p>
+                  {text ? (
+                    <div className="text-base leading-7 [&_a]:font-medium [&_a]:text-muted [&_a]:underline [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:font-semibold [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-6">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+                    </div>
+                  ) : (
+                    <LogoTile className="h-6 w-6 animate-pulse" />
+                  )}
+                  {sources.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {sources.slice(0, 3).map((src) => (
+                        <a
+                          key={src.url}
+                          href={src.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-full bg-surface px-3 py-1.5 text-xs text-muted hover:bg-surface-hover"
+                          title={src.title}
+                        >
+                          {new URL(src.url).hostname.replace(/^www\./, "")}
+                        </a>
+                      ))}
+                    </div>
+                  )}
                   {quiz && (
                     <div className="mt-4">
                       <p className="mb-3 text-lg font-medium">{quiz.title}</p>
                       <QuizPlayer quiz={quiz} />
                     </div>
                   )}
-                  {text && (
+                  {text && !(isLastAssistant && streaming) && (
                     <div className="mt-2 flex items-center gap-1">
                       <button
                         onClick={() => copy(m.id, text)}
