@@ -1,7 +1,6 @@
-import { streamText, convertToModelMessages, stepCountIs, type UIMessage } from "ai";
+import type { UIMessage } from "ai";
 import { getChatModel } from "@/lib/ai";
-import { createJarvisTools } from "@/lib/chat-tools";
-import { buildSystemPrompt } from "@/lib/agent/prompt";
+import { createJarvisAgent, streamJarvisReply } from "@/lib/jarvis-agent";
 import { getSettings } from "@/lib/settings";
 import { saveChat } from "@/lib/chatStore";
 
@@ -22,9 +21,16 @@ export async function POST(request: Request) {
     );
   }
 
-  let model;
+  const messages = body.messages;
+  const lastUserText = [...(messages.at(-1)?.parts ?? [])]
+    .reverse()
+    .find((p) => p.type === "text");
+
+  let agent;
   try {
-    model = await getChatModel();
+    agent = await createJarvisAgent(
+      typeof lastUserText?.text === "string" ? lastUserText.text : undefined,
+    );
   } catch (err) {
     return Response.json(
       { error: err instanceof Error ? err.message : "Model unavailable." },
@@ -32,32 +38,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const messages = body.messages;
-  const tools = settings.toolCapable ? createJarvisTools() : undefined;
-
-  // Some models write quizzes as plain text instead of calling the tool.
-  // When the user clearly asks for a quiz, force the tool call so the
-  // interactive widget is guaranteed.
-  const lastUserText = [...(messages.at(-1)?.parts ?? [])]
-    .reverse()
-    .find((p) => p.type === "text");
-  const quizIntent =
-    tools !== undefined &&
-    typeof lastUserText?.text === "string" &&
-    /quiz/i.test(lastUserText.text);
-
-  const result = streamText({
-    model,
-    system: buildSystemPrompt({
-      toolCapable: settings.toolCapable,
-      visionCapable: body.visionCapable ?? settings.visionCapable,
-      now: new Date(),
-    }),
-    messages: await convertToModelMessages(messages),
-    ...(tools ? { tools } : {}),
-    ...(tools && quizIntent ? { toolChoice: { type: "tool" as const, toolName: "make_quiz" } } : {}),
-    stopWhen: stepCountIs(6),
-  });
+  const result = await streamJarvisReply(agent, messages);
 
   return result.toUIMessageStreamResponse({
     originalMessages: messages,

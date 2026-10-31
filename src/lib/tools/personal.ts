@@ -1,6 +1,9 @@
 import { desc, eq, ilike, or } from "drizzle-orm";
+import { embed, embedMany, cosineSimilarity } from "ai";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { db } from "@/db";
 import { notes, todos, events } from "@/db/schema";
+import { getSettings } from "@/lib/settings";
 
 export async function addNote(input: { title: string; body?: string }): Promise<string> {
   const [row] = await db
@@ -19,6 +22,44 @@ export async function searchNotes(query?: string): Promise<string> {
         .orderBy(desc(notes.createdAt))
         .limit(20)
     : await db.select().from(notes).orderBy(desc(notes.createdAt)).limit(20);
+
+  // Semantic upgrade: if the provider offers embeddings, re-rank by cosine
+  // similarity so meaning matches even when keywords don't. Falls back to the
+  // keyword results on any failure (most OpenAI-compatible providers don't
+  // serve /embeddings, e.g. Groq/OpenRouter).
+  if (query && rows.length > 1) {
+    try {
+      const settings = await getSettings();
+      const provider = createOpenAICompatible({
+        name: "provider",
+        baseURL: settings.baseUrl,
+        apiKey: settings.apiKey,
+      });
+      const embeddingModel = provider.textEmbeddingModel("text-embedding-3-small");
+      const { embedding: queryEmbedding } = await embed({
+        model: embeddingModel,
+        value: query,
+      });
+      const { embeddings } = await embedMany({
+        model: embeddingModel,
+        values: rows.map((r) => `${r.title}\n${r.body}`),
+      });
+      const ranked = rows
+        .map((row, i) => ({
+          row,
+          score: cosineSimilarity(queryEmbedding, embeddings[i]),
+        }))
+        .sort((a, b) => b.score - a.score);
+      return JSON.stringify({
+        count: ranked.length,
+        notes: ranked.map((r) => r.row),
+        relevance: ranked.map((r) => Number(r.score.toFixed(3))),
+      });
+    } catch {
+      // provider has no embeddings endpoint — keyword results are already good
+    }
+  }
+
   return JSON.stringify({ count: rows.length, notes: rows });
 }
 
