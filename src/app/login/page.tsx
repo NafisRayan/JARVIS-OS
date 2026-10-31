@@ -33,7 +33,10 @@ export default function LoginPage() {
         onSubmit={submit}
         className="w-full max-w-sm space-y-4 rounded-3xl bg-surface p-8"
       >
-        <h1 className="grad-text text-center text-2xl font-medium">JARVIS</h1>
+        <div className="flex items-center justify-center gap-3">
+          <div className="grad-bg h-8 w-8 rounded-[6px]" />
+          <h1 className="text-center text-2xl font-bold">JARVIS</h1>
+        </div>
         <p className="text-center text-sm text-muted">Identify yourself to continue</p>
         <input
           type="password"
@@ -47,8 +50,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={busy || !passphrase}
-          className="w-full rounded-full bg-accent py-2.5 text-sm font-medium"
-          style={{ color: "var(--background)" }}
+          className="w-full rounded-full bg-accent py-2.5 text-sm font-medium text-white hover:bg-accent-hover"
         >
           {busy ? "Verifying…" : "Enter"}
         </button>

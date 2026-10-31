@@ -1,36 +1,46 @@
 @import "tailwindcss";
 
-/* Gemini-style palette. Light is default; `.dark` on <html> switches. */
+/* Figma design-system tokens (light default, .dark on <html> switches). */
 :root {
-  --background: #ffffff;
-  --surface: #f0f4f9;
-  --surface-hover: #e9eef6;
-  --sidebar: #f0f4f9;
-  --bubble: #f0f4f9;
-  --foreground: #1f1f1f;
-  --foreground-muted: #444746;
-  --border: #dadce0;
-  --input: #f0f4f9;
-  --accent: #0b57d0;
-  --grad-from: #4285f4;
-  --grad-via: #9b72cb;
-  --grad-to: #d96570;
+  --background: #ffffff;      /* BG base */
+  --surface: #f9fafb;         /* BG EL 1 */
+  --surface-hover: #f3f4f6;   /* BG EL 2 */
+  --sidebar: #f9fafb;
+  --bubble: #ffffff;          /* user bubble: white + #E5E7EB outline */
+  --foreground: #111827;      /* text base */
+  --foreground-muted: #6b7280;/* text sec */
+  --border: #e5e7eb;          /* BG EL 3 / separators */
+  --input: #f9fafb;
+  --accent: #2563eb;          /* primary base */
+  --accent-hover: #1d4ed8;    /* primary dark */
+  --accent-soft: #bfdbfe;     /* primary light */
+  --success: #10b981;
+  --danger: #ef4444;
+  --warning: #f59e0b;
+  --info: #3b82f6;
+  --grad-from: #1e40af;
+  --grad-to: #8b5cf6;
 }
 
 .dark {
-  --background: #131314;
-  --surface: #1e1f20;
-  --surface-hover: #2a2b2d;
-  --sidebar: #1e1f20;
-  --bubble: #333537;
-  --foreground: #e3e3e3;
-  --foreground-muted: #c4c7c5;
-  --border: #3c4043;
-  --input: #1e1f20;
-  --accent: #a8c7fa;
-  --grad-from: #4285f4;
-  --grad-via: #9b72cb;
-  --grad-to: #d96570;
+  --background: #0f1419;      /* BG base */
+  --surface: #1a1f2e;         /* BG EL 1 */
+  --surface-hover: #252b3b;   /* BG EL 2 */
+  --sidebar: #1a1f2e;
+  --bubble: #252b3b;
+  --foreground: #f9fafb;      /* text base */
+  --foreground-muted: #d1d5db;/* text sec 1 */
+  --border: #2f3647;          /* BG EL 3 / separators */
+  --input: #1a1f2e;
+  --accent: #3b82f6;          /* primary light (on dark) */
+  --accent-hover: #2563eb;
+  --accent-soft: #1e3a5f;
+  --success: #10b981;
+  --danger: #ef4444;
+  --warning: #fbbf24;
+  --info: #60a5fa;
+  --grad-from: #1e40af;
+  --grad-to: #8b5cf6;
 }
 
 @theme inline {
@@ -44,6 +54,13 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --font-sans: var(--font-jakarta);
 }
 
 html,
@@ -54,14 +71,11 @@ body {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), "Google Sans", system-ui, sans-serif;
+  font-family: var(--font-jakarta), system-ui, sans-serif;
 }
 
-.grad-text {
-  background: linear-gradient(74deg, var(--grad-from) 0%, var(--grad-via) 48%, var(--grad-to) 98%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.grad-bg {
+  background: linear-gradient(135deg, var(--grad-from) 0%, var(--grad-to) 100%);
 }
 
 textarea {

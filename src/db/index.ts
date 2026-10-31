@@ -3,7 +3,8 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import postgres from "postgres";
-import { resolve } from "node:path";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import * as schema from "./schema";
 
 export type Database = PostgresJsDatabase<typeof schema>;
@@ -30,7 +31,10 @@ function createDb(): Database {
     );
   }
   // Local dev without a Postgres server: embedded real Postgres persisted to disk.
-  return pgliteDb(resolve(process.env.LOCAL_DB_PATH ?? "./data/pg"));
+  // PGlite's internal mkdir is not recursive, so create the parent first.
+  const dir = resolve(process.env.LOCAL_DB_PATH ?? "./data/pg");
+  mkdirSync(dirname(dir), { recursive: true });
+  return pgliteDb(dir);
 }
 
 const globalForDb = globalThis as unknown as { __jarvisDb?: Database };

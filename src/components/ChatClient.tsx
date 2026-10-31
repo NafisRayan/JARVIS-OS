@@ -24,7 +24,7 @@ export type ChatBootstrap = {
   visionCapable: boolean;
 };
 
-/* ---- Material-style icons (inline, no emoji) ---- */
+/* ---- Icons (inline, no emoji) ---- */
 const Icon = {
   Menu: (p: { className?: string }) => (
     <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
@@ -41,6 +41,11 @@ const Icon = {
       <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
     </svg>
   ),
+  Paperclip: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z" />
+    </svg>
+  ),
   Mic: (p: { className?: string }) => (
     <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
       <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z" />
@@ -51,6 +56,11 @@ const Icon = {
       <path d="M12 4l-8 8 1.41 1.41L11 7.83V20h2V7.83l5.59 5.58L20 12l-8-8z" />
     </svg>
   ),
+  Square: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
+      <rect x="6" y="6" width="12" height="12" rx="1.5" />
+    </svg>
+  ),
   Copy: (p: { className?: string }) => (
     <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
       <path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z" />
@@ -59,6 +69,23 @@ const Icon = {
   Check: (p: { className?: string }) => (
     <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
       <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+    </svg>
+  ),
+  ThumbUp: (p: { className?: string; filled?: boolean }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill={p.filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8">
+      <path d="M7 10v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3zm0 0l4.2-7.4a1.8 1.8 0 0 1 3.3 1L13.5 9H19a2 2 0 0 1 2 2.4l-1.2 6A2 2 0 0 1 17.8 19H7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  ThumbDown: (p: { className?: string; filled?: boolean }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill={p.filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" style={{ transform: "rotate(180deg)" }}>
+      <path d="M7 10v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3zm0 0l4.2-7.4a1.8 1.8 0 0 1 3.3 1L13.5 9H19a2 2 0 0 1 2 2.4l-1.2 6A2 2 0 0 1 17.8 19H7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  Refresh: (p: { className?: string }) => (
+    <svg className={p.className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M20 5v5h-5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4 19v-5h5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M6.3 9a7 7 0 0 1 11.5-2.3L20 9M4 15l2.2 2.3A7 7 0 0 0 17.7 15" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   ),
   Volume: (p: { className?: string; muted?: boolean }) => (
@@ -73,21 +100,6 @@ const Icon = {
   Settings: (p: { className?: string }) => (
     <svg className={p.className} viewBox="0 0 24 24" fill="currentColor">
       <path d="M19.14 12.94a7.07 7.07 0 0 0 .05-.94 7.07 7.07 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.71 8.38a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.42.34.61.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.42.49.42h3.8c.24 0 .44-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.23.09.47 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z" />
-    </svg>
-  ),
-  Spark: (p: { className?: string }) => (
-    <svg className={p.className} viewBox="0 0 24 24">
-      <defs>
-        <linearGradient id="spark-grad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="var(--grad-from)" />
-          <stop offset="50%" stopColor="var(--grad-via)" />
-          <stop offset="100%" stopColor="var(--grad-to)" />
-        </linearGradient>
-      </defs>
-      <path
-        fill="url(#spark-grad)"
-        d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"
-      />
     </svg>
   ),
   News: (p: { className?: string }) => (
@@ -122,6 +134,31 @@ const Icon = {
   ),
 };
 
+/* Figma logo: 24px gradient tile, radius ~5, used as brand mark + assistant avatar. */
+function LogoTile({ className }: { className?: string }) {
+  return <div className={`grad-bg shrink-0 rounded-[5px] ${className ?? "h-6 w-6"}`} />;
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  get_news: "Fetching news",
+  web_search: "Searching",
+  read_web_page: "Reading",
+  add_note: "Saving note",
+  search_notes: "Searching notes",
+  add_todo: "Adding to-do",
+  complete_todo: "Updating to-do",
+  list_todos: "Checking to-dos",
+  add_event: "Adding event",
+  list_events: "Checking schedule",
+  list_recent_emails: "Checking email",
+  read_email: "Reading email",
+  create_email_draft: "Drafting email",
+};
+
+function statusLabel(tool: string): string {
+  return (STATUS_LABELS[tool] ?? "Analyzing") + "...";
+}
+
 const SUGGESTIONS = [
   { icon: Icon.News, title: "What's in the news", prompt: "JARVIS, give me the latest news headlines" },
   { icon: Icon.List, title: "Show my to-do list", prompt: "JARVIS, what is on my todo list?" },
@@ -149,6 +186,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [dark, setDark] = useState(true);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [ratings, setRatings] = useState<Record<number, "up" | "down">>({});
   const bottomRef = useRef<HTMLDivElement>(null);
   const greetedRef = useRef(false);
   const { speak, muted, setMuted, speaking } = useVoiceOut();
@@ -253,7 +291,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               assistantText += evt.delta;
               updateLast((m) => ({ ...m, content: assistantText }));
             } else if (evt.tool) {
-              setStatus(`Working: ${evt.tool}…`);
+              setStatus(statusLabel(evt.tool));
             } else if (evt.error) {
               setError(evt.error);
             } else if (evt.done) {
@@ -291,6 +329,33 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       setTimeout(() => setCopiedIdx(null), 1500);
     });
   }, []);
+
+  const rate = useCallback((idx: number, value: "up" | "down") => {
+    setRatings((prev) => {
+      const next = { ...prev };
+      if (next[idx] === value) delete next[idx];
+      else next[idx] = value;
+      return next;
+    });
+  }, []);
+
+  const regenerate = useCallback(
+    (assistantIdx: number) => {
+      if (streaming) return;
+      let userText = "";
+      for (let i = assistantIdx - 1; i >= 0; i--) {
+        if (messages[i].role === "user") {
+          userText = messages[i].content;
+          break;
+        }
+      }
+      if (userText) {
+        setMessages((prev) => prev.slice(0, assistantIdx));
+        send(userText);
+      }
+    },
+    [messages, streaming, send],
+  );
 
   const sessions = useMemo(() => groupSessions(bootstrap.messages), [bootstrap.messages]);
   const busy = streaming || listening;
@@ -349,7 +414,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           onClick={() => setSidebarOpen(false)}
         >
           <Icon.Settings className="h-5 w-5 text-muted" />
-          Settings & help
+          Settings &amp; help
         </Link>
         <button
           onClick={toggleTheme}
@@ -361,6 +426,8 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       </div>
     </nav>
   );
+
+  const canSend = input.trim().length > 0 && !streaming;
 
   return (
     <div className="flex h-screen w-full overflow-hidden">
@@ -383,11 +450,12 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             >
               <Icon.Menu className="h-6 w-6" />
             </button>
-            <h1 className="grad-text text-xl font-medium tracking-tight md:text-2xl">
-              JARVIS
-            </h1>
+            <div className="flex items-center gap-3">
+              <LogoTile className="h-7 w-7" />
+              <h1 className="text-xl font-bold tracking-tight">JARVIS</h1>
+            </div>
             {model && (
-              <span className="hidden rounded-full px-3 py-1 text-sm text-muted sm:inline">
+              <span className="hidden rounded-full px-3 py-1 text-sm font-medium text-muted sm:inline">
                 {model} ▾
               </span>
             )}
@@ -401,8 +469,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               <Icon.Volume className="h-5 w-5" muted={muted} />
             </button>
             <div
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-sm font-medium"
-              style={{ color: "var(--background)" }}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-sm font-semibold text-white"
               title="Signed in"
             >
               J
@@ -413,7 +480,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         {/* Conversation / welcome */}
         {empty ? (
           <main className="flex flex-1 flex-col justify-center px-4">
-            <h2 className="grad-text mb-8 text-4xl font-medium md:text-5xl">
+            <h2 className="mb-8 text-4xl font-bold leading-tight md:text-5xl">
               {greeting ? `${greeting}, sir` : "Hello, sir"}
             </h2>
             <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
@@ -422,9 +489,9 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   key={s.title}
                   onClick={() => send(s.prompt)}
                   disabled={streaming}
-                  className="flex h-36 flex-col justify-between rounded-2xl bg-surface p-5 text-left hover:bg-surface-hover disabled:opacity-50"
+                  className="flex h-36 flex-col justify-between rounded-[18px] bg-surface p-5 text-left hover:bg-surface-hover disabled:opacity-50"
                 >
-                  <span className="text-sm font-medium text-foreground">{s.title}</span>
+                  <span className="text-base font-medium text-foreground">{s.title}</span>
                   <s.icon className="h-6 w-6 self-end text-muted" />
                 </button>
               ))}
@@ -435,25 +502,53 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             {messages.map((m, i) =>
               m.role === "user" ? (
                 <div key={i} className="flex justify-end">
-                  <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl bg-bubble px-5 py-3 text-[15px] leading-relaxed">
+                  <div
+                    className={`max-w-[85%] whitespace-pre-wrap border border-border bg-bubble px-5 py-[15px] text-base font-medium leading-6 ${
+                      m.content.length > 60 || m.content.includes("\n")
+                        ? "rounded-[18px]"
+                        : "rounded-full"
+                    }`}
+                  >
                     {m.content}
                   </div>
                 </div>
               ) : (
                 <div key={i} className="flex gap-4">
-                  <Icon.Spark className="mt-1 h-6 w-6 shrink-0" />
+                  <LogoTile className="mt-0.5 h-6 w-6" />
                   <div className="min-w-0 flex-1">
-                    <p className="whitespace-pre-wrap text-[15px] leading-relaxed">
+                    <p className="whitespace-pre-wrap text-base font-medium leading-6">
                       {m.content || "…"}
                     </p>
                     {m.content && (
-                      <div className="mt-2 flex gap-1">
+                      <div className="mt-2 flex items-center gap-1">
                         <button
                           onClick={() => copy(i, m.content)}
                           className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
-                          title="Copy"
+                          title="Copy message"
                         >
                           {copiedIdx === i ? <Icon.Check className="h-4 w-4" /> : <Icon.Copy className="h-4 w-4" />}
+                        </button>
+                        <button
+                          onClick={() => rate(i, "up")}
+                          className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[i] === "up" ? "text-accent" : "text-muted"}`}
+                          title="Good response"
+                        >
+                          <Icon.ThumbUp className="h-4 w-4" filled={ratings[i] === "up"} />
+                        </button>
+                        <button
+                          onClick={() => rate(i, "down")}
+                          className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[i] === "down" ? "text-danger" : "text-muted"}`}
+                          title="Bad response"
+                        >
+                          <Icon.ThumbDown className="h-4 w-4" filled={ratings[i] === "down"} />
+                        </button>
+                        <button
+                          onClick={() => regenerate(i)}
+                          disabled={streaming}
+                          className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover disabled:opacity-40"
+                          title="Regenerate"
+                        >
+                          <Icon.Refresh className="h-4 w-4" />
                         </button>
                       </div>
                     )}
@@ -463,14 +558,19 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             )}
             {interim && (
               <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-3xl bg-bubble/60 px-5 py-3 text-[15px] italic text-muted">
+                <div className="max-w-[85%] rounded-[18px] border border-dashed border-border bg-bubble/60 px-5 py-[15px] text-base font-medium italic leading-6 text-muted">
                   {interim}
                 </div>
               </div>
             )}
-            {status && <p className="text-center text-xs text-muted">{status}</p>}
+            {status && (
+              <div className="flex items-center gap-3 px-1">
+                <LogoTile className="h-6 w-6 animate-pulse" />
+                <span className="text-lg font-medium text-accent">{status}</span>
+              </div>
+            )}
             {error && (
-              <p className="rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-2 text-xs text-red-400">
+              <p className="rounded-[18px] border border-danger/40 bg-danger/10 px-4 py-2 text-sm font-medium text-danger">
                 {error}
               </p>
             )}
@@ -482,26 +582,9 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         <div className="px-4 pb-4 md:px-6">
           <div className="mx-auto w-full max-w-3xl">
             {imageB64 && (
-              <p className="mb-2 text-xs text-muted">Image attached ✓</p>
+              <p className="mb-2 text-sm font-medium text-muted">Image attached ✓</p>
             )}
-            <div className="flex items-end gap-1 rounded-[28px] bg-input px-2 py-2">
-              {visionCapable && (
-                <label
-                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-surface-hover"
-                  title="Attach image"
-                >
-                  <Icon.Plus className="h-5 w-5" />
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) onPickImage(f);
-                    }}
-                  />
-                </label>
-              )}
+            <div className="rounded-[24px] bg-surface p-4 shadow-[0px_-2px_10px_3px_rgba(37,99,235,0.25)]">
               <textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -512,36 +595,66 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   }
                 }}
                 rows={1}
-                placeholder={listening ? "Listening…" : "Type a message, or press the mic…"}
-                className="max-h-40 flex-1 resize-none bg-transparent px-3 py-2.5 text-[15px] outline-none placeholder:text-muted"
+                placeholder={listening ? "Listening…" : "Chat with AI..."}
+                className="max-h-40 w-full resize-none bg-transparent px-2 text-lg font-medium leading-7 outline-none placeholder:text-muted"
               />
-              <button
-                onClick={() => (listening ? stop() : start())}
-                disabled={!supported || streaming}
-                title={supported ? "Talk to JARVIS" : "Speech recognition not supported in this browser"}
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                  listening
-                    ? "animate-pulse bg-accent"
-                    : "text-muted hover:bg-surface-hover disabled:opacity-40"
-                }`}
-              >
-                <Icon.Mic className={`h-5 w-5 ${listening ? "" : ""}`} />
-              </button>
-              <button
-                onClick={() => send(input, imageB64)}
-                disabled={streaming || !input.trim()}
-                title="Send"
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${
-                  input.trim() && !streaming
-                    ? "bg-accent"
-                    : "bg-surface text-muted"
-                }`}
-                style={input.trim() && !streaming ? { color: "var(--background)" } : undefined}
-              >
-                <Icon.ArrowUp className="h-5 w-5" />
-              </button>
+              <div className="mt-2 flex items-center justify-between">
+                {visionCapable ? (
+                  <label
+                    className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-border text-foreground hover:bg-surface-hover"
+                    title="Attach image"
+                  >
+                    <Icon.Paperclip className="h-5 w-5" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) onPickImage(f);
+                      }}
+                    />
+                  </label>
+                ) : (
+                  <span />
+                )}
+                <div className="flex items-center gap-2.5">
+                  <button
+                    onClick={() => (listening ? stop() : start())}
+                    disabled={!supported || streaming}
+                    title={supported ? "Talk to JARVIS" : "Speech recognition not supported in this browser"}
+                    className={`flex h-11 w-11 items-center justify-center rounded-full ${
+                      listening
+                        ? "bg-accent-soft ring-4 ring-accent/50 text-foreground"
+                        : "text-foreground hover:bg-surface-hover disabled:opacity-40"
+                    }`}
+                  >
+                    <Icon.Mic className="h-6 w-6" />
+                  </button>
+                  {streaming ? (
+                    <button
+                      onClick={() => setStreaming(false)}
+                      title="Stop"
+                      className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-soft/60 text-accent"
+                    >
+                      <Icon.Square className="h-5 w-5" />
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => send(input, imageB64)}
+                      disabled={!canSend}
+                      title="Send"
+                      className={`flex h-11 w-11 items-center justify-center rounded-full text-white transition-colors ${
+                        canSend ? "bg-accent hover:bg-accent-hover" : "bg-accent/40"
+                      }`}
+                    >
+                      <Icon.ArrowUp className="h-6 w-6" />
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
-            <p className="mt-2 text-center text-xs text-muted">
+            <p className="mt-2 text-center text-xs font-medium text-muted">
               JARVIS can make mistakes. Draft-only email — it never sends.
             </p>
           </div>

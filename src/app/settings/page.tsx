@@ -217,7 +217,7 @@ export default function SettingsPage() {
         {gmailStatus !== "connected" && gmailStatus !== "unconfigured" && (
           <button
             onClick={connectGmail}
-            className="rounded-lg bg-accent px-4 py-2 text-xs font-medium  hover:bg-accent"
+            className="rounded-full bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover"
           >
             Connect Gmail
           </button>
@@ -228,7 +228,7 @@ export default function SettingsPage() {
         <button
           onClick={save}
           disabled={saving}
-          className="rounded-xl bg-accent px-6 py-2.5 text-sm font-medium  hover:bg-accent disabled:opacity-50"
+          className="rounded-full bg-accent px-6 py-2.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
         >
           {saving ? "Saving…" : "Save settings"}
         </button>
