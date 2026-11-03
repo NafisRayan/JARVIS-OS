@@ -10,9 +10,21 @@ type SettingsShape = {
   model: string;
   visionCapable: boolean;
   toolCapable: boolean;
+  codeExecution: boolean;
   ttsVoice: string;
   sttApiKey: string;
   rssFeeds: string[];
+};
+
+type ScheduledTaskShape = {
+  id: number;
+  name: string;
+  kind: "digest" | "monitor";
+  cron: string;
+  prompt: string;
+  enabled: boolean;
+  lastRunAt: string | null;
+  lastResult: string;
 };
 
 export default function SettingsPage() {
@@ -21,12 +33,25 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [gmailStatus, setGmailStatus] = useState<"loading" | "connected" | "disconnected" | "error" | "unconfigured">("loading");
+  const [tasks, setTasks] = useState<ScheduledTaskShape[]>([]);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editCron, setEditCron] = useState("");
+  const [editPrompt, setEditPrompt] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newKind, setNewKind] = useState<"digest" | "monitor">("digest");
+  const [newCron, setNewCron] = useState("0 13 * * *");
+  const [newPrompt, setNewPrompt] = useState("");
+  const [taskMessage, setTaskMessage] = useState("");
 
   useEffect(() => {
     fetch("/api/settings")
       .then((r) => (r.ok ? r.json() : null))
       .then(setS)
       .catch(() => setMessage("Failed to load settings"));
+    fetch("/api/tasks")
+      .then(async (r) => (await r.json().catch(() => null)) as { tasks?: ScheduledTaskShape[] } | null)
+      .then((body) => setTasks(body?.tasks ?? []))
+      .catch(() => setTaskMessage("Failed to load scheduled agents"));
     fetch("/api/gmail/auth")
       .then(async (r) => {
         if (!r.ok) {
@@ -81,6 +106,70 @@ export default function SettingsPage() {
     const body = (await res.json().catch(() => null)) as { authUrl?: string; error?: string } | null;
     if (body?.authUrl) window.location.href = body.authUrl;
     else setMessage(body?.error ?? "Gmail connection failed");
+  }
+
+  function replaceTask(task: ScheduledTaskShape) {
+    setTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
+  }
+
+  async function toggleTask(t: ScheduledTaskShape) {
+    const res = await fetch(`/api/tasks/${t.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: !t.enabled }),
+    });
+    const body = (await res.json().catch(() => null)) as { task?: ScheduledTaskShape } | null;
+    if (body?.task) replaceTask(body.task);
+    else setTaskMessage(res.ok ? "Updated" : "Toggle failed");
+  }
+
+  async function runTaskNow(t: ScheduledTaskShape) {
+    setTaskMessage(`Running “${t.name}”…`);
+    const res = await fetch(`/api/tasks/${t.id}`, { method: "POST" });
+    const body = (await res.json().catch(() => null)) as { task?: ScheduledTaskShape; error?: string } | null;
+    if (body?.task) replaceTask(body.task);
+    setTaskMessage(res.ok ? `“${t.name}” finished — result appears in chat history` : (body?.error ?? "Run failed"));
+  }
+
+  function startEdit(t: ScheduledTaskShape) {
+    setEditingId(t.id);
+    setEditCron(t.cron);
+    setEditPrompt(t.prompt);
+  }
+
+  async function saveTaskEdit(t: ScheduledTaskShape) {
+    const res = await fetch(`/api/tasks/${t.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cron: editCron, prompt: editPrompt }),
+    });
+    const body = (await res.json().catch(() => null)) as { task?: ScheduledTaskShape; error?: string } | null;
+    if (body?.task) replaceTask(body.task);
+    setEditingId(null);
+    setTaskMessage(body?.task ? `Saved “${t.name}”` : (body?.error ?? "Save failed"));
+  }
+
+  async function createTask() {
+    if (!newName.trim()) {
+      setTaskMessage("Give the agent a name first");
+      return;
+    }
+    const res = await fetch("/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newName, kind: newKind, cron: newCron, prompt: newPrompt }),
+    });
+    const body = (await res.json().catch(() => null)) as { task?: ScheduledTaskShape; error?: string } | null;
+    const created = body?.task;
+    if (created) {
+      setTasks((prev) => [...prev, created]);
+      setNewName("");
+      setNewCron("0 13 * * *");
+      setNewPrompt("");
+      setTaskMessage(`Created “${created.name}”`);
+    } else {
+      setTaskMessage(body?.error ?? "Create failed");
+    }
   }
 
   if (!s) {
@@ -174,6 +263,14 @@ export default function SettingsPage() {
             />
             Model supports tools
           </label>
+          <label className="flex items-center gap-2 text-xs text-foreground">
+            <input
+              type="checkbox"
+              checked={s.codeExecution}
+              onChange={(e) => patch({ codeExecution: e.target.checked })}
+            />
+            Allow code execution
+          </label>
         </div>
       </section>
 
@@ -234,6 +331,120 @@ export default function SettingsPage() {
             Connect Gmail
           </button>
         )}
+      </section>
+
+      <section className="space-y-4 rounded-2xl border border-border bg-surface p-6">
+        <h2 className="text-sm font-medium text-foreground">Scheduled agents</h2>
+        <p className="text-xs text-muted">
+          Run on a 5-field cron schedule (UTC) and post their report to chat history.
+          “digest” composes a full briefing; “monitor” only reports changes against your memories.
+        </p>
+        {tasks.length === 0 && <p className="text-xs text-muted">No scheduled agents yet.</p>}
+        <div className="space-y-3">
+          {tasks.map((t) => (
+            <div key={t.id} className="space-y-2 rounded-xl border border-border px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="truncate text-sm text-foreground">
+                    {t.name} <span className="text-xs text-muted">· {t.kind}</span>
+                  </div>
+                  <div className="text-xs text-muted">
+                    <span className="font-mono">{t.cron}</span> · last run{" "}
+                    {t.lastRunAt ? new Date(t.lastRunAt).toLocaleString() : "never"}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <label className="flex items-center gap-1 text-xs text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={t.enabled}
+                      onChange={() => toggleTask(t)}
+                    />
+                    on
+                  </label>
+                  <button
+                    onClick={() => runTaskNow(t)}
+                    className="rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
+                  >
+                    Run now
+                  </button>
+                  <button
+                    onClick={() => (editingId === t.id ? setEditingId(null) : startEdit(t))}
+                    className="rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
+                  >
+                    {editingId === t.id ? "Close" : "Edit"}
+                  </button>
+                </div>
+              </div>
+              {editingId === t.id && (
+                <div className="space-y-2 border-t border-border pt-2">
+                  <label className="block text-xs text-muted">
+                    Cron (5 fields, UTC)
+                    <input
+                      value={editCron}
+                      onChange={(e) => setEditCron(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 font-mono text-xs outline-none focus:border-foreground"
+                    />
+                  </label>
+                  <label className="block text-xs text-muted">
+                    Extra instructions
+                    <textarea
+                      value={editPrompt}
+                      onChange={(e) => setEditPrompt(e.target.value)}
+                      rows={2}
+                      className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-xs outline-none focus:border-foreground"
+                    />
+                  </label>
+                  <button
+                    onClick={() => saveTaskEdit(t)}
+                    className="rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-white hover:bg-accent-hover"
+                  >
+                    Save changes
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="space-y-2 border-t border-border pt-4">
+          <div className="text-xs font-medium text-muted">New agent</div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Name (e.g. Evening digest)"
+              className="w-full min-w-40 flex-1 rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
+            />
+            <select
+              value={newKind}
+              onChange={(e) => setNewKind(e.target.value === "monitor" ? "monitor" : "digest")}
+              className="rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
+            >
+              <option value="digest">digest</option>
+              <option value="monitor">monitor</option>
+            </select>
+            <input
+              value={newCron}
+              onChange={(e) => setNewCron(e.target.value)}
+              placeholder="0 13 * * *"
+              className="w-full rounded-xl border border-border bg-input px-3 py-2 font-mono text-xs outline-none focus:border-foreground sm:w-36"
+            />
+          </div>
+          <textarea
+            value={newPrompt}
+            onChange={(e) => setNewPrompt(e.target.value)}
+            rows={2}
+            placeholder="Extra instructions (optional)"
+            className="w-full rounded-xl border border-border bg-input px-3 py-2 text-xs outline-none focus:border-foreground"
+          />
+          <button
+            onClick={createTask}
+            className="rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
+          >
+            Create agent
+          </button>
+        </div>
+        {taskMessage && <p className="text-xs text-muted">{taskMessage}</p>}
       </section>
 
       <div className="flex items-center gap-3 pb-2">

@@ -29,6 +29,22 @@ Open http://localhost:3000 and log in with the passphrase (default `jarvis`, set
 - **Web**: DuckDuckGo search + page reader.
 - **Gmail**: read recent emails, read a message, create drafts. The app **never sends** email — drafts land in your Gmail Drafts folder.
 
+## Scheduled agents
+
+Scheduled agents run on a cron schedule and post a spoken-style report into chat history:
+
+- **Morning digest** (default, `0 13 * * *` UTC = 13:00 UTC) — news from your RSS feeds, open todos, today's events, recent notes, recent Gmail (if connected).
+- **Monitor** — compares your current todos/events/notes/email against your long-term memories and reports only what changed.
+
+Manage them in **Settings → Scheduled agents**: create, enable/disable, edit cron or prompt, or **Run now**.
+
+How it runs:
+
+- `GET/POST /api/cron` executes every enabled task that is due. It accepts a session cookie **or** the header `x-jarvis-key: <JARVIS_PASSPHRASE>` (the passphrase itself), so external cron services don't need a login.
+- In production, `vercel.json` registers a Vercel Cron hitting `/api/cron` daily at 13:00 UTC (free tier: daily crons only).
+- Locally, just call it yourself, e.g. `curl -H "x-jarvis-key: jarvis" http://localhost:3000/api/cron` — or use the **Run now** button in Settings.
+- A task whose LLM call fails records the error in its `lastResult` without blocking other tasks.
+
 ## Gmail setup (optional, free)
 
 1. [Google Cloud Console](https://console.cloud.google.com) → create a project → enable the **Gmail API**.

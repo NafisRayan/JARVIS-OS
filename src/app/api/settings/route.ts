@@ -17,6 +17,7 @@ export async function PUT(request: Request) {
   if (typeof body.visionCapable === "boolean") patch.visionCapable = body.visionCapable;
   if (typeof body.toolCapable === "boolean") patch.toolCapable = body.toolCapable;
   if (typeof body.ttsVoice === "string") patch.ttsVoice = body.ttsVoice;
+  if (typeof body.codeExecution === "boolean") patch.codeExecution = body.codeExecution;
   if (Array.isArray(body.rssFeeds)) {
     patch.rssFeeds = body.rssFeeds.filter((f) => typeof f === "string");
   }
