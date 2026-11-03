@@ -37,6 +37,26 @@ Skills are folders under `skills/<name>/` containing a `SKILL.md` — `---` fron
 - `GET /api/skills` lists installed skills plus the disabled names from Settings.
 - `DELETE /api/skills` with `{ "name": "algorithmic-art" }` removes the skill folder.
 
+## Documents (RAG)
+
+Upload documents in Settings; they are chunked, embedded, and retrieved semantically during chat, so the agent can answer from your own files. Embeddings go through the provider's OpenAI-compatible `/embeddings` endpoint — pick the **embeddings model** in Settings (default `text-embedding-3-small`; any embedding model your provider serves works).
+
+## Google Calendar & Tasks
+
+Alongside Gmail, you can connect Google Calendar and Tasks with the same OAuth flow (Settings → **Connect Google**). The agent can list upcoming events, create events, and read/update your task lists.
+
+## Weather
+
+The agent answers weather questions via Open-Meteo (free, no API key): current conditions plus a short forecast for your configured location.
+
+## Web Push
+
+Subscribe to notifications in Settings and JARVIS sends a Web Push when a scheduled agent posts a report — even with the tab closed (requires HTTPS).
+
+## PWA & offline
+
+JARVIS is an installable PWA: `public/manifest.json` (standalone display, `#0f0f0f` theme color) with an SVG icon. A service worker (`public/sw.js`) serves `/_next/static/*` and static assets cache-first and navigations network-first, so the shell keeps working without a network — when a page can't be fetched you get `offline.html` ("JARVIS is offline — reconnect to talk."). API calls (`/api/*`) are never cached. The worker registers in production only and is skipped on localhost so it never interferes with `npm run dev`.
+
 ## Scheduled agents
 
 Scheduled agents run on a cron schedule and post a spoken-style report into chat history:
