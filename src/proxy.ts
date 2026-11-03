@@ -14,5 +14,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!login|_next/static|_next/image|favicon.ico|api/auth).*)"],
+  // /api/cron authenticates itself (session cookie OR x-jarvis-key) because
+  // external cron services have no session cookie.
+  matcher: ["/((?!login|_next/static|_next/image|favicon.ico|api/auth|api/cron).*)"],
 };
