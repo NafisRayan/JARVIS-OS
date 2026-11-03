@@ -24,8 +24,18 @@ const server = http.createServer((req, res) => {
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
-      const msgs = JSON.parse(body || "{}").messages || [];
+      const reqJson = JSON.parse(body || "{}");
+      const msgs = reqJson.messages || [];
       const hasToolResult = msgs.some((m) => m.role === "tool");
+      if (reqJson.stream !== true) {
+        // Non-streaming completion (generateText) — plain JSON response.
+        res.setHeader("content-type", "application/json");
+        return res.end(JSON.stringify({
+          id: "chatcmpl-np", object: "chat.completion", created: 1, model: "mock-1",
+          choices: [{ index: 0, message: { role: "assistant", content: "Good morning, sir. Your schedule is clear, no todos are open, and the top headline is peace of mind: all systems nominal." }, finish_reason: "stop" }],
+          usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 },
+        }));
+      }
       res.setHeader("content-type", "text/event-stream");
       if (!hasToolResult) {
         // First turn: request the tool call
