@@ -20,6 +20,11 @@ export const settings = pgTable("settings", {
         "https://feeds.npr.org/1001/rss.xml",
       ]),
     ),
+  location: text("location").notNull().default(""),
+  embeddingsModel: text("embeddings_model").notNull().default(""),
+  vapidPublicKey: text("vapid_public_key").notNull().default(""),
+  vapidPrivateKey: text("vapid_private_key").notNull().default(""),
+  disabledSkills: text("disabled_skills").notNull().default("[]"),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -87,6 +92,52 @@ export const memories = pgTable("memories", {
   id: serial("id").primaryKey(),
   content: text("content").notNull(),
   source: text("source", { enum: ["user", "agent"] }).notNull().default("agent"),
+  embedding: jsonb("embedding"), // float[] when an embeddings model is configured
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: serial("id").primaryKey(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  userAgent: text("user_agent").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const documents = pgTable("documents", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  mime: text("mime").notNull().default("text/plain"),
+  size: integer("size").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const documentChunks = pgTable("document_chunks", {
+  id: serial("id").primaryKey(),
+  documentId: integer("document_id")
+    .notNull()
+    .references(() => documents.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  embedding: jsonb("embedding"), // float[]; null until an embeddings model is set
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const usageLog = pgTable("usage_log", {
+  id: serial("id").primaryKey(),
+  route: text("route").notNull(),
+  model: text("model").notNull().default(""),
+  promptTokens: integer("prompt_tokens").notNull().default(0),
+  completionTokens: integer("completion_tokens").notNull().default(0),
+  durationMs: integer("duration_ms").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
