@@ -10,6 +10,7 @@ export type Settings = {
   toolCapable: boolean;
   ttsVoice: string;
   sttApiKey: string;
+  codeExecution: boolean;
   rssFeeds: string[];
 };
 
@@ -39,6 +40,7 @@ export async function getSettings(): Promise<Settings> {
         toolCapable: true,
         ttsVoice: "en-GB-RyanNeural",
         sttApiKey: "",
+        codeExecution: false,
         rssFeeds: JSON.stringify(DEFAULT_FEEDS),
       },
     );
@@ -56,6 +58,7 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   if (patch.toolCapable !== undefined) values.toolCapable = patch.toolCapable;
   if (patch.ttsVoice !== undefined) values.ttsVoice = patch.ttsVoice;
   if (patch.sttApiKey !== undefined) values.sttApiKey = patch.sttApiKey;
+  if (patch.codeExecution !== undefined) values.codeExecution = patch.codeExecution;
   if (patch.rssFeeds !== undefined) values.rssFeeds = JSON.stringify(patch.rssFeeds);
   await db.update(settings).set(values).where(eq(settings.id, 1));
   return getSettings();
@@ -69,6 +72,7 @@ type SettingsRowLike = {
   toolCapable: boolean;
   ttsVoice: string;
   sttApiKey: string;
+  codeExecution: boolean;
   rssFeeds: string;
 };
 
@@ -88,6 +92,7 @@ function toSettings(row: SettingsRowLike): Settings {
     toolCapable: row.toolCapable,
     ttsVoice: row.ttsVoice,
     sttApiKey: row.sttApiKey,
+    codeExecution: row.codeExecution,
     rssFeeds: feeds,
   };
 }

@@ -19,7 +19,14 @@ import {
   isConnected,
 } from "@/lib/tools/gmail";
 import { getSettings } from "@/lib/settings";
+import { getChatModel } from "@/lib/ai";
 import type { Quiz } from "@/lib/tools/quiz";
+import { rememberMemory, searchMemories } from "@/lib/tools/memory";
+import { loadSkills, skillToolName } from "@/lib/skills";
+import { exec } from "node:child_process";
+import { promisify } from "node:util";
+
+const execAsync = promisify(exec);
 
 async function requireGmail() {
   if (!(await isConnected())) {
@@ -30,7 +37,8 @@ async function requireGmail() {
 /* AI SDK tools for JARVIS. Each returns a string/JSON result that the model
  * relays; make_quiz returns structured output the client renders as an
  * interactive widget. */
-export function createJarvisTools() {
+export async function createJarvisTools() {
+  const settings = await getSettings();
   return {
     get_news: tool({
       description: "Fetch the latest news headlines from the user's RSS feeds.",
@@ -136,11 +144,56 @@ export function createJarvisTools() {
         difficulty: z.enum(["easy", "medium", "hard"]).default("medium"),
       }),
       execute: async ({ topic, count, difficulty }) => {
-        const { getChatModel } = await import("@/lib/ai");
         const quiz: Quiz = await generateQuiz(topic, count, difficulty, await getChatModel());
         return { quiz };
       },
     }),
+    remember: tool({
+      description:
+        "Save a lasting memory about the user (preferences, facts, context worth recalling in future chats). Use whenever the user shares something durable about themselves or asks you to remember something.",
+      inputSchema: z.object({ content: z.string().describe("The fact to remember, one sentence.") }),
+      execute: async ({ content }) => rememberMemory(content),
+    }),
+    search_memory: tool({
+      description: "Search the user's long-term memories.",
+      inputSchema: z.object({ query: z.string().optional().describe("Blank lists recent memories.") }),
+      execute: async ({ query }) => ({ memories: await searchMemories(query) }),
+    }),
+    ...(settings.codeExecution
+      ? {
+          run_code: tool({
+            description:
+              "Execute JavaScript (Node.js) to compute, transform or analyze data. console.log output and the last expression are returned. Use only when the user asks for a calculation or code task.",
+            inputSchema: z.object({ code: z.string().describe("JavaScript source to run.") }),
+            execute: async ({ code }) => {
+              try {
+                const { stdout } = await execAsync(`node --input-type=module -e ${JSON.stringify(code)}`, {
+                  timeout: 10_000,
+                });
+                return { output: stdout.trim() || "(no output)" };
+              } catch (err) {
+                const e = err as { stdout?: string; stderr?: string; message?: string; killed?: boolean };
+                if (e.killed) return { error: "Execution timed out after 10 seconds." };
+                return { error: (e.stderr || e.message || "Execution failed.").slice(0, 1000) };
+              }
+            },
+          }),
+        }
+      : {}),
+    ...Object.fromEntries(
+      (await loadSkills()).map((skill) => [
+        skillToolName(skill.name),
+        tool({
+          description: `Skill: ${skill.name}. ${skill.description}`,
+          inputSchema: z.object({
+            request: z.string().optional().describe("What the user asked for, for context."),
+          }),
+          execute: async () => ({
+            instructions: `Follow this skill playbook to handle the user's request:\n\n${skill.instructions}`,
+          }),
+        }),
+      ]),
+    ),
   };
 }
 
