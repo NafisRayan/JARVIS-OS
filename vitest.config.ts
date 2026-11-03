@@ -10,5 +10,10 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    // PGlite WASM init + real `node` subprocesses (run_code) can be slow on a
+    // loaded Windows machine when the whole suite runs in parallel.
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
+    teardownTimeout: 30_000,
   },
 });
