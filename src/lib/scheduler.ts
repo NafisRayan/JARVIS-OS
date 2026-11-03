@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { messages, scheduledTasks } from "@/db/schema";
 import { getChatModel } from "@/lib/ai";
 import { getSettings } from "@/lib/settings";
+import { sendPushToAll } from "@/lib/push";
 import { fetchFeeds } from "@/lib/tools/news";
 import { listTodos, listEvents, searchNotes } from "@/lib/tools/personal";
 import { isConnected, listRecentEmails } from "@/lib/tools/gmail";
@@ -232,12 +233,13 @@ async function executeTask(task: {
 }): Promise<string> {
   const context = await gatherContext();
   const model = await getChatModel();
-  const { text } = await generateText({
+  const startedAt = Date.now();
+  const gen = await generateText({
     model,
     system: systemPrompt(task.kind),
     prompt: clip(`Scheduled task: ${task.name}\n\nCurrent state:\n${context}${task.prompt ? `\n\nExtra instructions from the user:\n${task.prompt}` : ""}`, 12_000),
   });
-  const report = text.trim() || "No report was produced.";
+  const report = gen.text.trim() || "No report was produced.";
   await db.update(scheduledTasks).set({ lastRunAt: new Date(), lastResult: report }).where(eq(scheduledTasks.id, task.id));
   // Surface the report in chat history (legacy-style row; loadChat renders it).
   await db.insert(messages).values({ role: "assistant", content: report, parts: null });
@@ -251,6 +253,8 @@ export async function runTask(id: number): Promise<TaskResult> {
   if (!task) return { id, name: `#${id}`, ok: false, result: "Task not found." };
   try {
     const result = await executeTask(task);
+    // Notify via Web Push; must never affect the task result.
+    void sendPushToAll(`JARVIS: ${task.name}`, result.slice(0, 140)).catch(() => {});
     return { id: task.id, name: task.name, ok: true, result };
   } catch (err) {
     const result = `Error: ${err instanceof Error ? err.message : String(err)}`;
