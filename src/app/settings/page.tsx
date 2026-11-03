@@ -13,6 +13,9 @@ type SettingsShape = {
   codeExecution: boolean;
   ttsVoice: string;
   sttApiKey: string;
+  location: string;
+  embeddingsModel: string;
+  disabledSkills: string;
   rssFeeds: string[];
 };
 
@@ -25,6 +28,13 @@ type ScheduledTaskShape = {
   enabled: boolean;
   lastRunAt: string | null;
   lastResult: string;
+  hasAudio?: boolean;
+};
+
+type SkillShape = { name: string; description: string };
+type DocShape = { id: number; name: string; size: number; chunkCount?: number };
+type UsageShape = {
+  totals?: { requests?: number; promptTokens?: number; completionTokens?: number };
 };
 
 export default function SettingsPage() {
@@ -42,6 +52,15 @@ export default function SettingsPage() {
   const [newCron, setNewCron] = useState("0 13 * * *");
   const [newPrompt, setNewPrompt] = useState("");
   const [taskMessage, setTaskMessage] = useState("");
+  const [skills, setSkills] = useState<SkillShape[]>([]);
+  const [disabledSkills, setDisabledSkills] = useState<string[]>([]);
+  const [skillRepo, setSkillRepo] = useState("");
+  const [skillMessage, setSkillMessage] = useState("");
+  const [docs, setDocs] = useState<DocShape[]>([]);
+  const [docMessage, setDocMessage] = useState("");
+  const [pushPublicKey, setPushPublicKey] = useState("");
+  const [pushMessage, setPushMessage] = useState("");
+  const [usage, setUsage] = useState<UsageShape | null>(null);
 
   useEffect(() => {
     fetch("/api/settings")
@@ -63,6 +82,25 @@ export default function SettingsPage() {
       })
       .catch(() => "error")
       .then((v) => setGmailStatus(v as typeof gmailStatus));
+    fetch("/api/skills")
+      .then(async (r) => (await r.json().catch(() => null)) as { skills?: SkillShape[]; disabled?: string[] } | null)
+      .then((body) => {
+        setSkills(body?.skills ?? []);
+        setDisabledSkills(body?.disabled ?? []);
+      })
+      .catch(() => setSkillMessage("Failed to load skills"));
+    fetch("/api/documents")
+      .then(async (r) => (await r.json().catch(() => null)) as { documents?: DocShape[] } | null)
+      .then((body) => setDocs(body?.documents ?? []))
+      .catch(() => setDocMessage("Failed to load documents"));
+    fetch("/api/usage")
+      .then(async (r) => (await r.json().catch(() => null)) as UsageShape | null)
+      .then(setUsage)
+      .catch(() => {});
+    fetch("/api/push")
+      .then(async (r) => (await r.json().catch(() => null)) as { publicKey?: string } | null)
+      .then((body) => setPushPublicKey(body?.publicKey ?? ""))
+      .catch(() => {});
   }, []);
 
   function patch(p: Partial<SettingsShape>) {
@@ -106,6 +144,150 @@ export default function SettingsPage() {
     const body = (await res.json().catch(() => null)) as { authUrl?: string; error?: string } | null;
     if (body?.authUrl) window.location.href = body.authUrl;
     else setMessage(body?.error ?? "Gmail connection failed");
+  }
+
+  async function refreshSkills() {
+    const body = (await fetch("/api/skills").then(async (r) => (await r.json().catch(() => null)) as { skills?: SkillShape[]; disabled?: string[] } | null).catch(() => null));
+    setSkills(body?.skills ?? []);
+    setDisabledSkills(body?.disabled ?? []);
+  }
+
+  async function installSkill() {
+    const repo = skillRepo.trim();
+    if (!repo || !repo.includes("/")) {
+      setSkillMessage("Enter a repo as owner/repo");
+      return;
+    }
+    setSkillMessage("Installing…");
+    const res = await fetch("/api/skills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repo }),
+    });
+    const body = (await res.json().catch(() => null)) as { installed?: string; error?: string } | null;
+    setSkillMessage(res.ok ? `Installed skill: ${body?.installed}` : body?.error ?? "Install failed");
+    if (res.ok) {
+      setSkillRepo("");
+      await refreshSkills();
+    }
+  }
+
+  async function deleteSkill(name: string) {
+    const res = await fetch("/api/skills", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    setSkillMessage(res.ok ? `Removed ${name}` : "Remove failed");
+    await refreshSkills();
+  }
+
+  async function toggleSkillDisabled(name: string) {
+    if (!s) return;
+    const next = disabledSkills.includes(name)
+      ? disabledSkills.filter((n) => n !== name)
+      : [...disabledSkills, name];
+    setDisabledSkills(next);
+    patch({ disabledSkills: JSON.stringify(next) });
+    const res = await fetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...s, disabledSkills: JSON.stringify(next) }),
+    });
+    setSkillMessage(res.ok ? (disabledSkills.includes(name) ? `${name} enabled` : `${name} disabled`) : "Save failed");
+  }
+
+  async function refreshDocs() {
+    const body = (await fetch("/api/documents").then(async (r) => (await r.json().catch(() => null)) as { documents?: DocShape[] } | null).catch(() => null));
+    setDocs(body?.documents ?? []);
+  }
+
+  async function uploadDoc(file: File) {
+    if (file.size > 400_000) {
+      setDocMessage("File too large (400 KB limit for text documents)");
+      return;
+    }
+    setDocMessage(`Indexing ${file.name}…`);
+    const text = await file.text();
+    const res = await fetch("/api/documents", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: file.name, mime: file.type || "text/plain", text }),
+    });
+    const body = (await res.json().catch(() => null)) as { chunks?: number; error?: string } | null;
+    setDocMessage(res.ok ? `Indexed ${file.name} (${body?.chunks} chunks)` : body?.error ?? "Upload failed");
+    if (res.ok) await refreshDocs();
+  }
+
+  async function deleteDoc(id: number) {
+    const res = await fetch(`/api/documents?id=${id}`, { method: "DELETE" });
+    setDocMessage(res.ok ? "Deleted" : "Delete failed");
+    await refreshDocs();
+  }
+
+  function urlBase64ToUint8Array(base64: string) {
+    const padding = "=".repeat((4 - (base64.length % 4)) % 4);
+    const b64 = (base64 + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(b64);
+    return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  }
+
+  async function enablePush() {
+    try {
+      if (!("Notification" in window)) {
+        setPushMessage("This browser does not support notifications");
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setPushMessage("Notification permission denied");
+        return;
+      }
+      if (!pushPublicKey) {
+        setPushMessage("Push not configured on the server yet");
+        return;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(pushPublicKey),
+      });
+      const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+      const res = await fetch("/api/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          endpoint: json.endpoint,
+          keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth },
+        }),
+      });
+      setPushMessage(res.ok ? "Push enabled on this device ✓" : "Subscribe failed");
+    } catch {
+      setPushMessage("Push requires the installed app/service worker (production build)");
+    }
+  }
+
+  async function testPush() {
+    const res = await fetch("/api/push/test", { method: "POST" });
+    const body = (await res.json().catch(() => null)) as { sent?: number } | null;
+    setPushMessage(res.ok ? `Sent to ${body?.sent ?? 0} device(s)` : "Test failed");
+  }
+
+  async function playBriefing(t: ScheduledTaskShape) {
+    setTaskMessage("Loading audio…");
+    try {
+      const res = await fetch(`/api/tasks/${t.id}/audio`);
+      if (!res.ok) {
+        setTaskMessage("No audio yet — run the agent first");
+        return;
+      }
+      const blob = await res.blob();
+      const audio = new Audio(URL.createObjectURL(blob));
+      setTaskMessage("");
+      void audio.play();
+    } catch {
+      setTaskMessage("Audio playback failed");
+    }
   }
 
   function replaceTask(task: ScheduledTaskShape) {
@@ -272,6 +454,25 @@ export default function SettingsPage() {
             Allow code execution
           </label>
         </div>
+        <label className="block text-xs text-muted">
+          Location (city — used for weather and briefings)
+          <input
+            value={s.location}
+            onChange={(e) => patch({ location: e.target.value })}
+            placeholder="Dhaka"
+            className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
+          />
+        </label>
+        <label className="block text-xs text-muted">
+          Embeddings model (optional — enables semantic memory and document search;
+          must exist on your provider, e.g. text-embedding-3-small. Blank = keyword search)
+          <input
+            value={s.embeddingsModel}
+            onChange={(e) => patch({ embeddingsModel: e.target.value })}
+            placeholder="text-embedding-3-small"
+            className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
+          />
+        </label>
       </section>
 
       <section className="space-y-4 rounded-2xl border border-border bg-surface p-6">
@@ -362,6 +563,14 @@ export default function SettingsPage() {
                     />
                     on
                   </label>
+                  {t.hasAudio && (
+                    <button
+                      onClick={() => playBriefing(t)}
+                      className="rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
+                    >
+                      ▶ Audio
+                    </button>
+                  )}
                   <button
                     onClick={() => runTaskNow(t)}
                     className="rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
@@ -446,6 +655,128 @@ export default function SettingsPage() {
         </div>
         {taskMessage && <p className="text-xs text-muted">{taskMessage}</p>}
       </section>
+
+      <section className="space-y-3 rounded-2xl border border-border bg-surface p-6">
+        <h2 className="text-sm font-medium text-foreground">Skills</h2>
+        <p className="text-xs text-muted">
+          Playbooks the agent can follow, installed from any GitHub repo&apos;s SKILL.md
+          (owner/repo, default branch). Disabled skills stay installed but are hidden from the agent.
+        </p>
+        {skills.length === 0 && <p className="text-xs text-muted">No skills installed.</p>}
+        <div className="space-y-2">
+          {skills.map((skill) => (
+            <div key={skill.name} className="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2">
+              <div className="min-w-0">
+                <div className="truncate text-sm text-foreground">{skill.name}</div>
+                {skill.description && <div className="truncate text-xs text-muted">{skill.description}</div>}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <label className="flex items-center gap-1 text-xs text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={!disabledSkills.includes(skill.name)}
+                    onChange={() => toggleSkillDisabled(skill.name)}
+                  />
+                  on
+                </label>
+                <button
+                  onClick={() => deleteSkill(skill.name)}
+                  className="rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-2 border-t border-border pt-3">
+          <input
+            value={skillRepo}
+            onChange={(e) => setSkillRepo(e.target.value)}
+            placeholder="owner/repo (SKILL.md at repo root)"
+            className="w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
+          />
+          <button
+            onClick={installSkill}
+            className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
+          >
+            Install
+          </button>
+        </div>
+        {skillMessage && <p className="text-xs text-muted">{skillMessage}</p>}
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-border bg-surface p-6">
+        <h2 className="text-sm font-medium text-foreground">Documents</h2>
+        <p className="text-xs text-muted">
+          Upload text documents (.txt, .md, .json) — the agent can search them with citations
+          via the search_documents tool. Semantic search needs an embeddings model; otherwise keyword search.
+        </p>
+        <input
+          type="file"
+          accept=".txt,.md,.json,text/plain"
+          multiple
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            void (async () => {
+              for (const f of files) await uploadDoc(f);
+            })();
+          }}
+          className="w-full rounded-xl border border-border bg-input px-3 py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-accent file:px-3 file:py-1 file:text-xs file:text-white"
+        />
+        {docs.length === 0 && <p className="text-xs text-muted">No documents uploaded.</p>}
+        <div className="space-y-2">
+          {docs.map((d) => (
+            <div key={d.id} className="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2">
+              <div className="min-w-0 text-sm text-foreground">
+                <span className="truncate">{d.name}</span>
+                <span className="ml-2 text-xs text-muted">{(d.size / 1024).toFixed(1)} KB</span>
+              </div>
+              <button
+                onClick={() => deleteDoc(d.id)}
+                className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
+              >
+                Delete
+              </button>
+            </div>
+          ))}
+        </div>
+        {docMessage && <p className="text-xs text-muted">{docMessage}</p>}
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-border bg-surface p-6">
+        <h2 className="text-sm font-medium text-foreground">Notifications</h2>
+        <p className="text-xs text-muted">
+          Web Push (free, VAPID) — scheduled agents notify this device when a report is ready.
+          Requires the installed app or a service worker (production build).
+        </p>
+        <div className="flex gap-2">
+          <button
+            onClick={enablePush}
+            className="rounded-full bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover"
+          >
+            Enable on this device
+          </button>
+          <button
+            onClick={testPush}
+            className="rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
+          >
+            Send test
+          </button>
+        </div>
+        {pushMessage && <p className="text-xs text-muted">{pushMessage}</p>}
+      </section>
+
+      {usage?.totals && (
+        <section className="rounded-2xl border border-border bg-surface p-6">
+          <h2 className="text-sm font-medium text-foreground">Usage (last 30 days)</h2>
+          <p className="mt-1 text-xs text-muted">
+            {usage.totals.requests ?? 0} model calls ·{" "}
+            {((usage.totals.promptTokens ?? 0) + (usage.totals.completionTokens ?? 0)).toLocaleString()} tokens
+          </p>
+        </section>
+      )}
 
       <div className="flex items-center gap-3 pb-2">
         <button
