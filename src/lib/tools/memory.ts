@@ -1,26 +1,52 @@
 import { db } from "@/db";
 import { memories } from "@/db/schema";
 import { desc, ilike } from "drizzle-orm";
+import { embed, cosine } from "@/lib/embeddings";
 
-/** Persist a long-term memory. */
+/** Persist a long-term memory; stores an embedding when an embeddings model is configured. */
 export async function rememberMemory(content: string, source: "user" | "agent" = "agent") {
   const text = content.trim();
   if (!text) return { error: "Memory content was empty." };
-  await db.insert(memories).values({ content: text, source });
+  const embedding = (await embed([text]))?.[0] ?? null;
+  await db.insert(memories).values({ content: text, source, embedding });
   return { saved: text };
 }
 
-/** Case-insensitive substring search over stored memories. */
+/**
+ * Search memories: semantic (cosine over stored embeddings) when embeddings are
+ * available, otherwise case-insensitive substring match. Both paths also apply
+ * the keyword filter when a query is present and embeddings are unavailable.
+ */
 export async function searchMemories(query?: string) {
-  const rows = query?.trim()
-    ? await db
-        .select()
-        .from(memories)
-        .where(ilike(memories.content, `%${query.trim()}%`))
-        .orderBy(desc(memories.createdAt))
-        .limit(20)
-    : await db.select().from(memories).orderBy(desc(memories.createdAt)).limit(20);
-  return rows.map((r) => ({ id: r.id, content: r.content, at: r.createdAt.toISOString() }));
+  const q = query?.trim();
+  const rows = await db
+    .select()
+    .from(memories)
+    .orderBy(desc(memories.createdAt))
+    .limit(200); // single-user scale: rank in memory
+
+  const withEmbeddings = rows.some((r) => Array.isArray(r.embedding));
+  if (q && withEmbeddings) {
+    const qv = (await embed([q]))?.[0];
+    if (qv) {
+      return rows
+        .map((r) => ({
+          id: r.id,
+          content: r.content,
+          at: r.createdAt.toISOString(),
+          score: Array.isArray(r.embedding) ? cosine(qv, r.embedding as number[]) : 0,
+        }))
+        .filter((r) => r.score > 0.25)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 20);
+    }
+  }
+  const filtered = q ? rows.filter((r) => r.content.toLowerCase().includes(q.toLowerCase())) : rows;
+  return filtered.slice(0, 20).map((r) => ({
+    id: r.id,
+    content: r.content,
+    at: r.createdAt.toISOString(),
+  }));
 }
 
 /** Most recent memories for system-prompt injection. */

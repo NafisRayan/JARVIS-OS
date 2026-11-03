@@ -1,5 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { getSettings } from "@/lib/settings";
 
 export type Skill = {
   name: string;
@@ -36,6 +37,20 @@ export async function loadSkills(dir = join(process.cwd(), "skills")): Promise<S
     }
   }
   return skills;
+}
+
+/** Load skills minus the ones disabled in Settings (`settings.disabledSkills`). */
+export async function loadEnabledSkills(dir = join(process.cwd(), "skills")): Promise<Skill[]> {
+  const settings = await getSettings();
+  let disabled: string[] = [];
+  try {
+    const parsed = JSON.parse(settings.disabledSkills);
+    if (Array.isArray(parsed)) disabled = parsed.filter((s) => typeof s === "string");
+  } catch {
+    // keep empty
+  }
+  const all = await loadSkills(dir);
+  return all.filter((s) => !disabled.includes(s.name));
 }
 
 /** Turn skills into dynamic tools exposed to the agent. */

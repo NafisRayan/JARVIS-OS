@@ -22,7 +22,8 @@ import { getSettings } from "@/lib/settings";
 import { getChatModel } from "@/lib/ai";
 import type { Quiz } from "@/lib/tools/quiz";
 import { rememberMemory, searchMemories } from "@/lib/tools/memory";
-import { loadSkills, skillToolName } from "@/lib/skills";
+import { getWeather } from "@/lib/tools/weather";
+import { loadEnabledSkills, skillToolName } from "@/lib/skills";
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -67,6 +68,14 @@ export async function createJarvisTools() {
       description: "Read the text content of a web page.",
       inputSchema: z.object({ url: z.string().url() }),
       execute: async ({ url }) => ({ content: await fetchPageText(url) }),
+    }),
+    get_weather: tool({
+      description:
+        "Current weather + today's high/low and rain chance for a city. Uses the user's saved location when no city is given.",
+      inputSchema: z.object({
+        city: z.string().optional().describe("City name. Omit to use the saved location."),
+      }),
+      execute: async ({ city }) => getWeather(city),
     }),
     add_note: tool({
       description: "Save a note by title and optional body.",
@@ -181,7 +190,7 @@ export async function createJarvisTools() {
         }
       : {}),
     ...Object.fromEntries(
-      (await loadSkills()).map((skill) => [
+      (await loadEnabledSkills()).map((skill) => [
         skillToolName(skill.name),
         tool({
           description: `Skill: ${skill.name}. ${skill.description}`,
