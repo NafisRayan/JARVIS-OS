@@ -12,6 +12,7 @@
     "@ai-sdk/groq": "^4.0.74",
     "@ai-sdk/openai-compatible": "^3.0.82",
     "@ai-sdk/react": "^4.0.163",
+    "@capacitor-community/speech-recognition": "^7.0.1",
     "@capacitor/android": "^8.6.0",
     "@capacitor/core": "^8.6.0",
     "@electric-sql/pglite": "^0.5.13",

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { SpeechRecognition as NativeSpeech } from "@capacitor-community/speech-recognition";
 
 type RecognitionResult = {
   isFinal: boolean;
@@ -46,10 +48,72 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
   onFinalRef.current = onFinalTranscript;
 
   useEffect(() => {
-    setSupported(createRecognition() !== null);
+    if (Capacitor.isNativePlatform()) {
+      NativeSpeech.available()
+        .then(({ available }) => setSupported(available))
+        .catch(() => setSupported(false));
+    } else {
+      setSupported(createRecognition() !== null);
+    }
+  }, []);
+
+  // Native (Capacitor) path — plugin events; final transcript = last partial on stop.
+  const startNative = useCallback(async () => {
+    setError("");
+    setErrorCode("");
+    setInterim("");
+    finalRef.current = "";
+    try {
+      const perm = await NativeSpeech.checkPermissions();
+      if (perm.speechRecognition !== "granted") {
+        const req = await NativeSpeech.requestPermissions();
+        if (req.speechRecognition !== "granted") {
+          setError("Microphone blocked — allow mic + speech permission for the app, then tap the mic again.");
+          setErrorCode("not-allowed");
+          return;
+        }
+      }
+      await NativeSpeech.removeAllListeners();
+      await NativeSpeech.addListener("partialResults", (data) => {
+        const best = data.matches?.[0] ?? "";
+        finalRef.current = best;
+        setInterim(best);
+      });
+      await NativeSpeech.addListener("listeningState", (data) => {
+        if (data.status === "stopped") {
+          setListening(false);
+          setInterim("");
+          const text = finalRef.current.trim();
+          if (text) onFinalRef.current(text);
+        }
+      });
+      // popup: false is required on Android for partialResults to fire.
+      await NativeSpeech.start({
+        language: "en-US",
+        partialResults: true,
+        popup: false,
+        maxResults: 5,
+      });
+      setListening(true);
+    } catch {
+      setListening(false);
+      setError("Could not start the microphone — is another app using it?");
+    }
+  }, []);
+
+  const stopNative = useCallback(async () => {
+    try {
+      await NativeSpeech.stop(); // listeningState "stopped" finalizes the transcript
+    } catch {
+      setListening(false);
+    }
   }, []);
 
   const start = useCallback(() => {
+    if (Capacitor.isNativePlatform()) {
+      void startNative();
+      return;
+    }
     setError("");
     setErrorCode("");
     const rec = createRecognition();
@@ -102,6 +166,10 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
   }, []);
 
   const stop = useCallback(() => {
+    if (Capacitor.isNativePlatform()) {
+      void stopNative();
+      return;
+    }
     recRef.current?.stop();
     setListening(false);
   }, []);
