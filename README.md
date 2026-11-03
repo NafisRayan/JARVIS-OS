@@ -29,6 +29,14 @@ Open http://localhost:3000 and log in with the passphrase (default `jarvis`, set
 - **Web**: DuckDuckGo search + page reader.
 - **Gmail**: read recent emails, read a message, create drafts. The app **never sends** email — drafts land in your Gmail Drafts folder.
 
+## Skills
+
+Skills are folders under `skills/<name>/` containing a `SKILL.md` — `---` frontmatter with `name` and `description`, followed by markdown instructions. Every installed skill becomes a tool the agent can call; disable individual ones in **Settings → Skills**.
+
+- **Install from GitHub**: in the UI (Settings → Skills) or via the API: `POST /api/skills` with `{ "repo": "owner/repo", "ref": "main", "path": "SKILL.md" }`. The route fetches the raw file from `raw.githubusercontent.com`, validates the frontmatter, and files it under `skills/<frontmatter-name>/SKILL.md` (name sanitized to a `a-z0-9-` slug). Works with any public repo that follows the agentskills.io layout, e.g. `{"repo": "anthropics/skills", "path": "skills/algorithmic-art/SKILL.md"}`.
+- `GET /api/skills` lists installed skills plus the disabled names from Settings.
+- `DELETE /api/skills` with `{ "name": "algorithmic-art" }` removes the skill folder.
+
 ## Scheduled agents
 
 Scheduled agents run on a cron schedule and post a spoken-style report into chat history:
