@@ -3,6 +3,7 @@ import { getChatModel } from "@/lib/ai";
 import { createJarvisAgent, streamJarvisReply, type AgentMode } from "@/lib/jarvis-agent";
 import { getSettings } from "@/lib/settings";
 import { saveChat } from "@/lib/chatStore";
+import { logUsage } from "@/lib/usage";
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
     );
   }
 
+  const startedAt = Date.now();
   const result = await streamJarvisReply(agent, messages);
 
   return result.toUIMessageStreamResponse({
@@ -77,6 +79,18 @@ export async function POST(request: Request) {
     onEnd: ({ messages: updated }) => {
       // Fire-and-forget persistence of the final UI messages.
       void saveChat(updated).catch(() => {});
+      // Fire-and-forget usage telemetry from the finished stream.
+      void result.totalUsage
+        .then((usage) =>
+          logUsage({
+            route: "chat",
+            model: settings.model,
+            promptTokens: usage.inputTokens ?? 0,
+            completionTokens: usage.outputTokens ?? 0,
+            durationMs: Date.now() - startedAt,
+          }),
+        )
+        .catch(() => {});
     },
   });
 }

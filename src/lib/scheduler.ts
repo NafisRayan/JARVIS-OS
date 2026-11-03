@@ -5,6 +5,7 @@ import { messages, scheduledTasks } from "@/db/schema";
 import { getChatModel } from "@/lib/ai";
 import { getSettings } from "@/lib/settings";
 import { sendPushToAll } from "@/lib/push";
+import { logUsage } from "@/lib/usage";
 import { fetchFeeds } from "@/lib/tools/news";
 import { listTodos, listEvents, searchNotes } from "@/lib/tools/personal";
 import { isConnected, listRecentEmails } from "@/lib/tools/gmail";
@@ -239,6 +240,19 @@ async function executeTask(task: {
     system: systemPrompt(task.kind),
     prompt: clip(`Scheduled task: ${task.name}\n\nCurrent state:\n${context}${task.prompt ? `\n\nExtra instructions from the user:\n${task.prompt}` : ""}`, 12_000),
   });
+  // Best-effort usage telemetry for this task's generate call.
+  try {
+    const s = await getSettings();
+    await logUsage({
+      route: `task:${task.name}`,
+      model: s.model,
+      promptTokens: gen.totalUsage.inputTokens ?? 0,
+      completionTokens: gen.totalUsage.outputTokens ?? 0,
+      durationMs: Date.now() - startedAt,
+    });
+  } catch {
+    // telemetry never breaks the task
+  }
   const report = gen.text.trim() || "No report was produced.";
   await db.update(scheduledTasks).set({ lastRunAt: new Date(), lastResult: report }).where(eq(scheduledTasks.id, task.id));
   // Surface the report in chat history (legacy-style row; loadChat renders it).
