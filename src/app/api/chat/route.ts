@@ -80,17 +80,20 @@ export async function POST(request: Request) {
       // Fire-and-forget persistence of the final UI messages.
       void saveChat(updated).catch(() => {});
       // Fire-and-forget usage telemetry from the finished stream.
-      void result.totalUsage
-        .then((usage) =>
-          logUsage({
+      void (async () => {
+        try {
+          const usage = await result.totalUsage;
+          await logUsage({
             route: "chat",
             model: settings.model,
             promptTokens: usage.inputTokens ?? 0,
             completionTokens: usage.outputTokens ?? 0,
             durationMs: Date.now() - startedAt,
-          }),
-        )
-        .catch(() => {});
+          });
+        } catch {
+          // telemetry never breaks the chat
+        }
+      })();
     },
   });
 }

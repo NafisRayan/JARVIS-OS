@@ -153,6 +153,7 @@ export const scheduledTasks = pgTable("scheduled_tasks", {
   enabled: boolean("enabled").notNull().default(true),
   lastRunAt: timestamp("last_run_at", { withTimezone: true }),
   lastResult: text("last_result").notNull().default(""),
+  lastAudio: text("last_audio"), // base64 MP3 of the spoken digest (audio briefings)
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),

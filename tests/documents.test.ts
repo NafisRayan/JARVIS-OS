@@ -13,7 +13,7 @@ const DDL = [
 ];
 
 vi.mock("@/lib/embeddings", async (importOriginal) => {
-  const actual = await importOriginal();
+  const actual = (await importOriginal()) as Record<string, unknown>;
   return { ...actual, embed: vi.fn() };
 });
 import { chunkText, embed } from "@/lib/embeddings";

@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { db } from "@/db";
 import { messages, scheduledTasks } from "@/db/schema";
 import { getChatModel } from "@/lib/ai";
+import { synthesizeSpeech } from "@/lib/tts";
 import { getSettings } from "@/lib/settings";
 import { sendPushToAll } from "@/lib/push";
 import { logUsage } from "@/lib/usage";
@@ -254,7 +255,18 @@ async function executeTask(task: {
     // telemetry never breaks the task
   }
   const report = gen.text.trim() || "No report was produced.";
-  await db.update(scheduledTasks).set({ lastRunAt: new Date(), lastResult: report }).where(eq(scheduledTasks.id, task.id));
+  // Audio briefing: synthesize the report so the user can play it; best-effort.
+  let lastAudio: string | null = null;
+  try {
+    const mp3 = await synthesizeSpeech(report);
+    lastAudio = mp3.toString("base64");
+  } catch {
+    // TTS unavailable (offline, blocked) — text-only report still stands
+  }
+  await db
+    .update(scheduledTasks)
+    .set({ lastRunAt: new Date(), lastResult: report, lastAudio })
+    .where(eq(scheduledTasks.id, task.id));
   // Surface the report in chat history (legacy-style row; loadChat renders it).
   await db.insert(messages).values({ role: "assistant", content: report, parts: null });
   return report;

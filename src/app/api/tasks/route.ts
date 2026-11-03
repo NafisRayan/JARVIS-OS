@@ -9,7 +9,10 @@ import { parseCron } from "@/lib/scheduler";
 export async function GET() {
   await connection();
   const tasks = await db.select().from(scheduledTasks).orderBy(asc(scheduledTasks.id));
-  return NextResponse.json({ tasks });
+  // Don't ship potentially large base64 audio blobs in the listing.
+  return NextResponse.json({
+    tasks: tasks.map(({ lastAudio, ...t }) => ({ ...t, hasAudio: !!lastAudio })),
+  });
 }
 
 export async function POST(request: Request) {

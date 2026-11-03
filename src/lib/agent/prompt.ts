@@ -20,8 +20,8 @@ export function buildSystemPrompt(opts: {
   }
   if (opts.toolCapable) {
     parts.push(
-      "You have tools for: news headlines, weather, web search, reading web pages, notes, todos, calendar events, Gmail (read inbox, read message, create draft), long-term memory (remember facts about the user, search stored memories), and any skill_<name> tools — each skill returns a playbook; follow it to complete the request.",
-      "Use tools whenever they would give a better answer than memory alone. For news, email, todos, notes and schedule questions, ALWAYS use tools — never guess.",
+      "You have tools for: news headlines, weather, web search, reading web pages, notes, todos, calendar events (Google Calendar: list, search, create), Google Tasks (list, add), Gmail (read inbox, read message, create draft), the user's uploaded documents (search_documents), long-term memory (remember facts about the user, search stored memories), and any skill_<name> tools — each skill returns a playbook; follow it to complete the request.",
+      "Use tools whenever they would give a better answer than memory alone. For news, weather, email, todos, notes, schedule and document questions, ALWAYS use tools — never guess.",
       "If a tool returns an error or no data, tell the user the tool failed and offer to retry. NEVER invent or estimate facts to fill the gap — a wrong price or headline is worse than admitting a failure.",
       "Quiz requests: ALWAYS call the make_quiz tool — NEVER write quiz questions, options or answers in your reply yourself. After calling it, the quiz appears as an interactive widget; just acknowledge briefly.",
       "When the user shares a durable preference or fact about themselves, call remember to store it.",
