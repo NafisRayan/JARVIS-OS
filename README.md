@@ -23,7 +23,7 @@ Open http://localhost:3000 and log in with the passphrase (default `jarvis`, set
 
 ## Features
 
-- **Voice in/out**: Web Speech API (mic) + edge-tts `en-GB-RyanNeural` (JARVIS-style) with browser `speechSynthesis` fallback. Mute toggle in the UI.
+- **Voice in/out**: mic input via Web Speech API in browsers, native `@capacitor-community/speech-recognition` in the Android app; edge-tts `en-GB-RyanNeural` (JARVIS-style) with browser `speechSynthesis` fallback. Mute toggle in the UI.
 - **Greeting**: time-of-day greeting + live headlines (RSS) on first load.
 - **Personal data**: notes, todos, calendar events — stored in Postgres (Neon in prod; embedded PGlite locally).
 - **Web**: DuckDuckGo search + page reader.
@@ -50,13 +50,14 @@ Until configured, Gmail tools report "not configured" — everything else works.
 
 ## Android / iOS (Capacitor)
 
+The Android project is committed (`android/`). After deploying:
+
 ```bash
-CAP_SERVER_URL=https://<deployed-url> npx cap add android
-npx cap sync
+CAP_SERVER_URL=https://<deployed-url> npx cap sync android
 npx cap open android   # build in Android Studio (SDK required)
 ```
 
-The native app is a thin shell pointing at the deployed server (`capacitor.config.ts`, `CAP_SERVER_URL`).
+The native app is a thin shell pointing at the deployed server (`capacitor.config.ts`, `CAP_SERVER_URL`). Voice input works natively on Android via `@capacitor-community/speech-recognition`; in browsers it uses the Web Speech API. For iOS: `npx cap add ios`, then add `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` to `Info.plist`.
 
 ## Security notes
 
