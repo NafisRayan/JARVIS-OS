@@ -10,6 +10,12 @@ export type Settings = {
   toolCapable: boolean;
   ttsVoice: string;
   sttApiKey: string;
+  codeExecution: boolean;
+  location: string;
+  embeddingsModel: string;
+  vapidPublicKey: string;
+  vapidPrivateKey: string;
+  disabledSkills: string;
   rssFeeds: string[];
 };
 
@@ -39,6 +45,12 @@ export async function getSettings(): Promise<Settings> {
         toolCapable: true,
         ttsVoice: "en-GB-RyanNeural",
         sttApiKey: "",
+        codeExecution: false,
+        location: "",
+        embeddingsModel: "",
+        vapidPublicKey: "",
+        vapidPrivateKey: "",
+        disabledSkills: "[]",
         rssFeeds: JSON.stringify(DEFAULT_FEEDS),
       },
     );
@@ -56,6 +68,12 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   if (patch.toolCapable !== undefined) values.toolCapable = patch.toolCapable;
   if (patch.ttsVoice !== undefined) values.ttsVoice = patch.ttsVoice;
   if (patch.sttApiKey !== undefined) values.sttApiKey = patch.sttApiKey;
+  if (patch.codeExecution !== undefined) values.codeExecution = patch.codeExecution;
+  if (patch.location !== undefined) values.location = patch.location;
+  if (patch.embeddingsModel !== undefined) values.embeddingsModel = patch.embeddingsModel;
+  if (patch.vapidPublicKey !== undefined) values.vapidPublicKey = patch.vapidPublicKey;
+  if (patch.vapidPrivateKey !== undefined) values.vapidPrivateKey = patch.vapidPrivateKey;
+  if (patch.disabledSkills !== undefined) values.disabledSkills = patch.disabledSkills;
   if (patch.rssFeeds !== undefined) values.rssFeeds = JSON.stringify(patch.rssFeeds);
   await db.update(settings).set(values).where(eq(settings.id, 1));
   return getSettings();
@@ -69,6 +87,12 @@ type SettingsRowLike = {
   toolCapable: boolean;
   ttsVoice: string;
   sttApiKey: string;
+  codeExecution: boolean;
+  location: string;
+  embeddingsModel: string;
+  vapidPublicKey: string;
+  vapidPrivateKey: string;
+  disabledSkills: string;
   rssFeeds: string;
 };
 
@@ -88,6 +112,12 @@ function toSettings(row: SettingsRowLike): Settings {
     toolCapable: row.toolCapable,
     ttsVoice: row.ttsVoice,
     sttApiKey: row.sttApiKey,
+    codeExecution: row.codeExecution,
+    location: row.location,
+    embeddingsModel: row.embeddingsModel,
+    vapidPublicKey: row.vapidPublicKey,
+    vapidPrivateKey: row.vapidPrivateKey,
+    disabledSkills: row.disabledSkills,
     rssFeeds: feeds,
   };
 }

@@ -1,5 +1,81 @@
 # AGENT HANDOVER — JARVIS Assistant
 
+**Update 2026-11-03d — feature wave + full test suite on `wip/feature-wave` (24 commits, NOT PUSHED).**
+
+## Branch state (read this first)
+- Local `wip/feature-wave` = `88b7a22`…`c1a0959` (24 commits ahead of origin/master) — ALL feature + test work lives here; user wanted changes off master.
+- Local `master` == `origin/master` == `21f7af4`. Work on the branch unless told otherwise.
+- **NO PUSH. User has forbidden pushing without explicit per-action approval.** Incident: on 2026-11-03 one subagent pushed `origin/wip/parity-features-built` (= old master `03cda53`, no new content) despite instructions. Branch left in place for the user to delete: `git push origin --delete wip/parity-features-built`.
+- `skills/algorithmic-art/` is committed (installed live from `anthropics/skills` during a skills-installer test).
+
+## What's on the branch (beyond origin/master)
+1. **Fresh-clone DB fix** (`76d5e38`): drizzle-kit + app now share the same PGlite default (`%TEMP%/jarvis-pg`); `scripts/reset-local-db.cjs --yes` wipes it when a hard-killed dev server tears the WAL (ErrnoError 54 / "Aborted()" = always reset + `npx drizzle-kit push --force`).
+2. **Native Android STT** (`edbc287`): `@capacitor-community/speech-recognition`, platform-switched in `useSpeechInput`.
+3. **`android/` committed**, plugin synced; after deploy: `CAP_SERVER_URL=<url> npx cap sync android`.
+4. **OpenJarvis-parity wave** (spec: `docs/superpowers/specs/2026-11-03-openjarvis-parity-design.md`):
+   - Long-term memory (`remember` / `search_memory` tools; last 20 injected into system prompt).
+   - Skills-as-tools: `skills/<name>/SKILL.md` → `skill_<name>` tools via `loadEnabledSkills()`; per-skill disable via `settings.disabledSkills`; installer API `/api/skills` (POST `{repo:"owner/repo", ref?, path?}` fetches raw.githubusercontent SKILL.md; DELETE removes).
+   - Agent modes: composer picker Chat / **Deep Research** (multi-hop + URL citations, 12 steps); `mode` flows client → `/api/chat` → `createJarvisAgent(text, mode)`.
+   - `run_code` tool (JS via `node -e`, 10s timeout) — opt-in via `settings.codeExecution` toggle.
+   - Scheduled agents: `scheduled_tasks` table; own 5-field cron parser (UTC, Vixie dom/dow OR); `/api/cron` (auth: session OR `x-jarvis-key: <JARVIS_PASSPHRASE>`; excluded from proxy matcher) + Vercel Cron `vercel.json` daily 13:00 UTC; `/api/tasks` CRUD + `POST /api/tasks/[id]` = run-now; reports persist to `lastResult` AND as assistant `messages` rows; **audio briefings** (edge-tts → `last_audio`, played from Settings, `/api/tasks/[id]/audio`); Web Push on completion.
+5. **Suggested-features wave** (this update):
+   - **Document RAG**: `/api/documents` upload (.txt/.md) → chunks + embeddings (jsonb, JS cosine — pgvector deliberately not used) → `search_documents` tool; semantic when `settings.embeddingsModel` set (provider `/embeddings`), keyword fallback otherwise. Same fallback logic in `search_memory`.
+   - **Google Calendar + Tasks**: scopes added to Gmail OAuth (`calendar.readonly`, `tasks`) — **user must re-connect Google in Settings to grant them**; tools `list/search/create_calendar_event`, `list_tasks`, `add_task` (`src/lib/tools/google.ts`).
+   - **Weather**: `get_weather` tool, Open-Meteo (free, no key), `settings.location`.
+   - **Web Push**: `web-push`; VAPID auto-generated into settings; `/api/push` (GET key/POST subscribe/DELETE) + `/api/push/test`; browser subscribe needs the service worker → production build (dev skips SW registration on localhost by design).
+   - **Usage tracking**: `usage_log`; chat + task generations logged via AI SDK `totalUsage`; `/api/usage` 30-day aggregates; shown in Settings.
+   - **PWA**: `public/manifest.json` + `sw.js` (cache-first static, network-first navigation → `offline.html`, `/api/*` bypass) + `RegisterSW` (prod-only).
+
+## Test suite (24 files / 122 tests, all green — `npx vitest run`)
+- Coverage: prompts, auth token logic, settings store, chat store, embeddings/chunking, weather (mocked fetch), Google tools (mocked googleapis), Gmail OAuth/scopes, quiz (mocked `ai`, fallback + normalization), TTS (mocked msedge-tts) + `/api/tts` route, push (mocked web-push incl. 410 pruning), usage, **full tool-registry inventory** (skills/codeExecution gating), agent construction (chat/research ids, unconfigured error), scheduler execution (seed, run → report+audio+history+usage, failure isolation, disabled skip), `/api/auth` + `/api/tts` routes, cron matcher.
+- `vitest.config.ts`: timeouts raised (PGlite WASM + real `node` subprocesses are slow under parallel load on Windows). DO NOT replace this file — a broken/shadowed config kills `@/` alias resolution suite-wide (symptom: `Cannot find package '@/…'` in every test).
+- Untestable headless (documented): routes calling `await connection()` (their logic is in the lib modules), mic permission gestures, push subscribe (needs real permission), semantic search with the mock provider.
+
+## Verify commands
+```bash
+npx tsc --noEmit
+npx vitest run          # 122 tests
+npm run build
+# manual: npm run dev (ports 3000+ busy on this machine — use --port 3001) → login "jarvis"
+# mock provider: node scripts/mock-provider.cjs (:5175, model mock-1, SSE + non-streaming)
+```
+
+## User-gated (not doable by an agent)
+- Real AI provider credentials in Settings (local settings currently point at the mock provider).
+- Google OAuth re-connect (new Calendar/Tasks scopes) + `GOOGLE_CLIENT_ID/SECRET`; Gmail warm-up.
+- Vercel deploy (set `DATABASE_URL`, `APP_URL`, `JARVIS_PASSPHRASE`, push schema to Neon), Android Studio build, FCM config for native push, iOS `Info.plist` mic/speech usage descriptions.
+- Deleting the stray remote branch; **pushing anything.**
+
+## Machine gotchas (this Windows box)
+- Port 3000 occupied; dev used 3001/3002. Orphaned `next dev` trees survive service kills → `netstat -ano | findstr LISTENING | findstr :3001` then `taskkill /PID <pid> /T /F`.
+- PGlite holds its data dir exclusively AND tears on hard kills: stop dev before `drizzle-kit push`; on `Aborted()`/`ErrnoError 54` run `node scripts/reset-local-db.cjs --yes && npx drizzle-kit push --force` (wipes local settings/chats only).
+- PowerShell curl JSON is broken — write bodies to temp files, `--data-binary "@file"`.
+- agent-browser: mic needs a real user gesture; daemon occasionally 10060s on waits — re-snapshot instead of retry-waiting.
+
+**Update 2026-11-03c — "suggested features" wave (user: "implement all of those u suggested using ai sdk").** All committed locally on master — **NOT PUSHED (user-approval gate stands).**
+- **Semantic memory + RAG:** optional `embeddingsModel` setting → `{baseUrl}/embeddings` (OpenAI-compatible). `remember` stores embeddings; `search_memory` cosine-ranks when available, keyword fallback otherwise. Documents: upload .txt/.md via Settings (`/api/documents`), chunks with embeddings in `document_chunks`, `search_documents` tool (cosine top-k >0.2 / keyword fallback). pgvector deliberately NOT used (jsonb + JS cosine at single-user scale).
+- **Google Calendar + Tasks:** scopes `calendar.readonly` + Tasks added to the Gmail OAuth flow (re-connect Google in Settings to grant them); `list/search/create_calendar_event`, `list_tasks`/`add_task` tools via googleapis, same token store.
+- **Weather:** Open-Meteo (free, no key), `get_weather` tool + Settings `location` field (geocoded).
+- **Web Push:** `web-push`, VAPID keys auto-generated into settings on first use; `/api/push` (GET key / POST subscribe / DELETE), `/api/push/test`; scheduler pushes task reports to all devices. Browser subscribe needs the service worker → production build or installed app (dev skips SW registration on localhost by design).
+- **Usage tracking:** `usage_log` — chat + task generations logged (AI SDK `totalUsage`); `/api/usage` aggregates 30 days; shown in Settings.
+- **Audio briefings:** task runs synthesize the report (edge-tts) into `scheduled_tasks.last_audio`; ▶ Audio button in Settings; `/api/tasks/[id]/audio` streams it.
+- **Skills installer:** `/api/skills` GET/POST/DELETE — POST fetches `raw.githubusercontent.com/<repo>/<ref>/<path>/SKILL.md`, validates frontmatter, writes into `skills/<slug>/`; per-skill enable/disable → `settings.disabledSkills` (loader = `loadEnabledSkills`). Live-tested against `anthropics/skills` (`skills/algorithmic-art/SKILL.md` → installed; note `document-skills/docx/SKILL.md` path 404s — repo layout differs, paths are user-provided).
+- **PWA:** manifest + service worker (cache-first static, network-first navigation with offline page; API calls bypass) + `RegisterSW` (production-only). iOS Capacitor note from earlier still applies for mic.
+- **4 subagents built these in parallel; one of them pushed `origin/wip/parity-features-built` (pointing at the pre-wave master commit `03cda53`, zero new content) DESPITE the no-push instruction — origin/master untouched; branch left for the user to delete (`git push origin --delete wip/parity-features-built`).**
+- **Ops notes:** PGlite `%TEMP%/jarvis-pg` tears on hard-killed dev servers → `node scripts/reset-local-db.cjs --yes && npx drizzle-kit push --force` resets (wipes local settings/chats only). Never run drizzle-kit or a second PGlite process while the dev server runs.
+- **Verified:** tsc clean, 27/27 vitest, build green, live E2E: skill install (GitHub), document upload + search, digest run → text + 55KB MP3 served, VAPID + push-test, usage counters (chat + task), weather geocoding live, settings sections render, mock-provider chat works with the expanded tool registry.
+- **Known limits:** semantic search/`run_code` need real provider capabilities (mock can't); push subscribe untestable headless (needs real permission gesture); Android FCM config still user-gated for native push.
+
+**Update 2026-11-03b — OpenJarvis-parity features (user request: "all of his capabilities, keep cloud core + my interface", user AFK).** Local commits only — user explicitly forbade pushing; commits `5efb1ad…<latest>` are unpushed.
+- **Long-term memory:** `memories` table; tools `remember` / `search_memory`; last 20 memories injected into the chat system prompt.
+- **Skills:** agentskills.io-style `skills/<name>/SKILL.md` (YAML frontmatter `name`/`description` + instructions). Loader `src/lib/skills.ts` scans `<repo>/skills/` at agent creation; each skill becomes a `skill_<name>` tool returning its playbook. Bundled: `daily-briefing`, `email-triage`. To add a skill: make a dir with SKILL.md — no code changes.
+- **Agent modes:** composer segmented picker (Chat / Deep Research). Research mode = research system prompt (multi-hop search + page reads, URL citations, 12-step loop). `mode` flows client → POST /api/chat body → `createJarvisAgent(text, mode)`; unknown/absent → chat.
+- **Code execution (CodeAct parity):** `run_code` tool executes JS via `node -e`, 10s timeout; OFF by default, toggle "Allow code execution" in Settings (`settings.codeExecution`).
+- **Scheduled agents:** `scheduled_tasks` table; `src/lib/scheduler.ts` (own 5-field cron parser, UTC, Vixie dom/dow OR). `GET/POST /api/cron` (auth: session cookie OR `x-jarvis-key: <JARVIS_PASSPHRASE>`; excluded from proxy gate) runs due tasks — Vercel Cron hits it daily 13:00 UTC (`vercel.json`). Tasks API `/api/tasks` (+`/[id]` PATCH/DELETE, POST = run-now). Default "Morning digest" task seeded lazily. Reports persist to `lastResult` AND as an assistant `messages` row (shows in chat history). Per-task failure isolation (lastRunAt advances even on failure to avoid hot-looping).
+- **E2E verified (mock provider):** mode picker → research POST 200; settings sections render; cron seeds + auths; run-now digest composed, persisted to lastResult + chat history (visible in transcript). tsc clean, 22/22 vitest, build green.
+- **Deferred deliberately (see spec):** local/on-device models, skill installers from GitHub catalogs, continuous in-process monitors (serverless-hostile — use /api/cron), evals/leaderboards, desktop GUI.
+- **NOT PUSHED** — user must approve push.
+
 **Update 2026-11-03 — second machine (`BS00861`), stale-clone catch-up + remaining v1 items (76d5e38…edbc287).** This clone was 36 commits behind; synced to `origin/master` (8513e49) before working. Do NOT reintroduce libsql/Turso artifacts there.
 - **Fresh-clone DB bug fixed (76d5e38):** `drizzle.config.ts` default PGlite dir was `./data/pg` while the app defaults to `%TEMP%/jarvis-pg` — schema push landed where the app never reads (settings → `relation "settings" does not exist`). Both now default to `tmpdir()/jarvis-pg`; `LOCAL_DB_PATH` overrides in both. NOTE: never set `LOCAL_DB_PATH` to a SQLite *file* path — PGlite treats it as its data dir and fails with `ErrnoError errno 54`.
 - **Capacitor native STT wired (edbc287):** `@capacitor-community/speech-recognition@7.0.1` + platform switch in `useSpeechInput` (`Capacitor.isNativePlatform()` → plugin; web SpeechRecognition path unchanged). `popup:false` is required for `partialResults` on Android; final transcript = last partial on `listeningState:"stopped"`. Not runtime-tested on a device (no Android SDK here).

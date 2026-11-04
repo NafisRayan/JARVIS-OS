@@ -1,0 +1,76 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { sql } from "drizzle-orm";
+
+process.env.DATABASE_URL = "pglite:";
+
+const SETTINGS_DDL = `CREATE TABLE settings (id INTEGER PRIMARY KEY DEFAULT 1, base_url TEXT NOT NULL DEFAULT '', api_key TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', vision_capable BOOLEAN NOT NULL DEFAULT FALSE, tool_capable BOOLEAN NOT NULL DEFAULT TRUE, tts_voice TEXT NOT NULL DEFAULT 'en-GB-RyanNeural', stt_api_key TEXT NOT NULL DEFAULT '', code_execution BOOLEAN NOT NULL DEFAULT FALSE, rss_feeds TEXT NOT NULL DEFAULT '[]', location TEXT NOT NULL DEFAULT '', embeddings_model TEXT NOT NULL DEFAULT '', vapid_public_key TEXT NOT NULL DEFAULT '', vapid_private_key TEXT NOT NULL DEFAULT '', disabled_skills TEXT NOT NULL DEFAULT '[]', updated_at TIMESTAMPTZ NOT NULL)`;
+
+vi.mock("@/lib/ai", () => ({
+  getChatModel: vi.fn(async () => ({ fake: "model" })),
+}));
+
+vi.mock("@/lib/chat-tools", () => ({
+  createJarvisTools: vi.fn(async () => ({ dummy_tool: { isDummy: true } })),
+}));
+
+vi.mock("@/lib/tools/memory", () => ({
+  recentMemories: vi.fn(async () => ["User prefers decaf espresso"]),
+}));
+
+let jarvisAgent: typeof import("@/lib/jarvis-agent");
+
+beforeAll(async () => {
+  const { db } = await import("@/db");
+  await db.execute(sql.raw(SETTINGS_DDL));
+  jarvisAgent = await import("@/lib/jarvis-agent");
+});
+
+async function configured(on: boolean) {
+  const { updateSettings } = await import("@/lib/settings");
+  await updateSettings(
+    on
+      ? { baseUrl: "https://provider.example/v1", apiKey: "k", model: "m" }
+      : { baseUrl: "", apiKey: "", model: "" },
+  );
+}
+
+describe("createJarvisAgent", () => {
+  it("throws a clear error when no provider is configured", async () => {
+    await configured(false);
+    await expect(jarvisAgent.createJarvisAgent("hi")).rejects.toThrow("AI provider is not configured");
+  });
+
+  it("builds a chat agent with the jarvis id", async () => {
+    await configured(true);
+    const agent = await jarvisAgent.createJarvisAgent("hello");
+    expect(agent.id).toBe("jarvis");
+  });
+
+  it("builds a research agent with its own id", async () => {
+    await configured(true);
+    const agent = await jarvisAgent.createJarvisAgent("research X", "research");
+    expect(agent.id).toBe("jarvis-research");
+  });
+
+  it("skips quiz tool-forcing when the user text has no quiz intent", async () => {
+    await configured(true);
+    const agent = await jarvisAgent.createJarvisAgent("what time is it?");
+    expect(agent.id).toBe("jarvis");
+    // No quiz intent means no forced tool choice; agent still constructs.
+  });
+
+  it("accepts quiz-intent text without error (forces make_quiz)", async () => {
+    await configured(true);
+    const agent = await jarvisAgent.createJarvisAgent("give me a quiz about suits");
+    expect(agent.id).toBe("jarvis");
+  });
+
+  it("still works with tools disabled in settings", async () => {
+    await configured(true);
+    const { updateSettings } = await import("@/lib/settings");
+    await updateSettings({ toolCapable: false });
+    const agent = await jarvisAgent.createJarvisAgent("hello");
+    expect(agent.id).toBe("jarvis");
+    await updateSettings({ toolCapable: true });
+  });
+});

@@ -9,6 +9,7 @@ export const settings = pgTable("settings", {
   toolCapable: boolean("tool_capable").notNull().default(true),
   ttsVoice: text("tts_voice").notNull().default("en-GB-RyanNeural"),
   sttApiKey: text("stt_api_key").notNull().default(""),
+  codeExecution: boolean("code_execution").notNull().default(false),
   rssFeeds: text("rss_feeds")
     .notNull()
     .default(
@@ -19,6 +20,11 @@ export const settings = pgTable("settings", {
         "https://feeds.npr.org/1001/rss.xml",
       ]),
     ),
+  location: text("location").notNull().default(""),
+  embeddingsModel: text("embeddings_model").notNull().default(""),
+  vapidPublicKey: text("vapid_public_key").notNull().default(""),
+  vapidPrivateKey: text("vapid_private_key").notNull().default(""),
+  disabledSkills: text("disabled_skills").notNull().default("[]"),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -80,4 +86,75 @@ export const emailCache = pgTable("email_cache", {
   subject: text("subject").notNull(),
   snippet: text("snippet").notNull().default(""),
   date: text("date").notNull().default(""),
+});
+
+export const memories = pgTable("memories", {
+  id: serial("id").primaryKey(),
+  content: text("content").notNull(),
+  source: text("source", { enum: ["user", "agent"] }).notNull().default("agent"),
+  embedding: jsonb("embedding"), // float[] when an embeddings model is configured
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: serial("id").primaryKey(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  userAgent: text("user_agent").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const documents = pgTable("documents", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  mime: text("mime").notNull().default("text/plain"),
+  size: integer("size").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const documentChunks = pgTable("document_chunks", {
+  id: serial("id").primaryKey(),
+  documentId: integer("document_id")
+    .notNull()
+    .references(() => documents.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  embedding: jsonb("embedding"), // float[]; null until an embeddings model is set
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const usageLog = pgTable("usage_log", {
+  id: serial("id").primaryKey(),
+  route: text("route").notNull(),
+  model: text("model").notNull().default(""),
+  promptTokens: integer("prompt_tokens").notNull().default(0),
+  completionTokens: integer("completion_tokens").notNull().default(0),
+  durationMs: integer("duration_ms").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const scheduledTasks = pgTable("scheduled_tasks", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  // digest: composed briefing (news/todos/events/notes) · monitor: state check vs memory
+  kind: text("kind", { enum: ["digest", "monitor"] }).notNull().default("digest"),
+  cron: text("cron").notNull().default("0 13 * * *"), // 5-field cron, UTC
+  prompt: text("prompt").notNull().default(""), // optional extra instructions
+  enabled: boolean("enabled").notNull().default(true),
+  lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+  lastResult: text("last_result").notNull().default(""),
+  lastAudio: text("last_audio"), // base64 MP3 of the spoken digest (audio briefings)
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
 });

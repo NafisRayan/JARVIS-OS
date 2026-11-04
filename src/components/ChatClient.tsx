@@ -8,6 +8,7 @@ import { useChat } from "@ai-sdk/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { UIMessage } from "ai";
+import type { AgentMode } from "@/lib/jarvis-agent";
 import QuizPlayer, { type QuizData } from "@/components/QuizPlayer";
 
 type Msg = UIMessage;
@@ -216,6 +217,12 @@ function timeGreeting() {
   return "Good evening";
 }
 
+/* Agent modes: everyday chat vs. multi-hop web research with cited sources. */
+const MODES: ReadonlyArray<{ value: AgentMode; label: string; title: string }> = [
+  { value: "chat", label: "Chat", title: "Everyday conversation" },
+  { value: "research", label: "Deep Research", title: "Multi-hop web research with cited sources" },
+];
+
 export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) {
   const [greeting, setGreeting] = useState("");
   const [input, setInput] = useState("");
@@ -233,6 +240,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     }).catch(() => {});
   }, []);
   const [imageB64, setImageB64] = useState<string | null>(null);
+  const [mode, setMode] = useState<AgentMode>("chat");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
@@ -285,12 +293,15 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       clearError();
       setInput("");
       setImageB64(null);
-      sendMessage({
-        text: trimmed,
-        ...(image ? { files: [{ type: "file" as const, mediaType: "image/jpeg", url: image }] } : {}),
-      });
+      sendMessage(
+        {
+          text: trimmed,
+          ...(image ? { files: [{ type: "file" as const, mediaType: "image/jpeg", url: image }] } : {}),
+        },
+        { body: { mode } },
+      );
     },
-    [streaming, sendMessage, clearError, stopSpeech],
+    [streaming, sendMessage, clearError, stopSpeech, mode],
   );
 
   const { listening, supported, interim, error: sttError, phase, start, stop } = useVoiceInput(
@@ -535,6 +546,32 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     <p className="mb-2 text-sm font-medium text-muted">Image attached ✓</p>
   ) : null;
 
+  const modePicker = (
+    <div className="mb-2 flex items-center justify-center">
+      <div
+        role="group"
+        aria-label="Agent mode"
+        className="flex items-center gap-1 rounded-full bg-surface p-1"
+      >
+        {MODES.map((m) => (
+          <button
+            key={m.value}
+            onClick={() => setMode(m.value)}
+            aria-pressed={mode === m.value}
+            title={m.title}
+            className={`flex h-8 items-center rounded-full px-3.5 text-[13px] font-medium transition-colors ${
+              mode === m.value
+                ? "bg-accent text-white"
+                : "text-muted hover:bg-surface-hover hover:text-foreground"
+            }`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   const composerPill = (
     <div className="flex items-center gap-2 rounded-[28px] bg-surface px-2 py-2">
       {visionCapable ? (
@@ -777,6 +814,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             </h2>
             <div className="w-full">
               {imageAttached}
+              {modePicker}
               {composerPill}
             </div>
             <p className="mt-4 text-[13px] text-muted">
@@ -999,6 +1037,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-4">
             <div className="pointer-events-auto w-full max-w-3xl">
               {imageAttached}
+              {modePicker}
               {composerPill}
               <p className="mt-2 text-center text-[13px] text-muted">
                 JARVIS can make mistakes. Draft-only email — it never sends.

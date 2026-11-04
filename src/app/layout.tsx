@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import RegisterSW from "@/components/RegisterSW";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "JARVIS",
   description: "Personal voice assistant",
+  manifest: "/manifest.json",
 };
 
 export const viewport: Viewport = {
@@ -24,7 +26,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block"
         />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <RegisterSW />
+      </body>
     </html>
   );
 }

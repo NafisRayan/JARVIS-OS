@@ -1,13 +1,15 @@
 import type { UIMessage } from "ai";
 import { getChatModel } from "@/lib/ai";
-import { createJarvisAgent, streamJarvisReply } from "@/lib/jarvis-agent";
+import { createJarvisAgent, streamJarvisReply, type AgentMode } from "@/lib/jarvis-agent";
 import { getSettings } from "@/lib/settings";
 import { saveChat } from "@/lib/chatStore";
+import { logUsage } from "@/lib/usage";
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     messages?: UIMessage[];
     visionCapable?: boolean;
+    mode?: AgentMode;
   } | null;
   if (!body?.messages?.length) {
     return Response.json({ error: "messages are required" }, { status: 400 });
@@ -22,6 +24,8 @@ export async function POST(request: Request) {
   }
 
   const messages = body.messages;
+  // Unknown/absent values fall back to chat so existing clients behave as before.
+  const mode: AgentMode = body.mode === "research" ? "research" : "chat";
   const lastUserText = [...(messages.at(-1)?.parts ?? [])]
     .reverse()
     .find((p) => p.type === "text");
@@ -30,6 +34,7 @@ export async function POST(request: Request) {
   try {
     agent = await createJarvisAgent(
       typeof lastUserText?.text === "string" ? lastUserText.text : undefined,
+      mode,
     );
   } catch (err) {
     return Response.json(
@@ -38,6 +43,7 @@ export async function POST(request: Request) {
     );
   }
 
+  const startedAt = Date.now();
   const result = await streamJarvisReply(agent, messages);
 
   return result.toUIMessageStreamResponse({
@@ -73,6 +79,21 @@ export async function POST(request: Request) {
     onEnd: ({ messages: updated }) => {
       // Fire-and-forget persistence of the final UI messages.
       void saveChat(updated).catch(() => {});
+      // Fire-and-forget usage telemetry from the finished stream.
+      void (async () => {
+        try {
+          const usage = await result.totalUsage;
+          await logUsage({
+            route: "chat",
+            model: settings.model,
+            promptTokens: usage.inputTokens ?? 0,
+            completionTokens: usage.outputTokens ?? 0,
+            durationMs: Date.now() - startedAt,
+          });
+        } catch {
+          // telemetry never breaks the chat
+        }
+      })();
     },
   });
 }

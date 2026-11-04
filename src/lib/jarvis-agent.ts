@@ -4,13 +4,20 @@ import {
   stepCountIs,
   convertToModelMessages,
   type UIMessage,
+  type ToolSet,
 } from "ai";
 import { getChatModel } from "@/lib/ai";
 import { createJarvisTools } from "@/lib/chat-tools";
-import { buildSystemPrompt } from "@/lib/agent/prompt";
+import { buildSystemPrompt, buildResearchPrompt } from "@/lib/agent/prompt";
+import { recentMemories } from "@/lib/tools/memory";
 import { getSettings } from "@/lib/settings";
 
-export async function createJarvisAgent(lastUserText?: string) {
+export type AgentMode = "chat" | "research";
+
+export async function createJarvisAgent(
+  lastUserText?: string,
+  mode: AgentMode = "chat",
+) {
   const settings = await getSettings();
   if (!settings.baseUrl || !settings.apiKey || !settings.model) {
     throw new Error(
@@ -19,7 +26,20 @@ export async function createJarvisAgent(lastUserText?: string) {
   }
 
   const model = await getChatModel();
-  const tools = settings.toolCapable ? createJarvisTools() : undefined;
+  const tools = settings.toolCapable ? await createJarvisTools() : undefined;
+  const now = new Date();
+
+  if (mode === "research") {
+    return new ToolLoopAgent({
+      id: "jarvis-research",
+      model,
+      instructions: buildResearchPrompt(now),
+      ...(tools ? { tools } : {}),
+      stopWhen: stepCountIs(12),
+    });
+  }
+
+  const memories = settings.toolCapable ? await recentMemories(20) : [];
 
   // Some models write quizzes as plain text instead of calling the tool.
   // When the user clearly asks for a quiz, force the tool call so the
@@ -33,7 +53,8 @@ export async function createJarvisAgent(lastUserText?: string) {
     instructions: buildSystemPrompt({
       toolCapable: settings.toolCapable,
       visionCapable: settings.visionCapable,
-      now: new Date(),
+      now,
+      memories,
     }),
     ...(tools ? { tools } : {}),
     stopWhen: stepCountIs(6),
@@ -43,8 +64,8 @@ export async function createJarvisAgent(lastUserText?: string) {
   });
 }
 
-export async function streamJarvisReply(
-  agent: Awaited<ReturnType<typeof createJarvisAgent>>,
+export async function streamJarvisReply<TOOLS extends ToolSet>(
+  agent: ToolLoopAgent<never, TOOLS>,
   messages: UIMessage[],
 ) {
   return agent.stream({

@@ -19,7 +19,23 @@ import {
   isConnected,
 } from "@/lib/tools/gmail";
 import { getSettings } from "@/lib/settings";
+import { getChatModel } from "@/lib/ai";
 import type { Quiz } from "@/lib/tools/quiz";
+import { rememberMemory, searchMemories } from "@/lib/tools/memory";
+import { getWeather } from "@/lib/tools/weather";
+import {
+  listCalendarEvents,
+  searchCalendarEvents,
+  createCalendarEvent,
+  listTasks,
+  addTask,
+} from "@/lib/tools/google";
+import { searchDocuments } from "@/lib/tools/documents";
+import { loadEnabledSkills, skillToolName } from "@/lib/skills";
+import { exec } from "node:child_process";
+import { promisify } from "node:util";
+
+const execAsync = promisify(exec);
 
 async function requireGmail() {
   if (!(await isConnected())) {
@@ -30,7 +46,8 @@ async function requireGmail() {
 /* AI SDK tools for JARVIS. Each returns a string/JSON result that the model
  * relays; make_quiz returns structured output the client renders as an
  * interactive widget. */
-export function createJarvisTools() {
+export async function createJarvisTools() {
+  const settings = await getSettings();
   return {
     get_news: tool({
       description: "Fetch the latest news headlines from the user's RSS feeds.",
@@ -59,6 +76,64 @@ export function createJarvisTools() {
       description: "Read the text content of a web page.",
       inputSchema: z.object({ url: z.string().url() }),
       execute: async ({ url }) => ({ content: await fetchPageText(url) }),
+    }),
+    get_weather: tool({
+      description:
+        "Current weather + today's high/low and rain chance for a city. Uses the user's saved location when no city is given.",
+      inputSchema: z.object({
+        city: z.string().optional().describe("City name. Omit to use the saved location."),
+      }),
+      execute: async ({ city }) => getWeather(city),
+    }),
+    list_calendar_events: tool({
+      description:
+        "List the user's upcoming Google Calendar events. Use for 'what's on my calendar/schedule' questions.",
+      inputSchema: z.object({
+        days: z.number().min(1).max(30).default(7).describe("How many days ahead."),
+      }),
+      execute: async ({ days }) => ({ events: await listCalendarEvents(days) }),
+    }),
+    search_calendar_events: tool({
+      description: "Search Google Calendar events by text within a window.",
+      inputSchema: z.object({
+        query: z.string(),
+        days: z.number().min(1).max(90).default(30),
+      }),
+      execute: async ({ query, days }) => ({ events: await searchCalendarEvents(query, days) }),
+    }),
+    create_calendar_event: tool({
+      description:
+        "Create a Google Calendar event. Confirm title and time with the user first.",
+      inputSchema: z.object({
+        title: z.string(),
+        startAt: z.string().describe("ISO 8601 start datetime."),
+        durationMinutes: z.number().min(5).max(480).default(30),
+        notes: z.string().optional(),
+      }),
+      execute: async (input) => createCalendarEvent(input),
+    }),
+    list_tasks: tool({
+      description: "List the user's open Google Tasks.",
+      inputSchema: z.object({ maxResults: z.number().min(1).max(50).default(20) }),
+      execute: async ({ maxResults }) => ({ tasks: await listTasks(maxResults) }),
+    }),
+    add_task: tool({
+      description: "Add a task to the user's Google Tasks list.",
+      inputSchema: z.object({
+        title: z.string(),
+        dueAt: z.string().optional().describe("ISO 8601 due datetime."),
+        notes: z.string().optional(),
+      }),
+      execute: async (input) => addTask(input),
+    }),
+    search_documents: tool({
+      description:
+        "Search the user's uploaded documents (PDFs, notes, references) for relevant passages. Use when the user asks about their documents or something likely covered by them.",
+      inputSchema: z.object({
+        query: z.string(),
+        k: z.number().min(1).max(10).default(5),
+      }),
+      execute: async ({ query, k }) => ({ results: await searchDocuments(query, k) }),
     }),
     add_note: tool({
       description: "Save a note by title and optional body.",
@@ -136,11 +211,56 @@ export function createJarvisTools() {
         difficulty: z.enum(["easy", "medium", "hard"]).default("medium"),
       }),
       execute: async ({ topic, count, difficulty }) => {
-        const { getChatModel } = await import("@/lib/ai");
         const quiz: Quiz = await generateQuiz(topic, count, difficulty, await getChatModel());
         return { quiz };
       },
     }),
+    remember: tool({
+      description:
+        "Save a lasting memory about the user (preferences, facts, context worth recalling in future chats). Use whenever the user shares something durable about themselves or asks you to remember something.",
+      inputSchema: z.object({ content: z.string().describe("The fact to remember, one sentence.") }),
+      execute: async ({ content }) => rememberMemory(content),
+    }),
+    search_memory: tool({
+      description: "Search the user's long-term memories.",
+      inputSchema: z.object({ query: z.string().optional().describe("Blank lists recent memories.") }),
+      execute: async ({ query }) => ({ memories: await searchMemories(query) }),
+    }),
+    ...(settings.codeExecution
+      ? {
+          run_code: tool({
+            description:
+              "Execute JavaScript (Node.js) to compute, transform or analyze data. console.log output and the last expression are returned. Use only when the user asks for a calculation or code task.",
+            inputSchema: z.object({ code: z.string().describe("JavaScript source to run.") }),
+            execute: async ({ code }) => {
+              try {
+                const { stdout } = await execAsync(`node --input-type=module -e ${JSON.stringify(code)}`, {
+                  timeout: 10_000,
+                });
+                return { output: stdout.trim() || "(no output)" };
+              } catch (err) {
+                const e = err as { stdout?: string; stderr?: string; message?: string; killed?: boolean };
+                if (e.killed) return { error: "Execution timed out after 10 seconds." };
+                return { error: (e.stderr || e.message || "Execution failed.").slice(0, 1000) };
+              }
+            },
+          }),
+        }
+      : {}),
+    ...Object.fromEntries(
+      (await loadEnabledSkills()).map((skill) => [
+        skillToolName(skill.name),
+        tool({
+          description: `Skill: ${skill.name}. ${skill.description}`,
+          inputSchema: z.object({
+            request: z.string().optional().describe("What the user asked for, for context."),
+          }),
+          execute: async () => ({
+            instructions: `Follow this skill playbook to handle the user's request:\n\n${skill.instructions}`,
+          }),
+        }),
+      ]),
+    ),
   };
 }
 

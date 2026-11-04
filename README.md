@@ -29,6 +29,50 @@ Open http://localhost:3000 and log in with the passphrase (default `jarvis`, set
 - **Web**: DuckDuckGo search + page reader.
 - **Gmail**: read recent emails, read a message, create drafts. The app **never sends** email — drafts land in your Gmail Drafts folder.
 
+## Skills
+
+Skills are folders under `skills/<name>/` containing a `SKILL.md` — `---` frontmatter with `name` and `description`, followed by markdown instructions. Every installed skill becomes a tool the agent can call; disable individual ones in **Settings → Skills**.
+
+- **Install from GitHub**: in the UI (Settings → Skills) or via the API: `POST /api/skills` with `{ "repo": "owner/repo", "ref": "main", "path": "SKILL.md" }`. The route fetches the raw file from `raw.githubusercontent.com`, validates the frontmatter, and files it under `skills/<frontmatter-name>/SKILL.md` (name sanitized to a `a-z0-9-` slug). Works with any public repo that follows the agentskills.io layout, e.g. `{"repo": "anthropics/skills", "path": "skills/algorithmic-art/SKILL.md"}`.
+- `GET /api/skills` lists installed skills plus the disabled names from Settings.
+- `DELETE /api/skills` with `{ "name": "algorithmic-art" }` removes the skill folder.
+
+## Documents (RAG)
+
+Upload documents in Settings; they are chunked, embedded, and retrieved semantically during chat, so the agent can answer from your own files. Embeddings go through the provider's OpenAI-compatible `/embeddings` endpoint — pick the **embeddings model** in Settings (default `text-embedding-3-small`; any embedding model your provider serves works).
+
+## Google Calendar & Tasks
+
+Alongside Gmail, you can connect Google Calendar and Tasks with the same OAuth flow (Settings → **Connect Google**). The agent can list upcoming events, create events, and read/update your task lists.
+
+## Weather
+
+The agent answers weather questions via Open-Meteo (free, no API key): current conditions plus a short forecast for your configured location.
+
+## Web Push
+
+Subscribe to notifications in Settings and JARVIS sends a Web Push when a scheduled agent posts a report — even with the tab closed (requires HTTPS).
+
+## PWA & offline
+
+JARVIS is an installable PWA: `public/manifest.json` (standalone display, `#0f0f0f` theme color) with an SVG icon. A service worker (`public/sw.js`) serves `/_next/static/*` and static assets cache-first and navigations network-first, so the shell keeps working without a network — when a page can't be fetched you get `offline.html` ("JARVIS is offline — reconnect to talk."). API calls (`/api/*`) are never cached. The worker registers in production only and is skipped on localhost so it never interferes with `npm run dev`.
+
+## Scheduled agents
+
+Scheduled agents run on a cron schedule and post a spoken-style report into chat history:
+
+- **Morning digest** (default, `0 13 * * *` UTC = 13:00 UTC) — news from your RSS feeds, open todos, today's events, recent notes, recent Gmail (if connected).
+- **Monitor** — compares your current todos/events/notes/email against your long-term memories and reports only what changed.
+
+Manage them in **Settings → Scheduled agents**: create, enable/disable, edit cron or prompt, or **Run now**.
+
+How it runs:
+
+- `GET/POST /api/cron` executes every enabled task that is due. It accepts a session cookie **or** the header `x-jarvis-key: <JARVIS_PASSPHRASE>` (the passphrase itself), so external cron services don't need a login.
+- In production, `vercel.json` registers a Vercel Cron hitting `/api/cron` daily at 13:00 UTC (free tier: daily crons only).
+- Locally, just call it yourself, e.g. `curl -H "x-jarvis-key: jarvis" http://localhost:3000/api/cron` — or use the **Run now** button in Settings.
+- A task whose LLM call fails records the error in its `lastResult` without blocking other tasks.
+
 ## Gmail setup (optional, free)
 
 1. [Google Cloud Console](https://console.cloud.google.com) → create a project → enable the **Gmail API**.

@@ -24,7 +24,12 @@ export function gmailAuthUrl(): string {
   const client = oauth2Client();
   return client.generateAuthUrl({
     access_type: "offline",
-    scope: ["https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose"],
+    scope: [
+      "https://www.googleapis.com/auth/gmail.readonly",
+      "https://www.googleapis.com/auth/gmail.compose",
+      "https://www.googleapis.com/auth/calendar.readonly",
+      "https://www.googleapis.com/auth/tasks",
+    ],
     prompt: "consent",
   });
 }
@@ -64,7 +69,7 @@ export async function isConnected(): Promise<boolean> {
   return Boolean(tokens?.refreshToken || tokens?.accessToken);
 }
 
-async function getAuthorizedClient() {
+export async function getAuthorizedClient() {
   const tokens = await loadTokens();
   if (!tokens) throw new Error("Gmail not connected");
   const client = oauth2Client();
