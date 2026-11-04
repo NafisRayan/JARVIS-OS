@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { createJarvisAgent } from "@/lib/jarvis-agent";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 function telegramSendUrl(): string | null {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) return null;
