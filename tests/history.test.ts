@@ -10,7 +10,7 @@ let history: typeof import("@/lib/history");
 async function insert(role: string, content: string): Promise<void> {
   const { db } = await import("@/db");
   const { messages } = await import("@/db/schema");
-  await db.insert(messages).values({ role, content, parts: null });
+  await db.insert(messages).values({ role: role as "user" | "assistant", content, parts: null });
 }
 
 beforeAll(async () => {

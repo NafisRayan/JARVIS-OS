@@ -5,6 +5,7 @@ import { events as eventsTable } from "@/db/schema";
 import { getSettings } from "@/lib/settings";
 import { loadChat } from "@/lib/chatStore";
 import ChatClient, { type ChatBootstrap } from "@/components/ChatClient";
+import type { UIMessage } from "ai";
 
 // Blocking dynamic route: the transcript and settings are read directly from the
 // DB and rendered into the first HTML — no client fetch waterfall on load.
@@ -15,7 +16,15 @@ export const instant = false;
 export default async function Page() {
   await connection();
 
-  const messages = await loadChat();
+  // Dead/corrupted local storage must not 500 the whole app — degrade to an
+  // empty transcript with a visible banner.
+  let messages: UIMessage[] = [];
+  let storageError = false;
+  try {
+    messages = await loadChat();
+  } catch {
+    storageError = true;
+  }
   const settings = await getSettings();
 
   const upcoming = await db
@@ -32,6 +41,7 @@ export default async function Page() {
     visionCapable: settings.visionCapable,
     nextEvent,
     cloudStt: Boolean(settings.sttApiKey),
+    storageError,
   };
 
   return <ChatClient bootstrap={bootstrap} />;

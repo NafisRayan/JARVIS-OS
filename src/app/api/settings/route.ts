@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { getSettings, updateSettings, type Settings } from "@/lib/settings";
 
 export async function GET() {
-  return NextResponse.json(await getSettings());
+  const s = await getSettings();
+  // Display-only: whether the Telegram bridge env vars are present (not persisted).
+  const telegramConfigured = Boolean(
+    process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_WEBHOOK_SECRET,
+  );
+  return NextResponse.json({ ...s, telegramConfigured });
 }
 
 export async function PUT(request: Request) {

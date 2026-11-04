@@ -7,6 +7,7 @@ const DDL = [
   `CREATE TABLE todos (id SERIAL PRIMARY KEY, text TEXT NOT NULL, done BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), completed_at TIMESTAMPTZ)`,
   `CREATE TABLE notes (id SERIAL PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   `CREATE TABLE memories (id SERIAL PRIMARY KEY, content TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'agent', embedding JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `CREATE TABLE events (id SERIAL PRIMARY KEY, title TEXT NOT NULL, start_at TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
 ];
 
 let data: typeof import("@/lib/data");
@@ -19,7 +20,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   const { db } = await import("@/db");
-  for (const t of ["todos", "notes", "memories"]) {
+  for (const t of ["todos", "notes", "memories", "events"]) {
     await db.execute(sql.raw(`DELETE FROM ${t}`));
   }
 });
@@ -68,5 +69,22 @@ describe("data lib (memories)", () => {
     expect(memories.map((m) => m.source)).toContain("agent");
     expect(await data.deleteMemory(memories[0].id)).toBe(true);
     expect(await data.listMemories()).toHaveLength(1);
+  });
+});
+
+describe("data lib (events)", () => {
+  it("adds, lists chronologically and deletes events", async () => {
+    await data.addEvent("Later event", "2026-12-02T10:00:00Z");
+    await data.addEvent("Earlier event", "2026-12-01T10:00:00Z");
+    const events = await data.listEvents();
+    expect(events.map((e) => e.title)).toEqual(["Earlier event", "Later event"]);
+    expect(await data.deleteEvent(events[0].id)).toBe(true);
+    expect(await data.listEvents()).toHaveLength(1);
+  });
+
+  it("stores event notes", async () => {
+    await data.addEvent("Suit check", "2026-12-05T09:00:00Z", "bring toolkit");
+    const events = await data.listEvents();
+    expect(events[0].notes).toBe("bring toolkit");
   });
 });

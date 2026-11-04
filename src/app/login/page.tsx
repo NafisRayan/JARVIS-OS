@@ -46,7 +46,11 @@ export default function LoginPage() {
           autoFocus
           className="w-full rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-foreground"
         />
-        {error && <p className="text-sm font-medium text-foreground">✕ {error}</p>}
+        {error && (
+          <p role="alert" className="text-sm font-medium text-foreground">
+            ✕ {error}
+          </p>
+        )}
         <button
           type="submit"
           disabled={busy || !passphrase}

@@ -23,6 +23,10 @@ import { getChatModel } from "@/lib/ai";
 import type { Quiz } from "@/lib/tools/quiz";
 import { rememberMemory, searchMemories } from "@/lib/tools/memory";
 import { getWeather } from "@/lib/tools/weather";
+import { addReminder } from "@/lib/reminders";
+import { createScheduledTask } from "@/lib/scheduler";
+import { generateAndStoreImage } from "@/lib/imagegen";
+import { searchHistory } from "@/lib/history";
 import {
   listCalendarEvents,
   searchCalendarEvents,
@@ -220,6 +224,58 @@ export async function createJarvisTools() {
         "Save a lasting memory about the user (preferences, facts, context worth recalling in future chats). Use whenever the user shares something durable about themselves or asks you to remember something.",
       inputSchema: z.object({ content: z.string().describe("The fact to remember, one sentence.") }),
       execute: async ({ content }) => rememberMemory(content),
+    }),
+    set_reminder: tool({
+      description:
+        "Set a one-shot reminder for the user. At the due time JARVIS pushes a notification and posts the reminder into the chat. Use for 'remind me at 5pm to…' style requests.",
+      inputSchema: z.object({
+        text: z.string().describe("What to remind the user about."),
+        dueAt: z.string().describe("ISO 8601 datetime (with timezone offset if the user gave one)."),
+      }),
+      execute: async ({ text, dueAt }) => {
+        const when = new Date(dueAt);
+        if (Number.isNaN(when.getTime())) return { error: `Invalid time: ${dueAt}` };
+        const r = await addReminder(text, when);
+        return { set: r.text, dueAt: r.dueAt };
+      },
+    }),
+    create_schedule: tool({
+      description:
+        "Create a recurring scheduled agent (cron, UTC) that runs autonomously and posts reports into the chat. Use when the user asks for something to happen repeatedly, e.g. 'every morning summarize my emails'. Confirm the schedule with the user first if it is ambiguous.",
+      inputSchema: z.object({
+        name: z.string().describe("Short name, e.g. 'Morning email summary'."),
+        kind: z.enum(["digest", "monitor"]).describe("digest = full briefing; monitor = report only changes."),
+        cron: z.string().describe("5-field cron expression, UTC."),
+        prompt: z.string().optional().describe("Extra instructions for what the agent should focus on."),
+      }),
+      execute: async ({ name, kind, cron, prompt }) => {
+        try {
+          return await createScheduledTask({ name, kind, cron, prompt });
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : "Failed to create schedule" };
+        }
+      },
+    }),
+    generate_image: tool({
+      description:
+        "Generate an image from a text description. The image is stored and rendered in the chat. ALWAYS reply with a markdown image referencing the returned imageUrl after generating, e.g. ![description](imageUrl).",
+      inputSchema: z.object({
+        prompt: z.string().describe("Description of the image to create."),
+        size: z.string().optional().describe("Pixel size for programmatic art (e.g. 512). Ignored in model mode."),
+      }),
+      execute: async ({ prompt, size }) => {
+        const img = await generateAndStoreImage(prompt, size ?? "512");
+        return { imageUrl: img.url, mode: img.mode };
+      },
+    }),
+    search_history: tool({
+      description:
+        "Search the user's past conversations. Use when the user asks about something discussed before ('what did I ask about X?').",
+      inputSchema: z.object({
+        query: z.string(),
+        limit: z.number().min(1).max(20).default(10),
+      }),
+      execute: async ({ query, limit }) => ({ results: await searchHistory(query, limit) }),
     }),
     search_memory: tool({
       description: "Search the user's long-term memories.",

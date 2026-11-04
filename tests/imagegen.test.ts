@@ -84,9 +84,10 @@ describe("generateAndStoreImage", () => {
     expect(await deleteImage(created.id)).toBe(false);
 
     // Row really gone from db.
-    const rows = await db.execute(
+    // Runtime returns {rows:[...]} though drizzle's type says RowList — loosen it.
+    const rows = (await db.execute(
       sql`SELECT id FROM generated_images WHERE id = ${created.id}`,
-    );
+    )) as unknown as { rows: Array<{ id: number }> };
     expect(rows.rows.length).toBe(0);
   });
 });

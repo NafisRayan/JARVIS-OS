@@ -37,6 +37,8 @@ export type ChatBootstrap = {
   visionCapable: boolean;
   nextEvent: { title: string; startAt: string } | null;
   cloudStt: boolean;
+  /** True when history could not be read (dead/corrupted storage). */
+  storageError?: boolean;
 };
 
 
@@ -187,6 +189,20 @@ const STATUS_LABELS: Record<string, string> = {
   list_recent_emails: "Checking email",
   read_email: "Reading email",
   create_email_draft: "Drafting email",
+  get_weather: "Checking weather",
+  search_documents: "Searching your documents",
+  list_calendar_events: "Checking calendar",
+  search_calendar_events: "Searching calendar",
+  create_calendar_event: "Creating event",
+  list_tasks: "Checking tasks",
+  add_task: "Adding task",
+  remember: "Saving to memory",
+  search_memory: "Recalling memories",
+  set_reminder: "Setting reminder",
+  create_schedule: "Creating schedule",
+  generate_image: "Generating image",
+  search_history: "Searching conversations",
+  run_code: "Running code",
 };
 
 function statusLabel(tool: string): string {
@@ -225,6 +241,7 @@ const MODES: ReadonlyArray<{ value: AgentMode; label: string; title: string }> =
 ];
 
 export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) {
+  const storageOffline = !!bootstrap.storageError;
   const [greeting, setGreeting] = useState("");
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
@@ -747,12 +764,26 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <Icon.Settings className="h-5 w-5 shrink-0 text-muted" />
           {!railCollapsed && "Settings & help"}
         </Link>
+        <button
+          onClick={() => {
+            void fetch("/api/auth/logout", { method: "POST" }).then(() => {
+              window.location.href = "/login";
+            });
+          }}
+          className={`flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm text-muted hover:bg-surface-hover hover:text-foreground ${
+            railCollapsed ? "md:justify-center" : ""
+          }`}
+        >
+          <Icon.Close className="h-5 w-5 shrink-0 text-muted" />
+          {!railCollapsed && "Logout"}
+        </button>
       </div>
     </nav>
   );
 
   return (
     <div className="flex h-screen w-full overflow-hidden">
+      <h1 className="sr-only">JARVIS chat</h1>
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/40 md:hidden"
@@ -1033,6 +1064,15 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 <LogoTile className="h-6 w-6 animate-pulse" />
 <span className="text-lg font-medium text-accent">{statusLabel(runningTool)}...</span>
               </div>
+            )}
+            {storageOffline && (
+              <p
+                role="alert"
+                className="rounded-xl border border-warning/50 bg-warning/10 px-4 py-2 text-sm font-medium text-foreground"
+              >
+                Storage is offline — chat history is unavailable right now. Check the server or reset
+                the local database.
+              </p>
             )}
             {error && (
               <p className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground">
