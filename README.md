@@ -152,3 +152,28 @@ npm run build        # production build
 ```
 
 Stack: Next.js 16 (App Router, Turbopack), TypeScript, Tailwind, Drizzle ORM + Postgres (Neon in prod, embedded PGlite locally), edge-tts, vitest.
+
+## Telegram bridge (optional, free)
+
+Chat with JARVIS from Telegram through a webhook route (`src/app/api/telegram/route.ts`).
+
+### Setup
+
+1. Create a bot: open Telegram, talk to [@BotFather](https://t.me/BotFather), send `/newbot`, follow the prompts, and copy the bot token (`123456:ABC-...`).
+2. Add env vars (locally in `.env`, or in your host's dashboard):
+   - `TELEGRAM_BOT_TOKEN` — the token from BotFather.
+   - `TELEGRAM_WEBHOOK_SECRET` — any random string you pick; Telegram echoes it back in the `x-telegram-bot-api-secret-token` header and the route verifies it.
+   - `TELEGRAM_ALLOWED_CHAT_ID` — optional, comma-separated numeric chat IDs. When set, only those chats get replies; when empty, every chat is allowed.
+3. Register the webhook (needs the app to be publicly reachable):
+   ```bash
+   TELEGRAM_BOT_TOKEN=<token> APP_URL=<public app url> \
+   TELEGRAM_WEBHOOK_SECRET=<random string> node scripts/telegram-set-webhook.mjs
+   ```
+4. Message your bot on Telegram — replies come from the same JARVIS agent (tools, long-term memories) as the web UI.
+
+### Security notes
+
+- The route rejects requests whose `x-telegram-bot-api-secret-token` does not match `TELEGRAM_WEBHOOK_SECRET` (401) and returns 503 when unconfigured.
+- Use `TELEGRAM_ALLOWED_CHAT_ID` in production to restrict who can talk to your bot.
+- Message contents are never logged; only chat IDs appear in error logs.
+- Conversations are stateless per message: each Telegram text is an independent request. Long-term memories still apply (the chat agent injects recent memories automatically), but there is no per-chat conversation history. Replies longer than 4000 characters are truncated (Telegram's message limit).
