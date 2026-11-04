@@ -45,3 +45,4 @@ next-env.d.ts
 
 # QA evidence package (kept local; heavy screenshots)
 /qa-evidence/
+.tmp-*

@@ -1,5 +1,12 @@
 # AGENT HANDOVER — JARVIS Assistant
 
+**Update 2026-11-04b — "My data" UI (`/data`).** User-facing management for todos, notes and JARVIS's memories:
+- New page `src/app/data/page.tsx` (design-system consistent): To-dos (add / complete / delete), Notes (add / delete), Memory (list with source + timestamp / add / Forget). Sidebar link "My data" (Database icon) + back-links on the page.
+- Clean typed data layer `src/lib/data.ts` (the model-facing tools return JSON strings; UI needed structured rows).
+- Session-authed routes: `/api/data/todos` (GET/POST/PATCH/DELETE), `/api/data/notes` (GET/POST/DELETE), `/api/data/memories` (GET/POST/DELETE). GETs use `await connection()` (cacheComponents) — so they are NOT unit-testable outside Next runtime; logic lives in `src/lib/data.ts`, covered by `tests/data.test.ts`.
+- Verified live: chat-added todo appears and completes; note add via API + UI listing; memory Forget removes it and the model immediately stops recalling; re-add via UI input → model recalls again (screenshots in `qa-evidence/features/data/`).
+- Suite: 26 files / 130 tests green; tsc clean. Branch `wip/feature-wave`, commits local, **NOT PUSHED**.
+
 **Update 2026-11-03d — feature wave + full test suite on `wip/feature-wave` (24 commits, NOT PUSHED).**
 
 ## Branch state (read this first)

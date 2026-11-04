@@ -77,6 +77,7 @@ const Icon = {
   Refresh: (p: IconProps) => Sym("refresh", p),
   Volume: (p: IconProps) => Sym(p.muted ? "volume_off" : "volume_up", p),
   Settings: (p: IconProps) => Sym("settings", p),
+  Database: (p: IconProps) => Sym("database", p),
   Quiz: (p: IconProps) => Sym("quiz", p),
   Calendar: (p: IconProps) => Sym("calendar_month", p),
   Mail: (p: IconProps) => Sym("mail", p),
@@ -726,6 +727,16 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         </ul>
       </div>
       <div className={`border-t border-border p-3 ${railCollapsed ? "md:px-2" : ""}`}>
+        <Link
+          href="/data"
+          className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
+            railCollapsed ? "md:justify-center" : ""
+          }`}
+          onClick={() => setSidebarOpen(false)}
+        >
+          <Icon.Database className="h-5 w-5 shrink-0 text-muted" />
+          {!railCollapsed && "My data"}
+        </Link>
         <Link
           href="/settings"
           className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
