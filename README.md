@@ -177,3 +177,22 @@ Chat with JARVIS from Telegram through a webhook route (`src/app/api/telegram/ro
 - Use `TELEGRAM_ALLOWED_CHAT_ID` in production to restrict who can talk to your bot.
 - Message contents are never logged; only chat IDs appear in error logs.
 - Conversations are stateless per message: each Telegram text is an independent request. Long-term memories still apply (the chat agent injects recent memories automatically), but there is no per-chat conversation history. Replies longer than 4000 characters are truncated (Telegram's message limit).
+
+## Incoming webhooks (hooks)
+
+External systems (GitHub, Home Assistant, scripts) can push events into JARVIS's context.
+
+Get your secret from Settings (or the API): `GET /api/hooks` (session-authenticated) returns `{ secret, events }` where `secret` is the webhook secret. If none exists yet, one is generated automatically.
+
+Push events with the `x-hook-secret` header:
+
+```bash
+curl -X POST https://<your-app>/api/hooks/github \
+  -H "Content-Type: application/json" \
+  -H "x-hook-secret: <your-secret>" \
+  -d '{"action": "opened", "repo": "me/repo"}'
+```
+
+The body may be a single JSON object or an array (one event per item); responses return `{"accepted": n}`. Payloads over 100 KB are rejected with 413, non-JSON bodies with 400.
+
+Recent hook events are visible in **My data → Automations** context and can be referenced by automation rules.
