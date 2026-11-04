@@ -23,11 +23,45 @@ Open http://localhost:3000 and log in with the passphrase (default `jarvis`, set
 
 ## Features
 
-- **Voice in/out**: mic input via Web Speech API in browsers, native `@capacitor-community/speech-recognition` in the Android app; edge-tts `en-GB-RyanNeural` (JARVIS-style) with browser `speechSynthesis` fallback. Mute toggle in the UI.
-- **Greeting**: time-of-day greeting + live headlines (RSS) on first load.
-- **Personal data**: notes, todos, calendar events — stored in Postgres (Neon in prod; embedded PGlite locally).
-- **Web**: DuckDuckGo search + page reader.
-- **Gmail**: read recent emails, read a message, create drafts. The app **never sends** email — drafts land in your Gmail Drafts folder.
+**Core AI**
+- Chat with any OpenAI-compatible API (base URL + key + model picker via `/models` fetch)
+- Time-of-day greeting with live headlines on first load
+- Agent loop with tool calling — Chat mode (6 steps) and **Deep Research** mode (multi-hop search, cited sources, 12 steps)
+- Quiz generator with interactive in-chat widget
+- Code execution tool (`run_code` — real Node subprocess, 10s timeout, opt-in in Settings)
+- Usage tracking: tokens/calls per model, 30-day aggregate in Settings
+
+**Voice**
+- Voice input: Web Speech API in browsers, native `@capacitor-community/speech-recognition` in the Android app; optional Groq cloud STT fallback
+- Voice output: free Edge neural TTS (Ryan/JARVIS default, 6 voices) with browser fallback; per-message read-aloud; auto-speak replies; mute
+
+**Tools (13+)**
+- Notes, to-dos, calendar events
+- DuckDuckGo web search + page reader
+- RSS news headlines (configurable feeds)
+- Gmail: read inbox, read a message, create drafts (never sends)
+- Google Calendar (list/search/create) + Google Tasks (list/add)
+- Weather (Open-Meteo, location-based)
+- Document search over uploaded files
+
+**Memory**
+- Long-term memory: JARVIS remembers facts about you and injects them into every reply
+- Semantic search with an embeddings model; keyword fallback otherwise
+- Manage everything in **My data** (`/data`): view/add/complete/delete todos and notes, view/add/**forget** memories
+
+**Skills**
+- `SKILL.md` playbooks exposed as agent tools; install from any GitHub repo; per-skill enable/disable; bundled examples included
+
+**Scheduled agents**
+- Cron-scheduled **digests** (news/todos/events/notes/email briefing) and **monitors** (report only changes)
+- Reports post into chat history as spoken-style messages with a playable **MP3 audio briefing**
+- Web Push notification when a report lands; Vercel Cron or any external scheduler via `/api/cron`
+
+**Security & platform**
+- Single-passphrase auth gate with rotatable session cookies
+- Drizzle ORM: Neon Postgres in prod, embedded PGlite locally (zero-setup dev)
+- Capacitor Android shell with native speech recognition; installable PWA with offline shell
+- Free-tier-only external services (TTS, search, news, weather, push, cron)
 
 ## Skills
 
