@@ -208,15 +208,19 @@ export default function SettingsPage() {
       return;
     }
     setDocMessage(`Indexing ${file.name}…`);
-    const text = await file.text();
-    const res = await fetch("/api/documents", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: file.name, mime: file.type || "text/plain", text }),
-    });
-    const body = (await res.json().catch(() => null)) as { chunks?: number; error?: string } | null;
-    setDocMessage(res.ok ? `Indexed ${file.name} (${body?.chunks} chunks)` : body?.error ?? "Upload failed");
-    if (res.ok) await refreshDocs();
+    try {
+      const text = await file.text();
+      const res = await fetch("/api/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, mime: file.type || "text/plain", text }),
+      });
+      const body = (await res.json().catch(() => null)) as { chunks?: number; error?: string } | null;
+      setDocMessage(res.ok ? `Indexed ${file.name} (${body?.chunks} chunks)` : body?.error ?? "Upload failed");
+      if (res.ok) await refreshDocs();
+    } catch (err) {
+      setDocMessage(`Could not read or upload ${file.name}: ${err instanceof Error ? err.message : "unknown error"}`);
+    }
   }
 
   async function deleteDoc(id: number) {
@@ -718,9 +722,11 @@ export default function SettingsPage() {
           multiple
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []);
-            e.target.value = "";
+            // Clear the input only after the files are fully read — resetting
+            // first invalidates the File handles in some Chromium builds (QA-2).
             void (async () => {
               for (const f of files) await uploadDoc(f);
+              e.target.value = "";
             })();
           }}
           className="w-full rounded-xl border border-border bg-input px-3 py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-accent file:px-3 file:py-1 file:text-xs file:text-white"

@@ -18,6 +18,12 @@ export async function PUT(request: Request) {
   if (typeof body.toolCapable === "boolean") patch.toolCapable = body.toolCapable;
   if (typeof body.ttsVoice === "string") patch.ttsVoice = body.ttsVoice;
   if (typeof body.codeExecution === "boolean") patch.codeExecution = body.codeExecution;
+  if (typeof body.sttApiKey === "string") patch.sttApiKey = body.sttApiKey;
+  if (typeof body.location === "string") patch.location = body.location;
+  if (typeof body.embeddingsModel === "string") patch.embeddingsModel = body.embeddingsModel;
+  if (typeof body.vapidPublicKey === "string") patch.vapidPublicKey = body.vapidPublicKey;
+  if (typeof body.vapidPrivateKey === "string") patch.vapidPrivateKey = body.vapidPrivateKey;
+  if (typeof body.disabledSkills === "string") patch.disabledSkills = body.disabledSkills;
   if (Array.isArray(body.rssFeeds)) {
     patch.rssFeeds = body.rssFeeds.filter((f) => typeof f === "string");
   }
