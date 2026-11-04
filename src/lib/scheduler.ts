@@ -295,15 +295,28 @@ export async function runTask(id: number): Promise<TaskResult> {
   }
 }
 
+/** Create a scheduled task (shared by the Settings UI, the API route and the
+ * agent-facing create_schedule tool). Validates the cron expression. */
+export async function createScheduledTask(input: {
+  name: string;
+  kind: "digest" | "monitor";
+  cron?: string;
+  prompt?: string;
+}): Promise<{ id: number; name: string; kind: string; cron: string }> {
+  const cron = input.cron?.trim() || "0 13 * * *";
+  if (!parseCron(cron)) throw new Error(`Invalid cron expression: ${cron}`);
+  const [row] = await db
+    .insert(scheduledTasks)
+    .values({ name: input.name, kind: input.kind, cron, prompt: input.prompt ?? "" })
+    .returning({ id: scheduledTasks.id, name: scheduledTasks.name, kind: scheduledTasks.kind, cron: scheduledTasks.cron });
+  return row;
+}
+
 /** Lazily seed the default Morning digest when the table is empty (idempotent). */
 async function ensureSeedTask(): Promise<void> {
   const existing = await db.select({ id: scheduledTasks.id }).from(scheduledTasks).limit(1);
   if (existing.length === 0) {
-    await db.insert(scheduledTasks).values({
-      name: "Morning digest",
-      kind: "digest",
-      cron: "0 13 * * *",
-    });
+    await createScheduledTask({ name: "Morning digest", kind: "digest", cron: "0 13 * * *" });
   }
 }
 

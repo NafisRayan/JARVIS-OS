@@ -115,3 +115,34 @@ export async function deleteMemory(id: number): Promise<boolean> {
   const deleted = await db.delete(memories).where(eq(memories.id, id)).returning();
   return deleted.length > 0;
 }
+
+/* ---------- events (calendar) ---------- */
+
+import { events } from "@/db/schema";
+
+export type EventRow = {
+  id: number;
+  title: string;
+  startAt: string;
+  notes: string;
+};
+
+export async function listEvents(): Promise<EventRow[]> {
+  const rows = await db.select().from(events).orderBy(asc(events.startAt));
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    startAt: r.startAt,
+    notes: r.notes,
+  }));
+}
+
+export async function addEvent(title: string, startAt: string, notesText = ""): Promise<EventRow> {
+  const [row] = await db.insert(events).values({ title, startAt, notes: notesText }).returning();
+  return { id: row.id, title: row.title, startAt: row.startAt, notes: row.notes };
+}
+
+export async function deleteEvent(id: number): Promise<boolean> {
+  const deleted = await db.delete(events).where(eq(events.id, id)).returning();
+  return deleted.length > 0;
+}
