@@ -956,9 +956,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 </ul>
               </section>
             )}
-            <p className="relative mt-auto pt-4 text-[13px] text-muted">
-              JARVIS can make mistakes. Draft-only email — it never sends.
-            </p>
           </main>
         ) : (
           <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-y-auto px-4 pb-44 pt-2 md:px-6">
@@ -1176,9 +1173,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               {imageAttached}
               {modePicker}
               {composerPill}
-              <p className="mt-2 text-center text-[13px] text-muted">
-                JARVIS can make mistakes. Draft-only email — it never sends.
-              </p>
             </div>
           </div>
         )}
