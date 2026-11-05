@@ -233,7 +233,7 @@ export default function DataPage() {
   const input =
     "mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground";
   const pill = "rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover";
-  const pillAccent = "rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-white hover:bg-accent-hover";
+  const pillAccent = "rounded-full grad-brand px-4 py-1.5 text-xs font-medium text-white hover:opacity-90";
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-8">

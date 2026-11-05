@@ -569,7 +569,7 @@ export default function SettingsPage() {
         {gmailStatus !== "connected" && gmailStatus !== "unconfigured" && (
           <button
             onClick={connectGmail}
-            className="rounded-full bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover"
+            className="rounded-full grad-brand px-4 py-2 text-xs font-medium text-white hover:opacity-90"
           >
             Connect Gmail
           </button>
@@ -648,7 +648,7 @@ export default function SettingsPage() {
                   </label>
                   <button
                     onClick={() => saveTaskEdit(t)}
-                    className="rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-white hover:bg-accent-hover"
+                    className="rounded-full grad-brand px-4 py-1.5 text-xs font-medium text-white hover:opacity-90"
                   >
                     Save changes
                   </button>
@@ -767,7 +767,7 @@ export default function SettingsPage() {
               e.target.value = "";
             })();
           }}
-          className="w-full rounded-xl border border-border bg-input px-3 py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-accent file:px-3 file:py-1 file:text-xs file:text-white"
+          className="w-full rounded-xl border border-border bg-input px-3 py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:grad-brand file:px-3 file:py-1 file:text-xs file:text-white"
         />
         {docs.length === 0 && <p className="text-xs text-muted">No documents uploaded.</p>}
         <div className="space-y-2">
@@ -798,7 +798,7 @@ export default function SettingsPage() {
         <div className="flex gap-2">
           <button
             onClick={enablePush}
-            className="rounded-full bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover"
+            className="rounded-full grad-brand px-4 py-2 text-xs font-medium text-white hover:opacity-90"
           >
             Enable on this device
           </button>
@@ -906,7 +906,7 @@ export default function SettingsPage() {
         <button
           onClick={save}
           disabled={saving}
-          className="rounded-full bg-accent px-6 py-2.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+          className="rounded-full grad-brand px-6 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
         >
           {saving ? "Saving…" : "Save settings"}
         </button>

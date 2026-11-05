@@ -1,35 +1,34 @@
 @import "tailwindcss";
 
 /*
- * Gemini-style dark theme, measured from gemini.google.com.
- * bg #0f0f0f · text #e3e3e3 · muted #c4c7c5 · link #a8c7fa
- * surfaces #1e1f20 / hover #282a2c · filled blue #0b57d0 · tonal #c2e7ff/#001d35
- * pill radii · 400ms ease motion
+ * "Neon noir" theme: near-black canvas, pink→magenta→violet brand gradient.
+ * bg #070709 · surface #16161c · accent #ec4899 · violet #a855f7
+ * pill radii · glass/glow/orb utilities · 250ms ease motion
  */
 :root {
-  --background: #0f0f0f;
-  --surface: #1e1f20;         /* composer, cards, menus */
-  --surface-hover: #282a2c;   /* hover value shift */
-  --bubble: #333537;          /* user message pill */
-  --foreground: #e3e3e3;      /* primary text */
-  --foreground-muted: #c4c7c5;/* secondary text */
-  --border: #282a2c;
-  --input: #1e1f20;
-  --accent: #0b57d0;          /* filled blue */
-  --accent-hover: #1b6ef3;    /* hover */
-  --accent-soft: #c2e7ff;     /* tonal container */
-  --on-accent-soft: #001d35;
-  --link: #a8c7fa;            /* light blue links/brand */
-  --success: #a8c7fa;
-  --danger: #c4c7c5;
-  --warning: #c4c7c5;
+  --background: #070709;
+  --surface: #16161c;         /* composer, cards, menus */
+  --surface-hover: #1f1f27;   /* hover value shift */
+  --foreground: #f4f4f6;      /* primary text */
+  --foreground-muted: #9a9aa5;/* secondary text */
+  --border: #23232b;
+  --input: #16161c;
+  --accent: #ec4899;          /* brand pink */
+  --accent-hover: #f472b6;    /* hover */
+  --accent-soft: #ffd7ee;     /* tonal container */
+  --on-accent-soft: #4a0e2e;
+  --link: #f0abfc;            /* pink links/focus */
+  --success: #34d399;
+  --danger: #f87171;
+  --warning: #fbbf24;
+  --grad-brand: linear-gradient(135deg, #ff8ae0 0%, #ec4899 45%, #a855f7 100%);
+  --glow: 0 10px 40px -12px rgba(236, 72, 153, 0.5);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-surface-hover: var(--surface-hover);
-  --color-bubble: var(--bubble);
   --color-foreground: var(--foreground);
   --color-muted: var(--foreground-muted);
   --color-border: var(--border);
@@ -43,36 +42,39 @@
   --color-danger: var(--danger);
   --color-warning: var(--warning);
 
-  --font-sans: "Google Sans Flex", "Google Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
 
   /* Generous, smooth radius scale. */
-  --radius-sm: 5px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
   --radius-2xl: 24px;
-  --radius-3xl: 32px;
+  --radius-3xl: 28px;
 
-  /* Uniform motion: every transition is 400ms ease. */
-  --default-transition-duration: 400ms;
+  /* Uniform motion: every transition is 250ms ease. */
+  --default-transition-duration: 250ms;
   --default-transition-timing-function: ease;
 }
 
 /* Type scale. */
 @utility text-display {
   font-size: 48px;
-  font-weight: 400;
-  line-height: 1.25;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 @utility text-heading {
   font-size: 32px;
-  font-weight: 400;
-  line-height: 1.3;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 @utility text-greeting {
   font-size: 36px;
-  font-weight: 400;
-  line-height: 1.25;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 @utility text-body {
   font-size: 16px;
@@ -88,7 +90,7 @@ body {
 body {
   background: var(--background);
   color: var(--foreground); /* default text */
-  font-family: "Google Sans Flex", "Google Sans", system-ui, sans-serif;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.5;
 }
@@ -100,15 +102,15 @@ body {
   select,
   textarea {
     transition:
-      background-color 400ms ease,
-      border-color 400ms ease,
-      color 400ms ease,
-      opacity 400ms ease;
+      background-color 250ms ease,
+      border-color 250ms ease,
+      color 250ms ease,
+      opacity 250ms ease;
   }
 
   input[type="checkbox"],
   input[type="radio"] {
-    accent-color: var(--link);
+    accent-color: var(--accent);
   }
 
   /* 2px focus indicator, 2px offset. */
@@ -118,18 +120,69 @@ body {
   }
 }
 
-@keyframes eq {
+/* ---- Brand gradient & surface treatments ---- */
+
+@utility grad-brand {
+  background-image: var(--grad-brand);
+}
+
+/* Frosted panel: subtle white lift + blur over the near-black canvas. */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.04);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* Home hero: two soft radial blobs bleeding from the top of the screen. */
+@utility hero-aurora {
+  background:
+    radial-gradient(55% 65% at 28% 18%, rgb(236 72 153 / 0.32), transparent 70%),
+    radial-gradient(50% 55% at 82% 55%, rgb(168 85 247 / 0.26), transparent 72%);
+}
+
+/* ---- Voice orb: halo + gradient sphere, breathing when idle ---- */
+
+.orb-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-image: var(--grad-brand);
+  filter: blur(28px);
+  opacity: 0.45;
+}
+.orb {
+  background: radial-gradient(circle at 32% 28%, #ff8ae0, #ec4899 48%, #7c3aed 95%);
+  box-shadow: var(--glow);
+}
+.orb-idle {
+  animation: orb-breathe 4.5s ease-in-out infinite;
+}
+.orb-live {
+  animation: orb-pulse 1.1s ease-in-out infinite;
+}
+@keyframes orb-breathe {
   0%,
   100% {
-    transform: scaleY(0.35);
+    transform: scale(0.92);
   }
   50% {
-    transform: scaleY(1);
+    transform: scale(1);
   }
 }
-.eq-bar {
-  animation: eq 0.9s ease infinite;
-  transform-origin: center;
+@keyframes orb-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb-idle,
+  .orb-live {
+    animation: none;
+  }
 }
 
 textarea {
@@ -153,11 +206,11 @@ textarea {
   overflow: hidden;
 }
 
-/* Reference-style menu elevation */
+/* Menu elevation */
 .menu-elevated {
   box-shadow:
-    0 2px 6px 2px rgba(0, 0, 0, 0.3),
-    0 1px 2px rgba(0, 0, 0, 0.5);
+    0 2px 6px 2px rgba(0, 0, 0, 0.4),
+    0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 ::-webkit-scrollbar {

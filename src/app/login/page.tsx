@@ -34,7 +34,7 @@ export default function LoginPage() {
         className="w-full max-w-sm space-y-4 rounded-3xl border border-border bg-surface p-8"
       >
         <div className="flex items-center justify-center gap-3">
-          <div className="h-8 w-8 rounded-lg bg-accent" />
+          <div className="grad-brand h-8 w-8 rounded-xl" />
           <h1 className="text-display text-center text-foreground">JARVIS</h1>
         </div>
         <p className="text-center text-sm text-muted">Identify yourself to continue</p>
@@ -54,7 +54,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={busy || !passphrase}
-          className="w-full rounded-full bg-accent py-3 text-sm font-medium text-white hover:bg-accent-hover"
+          className="grad-brand w-full rounded-full py-3 text-sm font-medium text-white hover:opacity-90"
         >
           {busy ? "Verifying…" : "Enter"}
         </button>
