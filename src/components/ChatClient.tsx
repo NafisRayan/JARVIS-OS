@@ -530,20 +530,25 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
   const sessions = useMemo(() => groupSessions(bootstrap.messages), [bootstrap.messages]);
   const empty = messages.length === 0;
-  // Running tool, derived from the AI SDK's streamed tool parts (input
-  // streaming/available = tool executing; output-available = finished).
-  const runningTool = useMemo(() => {
-    if (!streaming) return "";
+  // Live activity steps, derived from the AI SDK's streamed tool parts
+  // (input-streaming/available = tool executing; output-available = finished).
+  // Finished tools stay listed dimmed; the running one pulses at the bottom.
+  const toolSteps = useMemo(() => {
+    if (!streaming) return [] as { label: string; running: boolean }[];
     const last = messages[messages.length - 1];
-    if (!last || last.role !== "assistant") return "";
-    const part = last.parts.find(
-      (p) =>
-        typeof p.type === "string" &&
-        p.type.startsWith("tool-") &&
-        ((p as { state?: string }).state === "input-streaming" ||
-          (p as { state?: string }).state === "input-available"),
-    );
-    return part ? statusLabel(part.type.replace("tool-", "")) : "";
+    if (!last || last.role !== "assistant") return [];
+    const steps: { label: string; running: boolean }[] = [];
+    for (const p of last.parts) {
+      if (typeof p.type !== "string" || !p.type.startsWith("tool-")) continue;
+      if (!("state" in p)) continue;
+      const state = p.state;
+      if (state !== "input-streaming" && state !== "input-available" && state !== "output-available") continue;
+      steps.push({
+        label: STATUS_LABELS[p.type.replace("tool-", "")] ?? "Analyzing",
+        running: state !== "output-available",
+      });
+    }
+    return steps;
   }, [streaming, messages]);
 
   const canSend = input.trim().length > 0 && !streaming;
@@ -1113,8 +1118,11 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     </div>
                   )}
                     </div>
-                  ) : isLastAssistant && streaming && !runningTool ? (
-                    <LogoTile className="h-6 w-6 animate-pulse" />
+                  ) : isLastAssistant && streaming && toolSteps.length === 0 ? (
+                    <div className="flex items-center gap-3">
+                      <LogoTile className="h-6 w-6 animate-pulse" />
+                      <span className="text-lg font-medium text-accent">Thinking...</span>
+                    </div>
                   ) : null}
                 </div>
               );
@@ -1142,10 +1150,17 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 </div>
               </div>
             )}
-            {runningTool && (
-              <div className="flex items-center gap-3 px-1">
-                <LogoTile className="h-6 w-6 animate-pulse" />
-<span className="text-lg font-medium text-accent">{statusLabel(runningTool)}...</span>
+            {toolSteps.length > 0 && (
+              <div className="space-y-2 px-1">
+                {toolSteps.map((s, i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <LogoTile className={`h-5 w-5 ${s.running ? "animate-pulse" : "opacity-40"}`} />
+                    <span className={`text-base font-medium ${s.running ? "text-accent" : "text-muted"}`}>
+                      {s.label}
+                      {s.running ? "..." : ""}
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
             {storageOffline && (
