@@ -897,7 +897,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               {composerPill}
             </div>
             {/* Tool cards — entry points into real capabilities */}
-            <div className="relative mt-6 flex gap-3 overflow-x-auto pb-2">
+            <div className="no-scrollbar relative mt-6 flex gap-3 overflow-x-auto pb-2">
               {TOOLS.map((t) => (
                 <button
                   key={t.title}
@@ -958,7 +958,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             )}
           </main>
         ) : (
-          <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-y-auto px-4 pb-44 pt-2 md:px-6">
+          <main className="no-scrollbar mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-y-auto px-4 pb-44 pt-2 md:px-6">
             {messages.map((m) => {
               const text = firstText(m);
               const quizPart =

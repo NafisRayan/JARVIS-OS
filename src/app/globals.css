@@ -133,6 +133,14 @@ body {
   -webkit-backdrop-filter: blur(16px);
 }
 
+/* Horizontal/vertical scrollers: scrollable but chrome-less. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Home hero: two soft radial blobs bleeding from the top of the screen. */
 @utility hero-aurora {
   background:
