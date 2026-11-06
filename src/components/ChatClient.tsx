@@ -1113,7 +1113,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     </div>
                   )}
                     </div>
-                  ) : isLastAssistant && streaming ? (
+                  ) : isLastAssistant && streaming && !runningTool ? (
                     <LogoTile className="h-6 w-6 animate-pulse" />
                   ) : null}
                 </div>
