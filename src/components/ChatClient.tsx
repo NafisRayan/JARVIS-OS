@@ -826,7 +826,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       )}
       {sidebar}
 
-      <div className="relative flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top bar: hamburger, model, compose — per mockups */}
         <header className="flex items-center justify-between px-4 py-3 md:px-6">
           <div className="flex items-center gap-2">
@@ -884,20 +884,20 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
         {empty ? (
           <main className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pb-6 md:px-6">
-            <div aria-hidden className="hero-aurora pointer-events-none absolute inset-x-0 -top-16 h-80 md:-top-20" />
-            <section className="relative pt-10 md:pt-16">
+            <div aria-hidden className="hero-aurora pointer-events-none absolute -top-24 left-1/2 h-80 w-[min(80rem,150vw)] -translate-x-1/2 blur-3xl md:-top-28 md:h-[26rem]" />
+            <section className="relative pt-10 md:pt-20 md:text-center">
               <p className="text-base font-medium text-muted">{greeting}, sir</p>
-              <h2 className="mt-2 max-w-sm text-[34px] font-extrabold leading-[1.15] tracking-tight text-foreground md:text-[40px]">
+              <h2 className="mt-2 max-w-sm text-[34px] font-extrabold leading-[1.15] tracking-tight text-foreground md:mx-auto md:text-[44px]">
                 Create, explore, be&nbsp;inspired
               </h2>
             </section>
-            <div className="relative mt-8">
+            <div className="relative mt-8 md:mt-10">
               {imageAttached}
               {modePicker}
               {composerPill}
             </div>
             {/* Tool cards — entry points into real capabilities */}
-            <div className="no-scrollbar relative mt-6 flex gap-3 overflow-x-auto pb-2">
+            <div className="no-scrollbar relative mt-6 flex gap-3 overflow-x-auto pb-2 md:mt-8 md:justify-center md:gap-4">
               {TOOLS.map((t) => (
                 <button
                   key={t.title}
@@ -914,11 +914,11 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   }}
                   disabled={streaming}
                   title={t.subtitle}
-                  className="group flex h-36 w-40 shrink-0 flex-col justify-between rounded-3xl border border-border bg-surface p-4 text-left hover:bg-surface-hover disabled:opacity-50"
+                  className="group flex h-36 w-40 shrink-0 flex-col justify-between rounded-3xl border border-border bg-surface p-4 text-left hover:bg-surface-hover disabled:opacity-50 md:h-44 md:w-56 md:p-5"
                 >
-                  <span className="block text-lg font-bold leading-6 text-foreground">{t.title}</span>
+                  <span className="block text-lg font-bold leading-6 text-foreground md:text-xl md:leading-7">{t.title}</span>
                   <span className="flex items-end justify-between gap-2">
-                    <span className="text-[13px] leading-4 text-muted">{t.subtitle}</span>
+                    <span className="text-[13px] leading-4 text-muted md:text-sm md:leading-5">{t.subtitle}</span>
                     <Icon.ArrowUpRight className="h-5 w-5 shrink-0 text-muted group-hover:text-foreground" />
                   </span>
                 </button>
