@@ -26,6 +26,9 @@ export async function PUT(request: Request) {
   if (typeof body.sttApiKey === "string") patch.sttApiKey = body.sttApiKey;
   if (typeof body.location === "string") patch.location = body.location;
   if (typeof body.embeddingsModel === "string") patch.embeddingsModel = body.embeddingsModel;
+  if (body.imageMode === "programmatic" || body.imageMode === "model") patch.imageMode = body.imageMode;
+  if (typeof body.imageModel === "string") patch.imageModel = body.imageModel;
+  if (typeof body.videoModel === "string") patch.videoModel = body.videoModel;
   if (typeof body.vapidPublicKey === "string") patch.vapidPublicKey = body.vapidPublicKey;
   if (typeof body.vapidPrivateKey === "string") patch.vapidPrivateKey = body.vapidPrivateKey;
   if (typeof body.disabledSkills === "string") patch.disabledSkills = body.disabledSkills;

@@ -6,6 +6,7 @@ A JARVIS-style voice assistant: greeting + news, notes/todos/schedule, Gmail rea
 
 ```bash
 npm install
+npx drizzle-kit push   # create/update DB tables (required after pulling schema changes)
 npm run dev
 ```
 
@@ -43,6 +44,8 @@ Open http://localhost:3000 and log in with the passphrase (default `jarvis`, set
 - Google Calendar (list/search/create) + Google Tasks (list/add)
 - Weather (Open-Meteo, location-based)
 - Document search over uploaded files
+- **Image generation**: programmatic generative art (free, offline) or your provider's OpenAI-compatible `/images/generations` endpoint (set an image model in Settings); gallery in the chat, clips served from `/api/images`
+- **Video generation**: any provider exposing the OpenAI-compatible `/videos` endpoint (e.g. OpenAI `sora-2`) — set a video model in Settings; the agent creates + polls the job (5 min cap) and clips play inline in the chat, served from `/api/videos`
 
 **Memory**
 - Long-term memory: JARVIS remembers facts about you and injects them into every reply

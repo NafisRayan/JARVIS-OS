@@ -28,6 +28,7 @@ export type Backup = {
     rssFeeds: string[];
     imageMode: string;
     imageModel: string;
+    videoModel?: string;
     embeddingsModel: string;
   };
 };
@@ -59,6 +60,7 @@ export async function exportBackup(): Promise<Backup> {
           rssFeeds: JSON.parse(s.rssFeeds || "[]") as string[],
           imageMode: s.imageMode,
           imageModel: s.imageModel,
+          videoModel: s.videoModel,
           embeddingsModel: s.embeddingsModel,
         }
       : {
@@ -119,6 +121,7 @@ export async function importBackup(backup: Backup): Promise<{ counts: Record<str
         rssFeeds: JSON.stringify(Array.isArray(s.rssFeeds) ? s.rssFeeds : []),
         imageMode: s.imageMode === "model" ? "model" : "programmatic",
         imageModel: s.imageModel ?? "",
+        videoModel: s.videoModel ?? "",
         embeddingsModel: s.embeddingsModel ?? "",
         apiKey, // never overwritten — secrets stay server-side
         updatedAt: new Date(),

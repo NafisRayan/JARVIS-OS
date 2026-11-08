@@ -26,6 +26,7 @@ import { getWeather } from "@/lib/tools/weather";
 import { addReminder } from "@/lib/reminders";
 import { createScheduledTask } from "@/lib/scheduler";
 import { generateAndStoreImage } from "@/lib/imagegen";
+import { generateAndStoreVideo, checkPendingVideos } from "@/lib/videogen";
 import { searchHistory } from "@/lib/history";
 import {
   listCalendarEvents,
@@ -266,6 +267,43 @@ export async function createJarvisTools() {
       execute: async ({ prompt, size }) => {
         const img = await generateAndStoreImage(prompt, size ?? "512");
         return { imageUrl: img.url, mode: img.mode };
+      },
+    }),
+    generate_video: tool({
+      description:
+        "Generate a short video clip from a text description (requires a video model configured in Settings). Generation takes 1-5 minutes. The clip is stored and rendered inline in the chat. ALWAYS reply with a markdown link referencing the returned videoUrl after generating, e.g. [video description](videoUrl).",
+      inputSchema: z.object({
+        prompt: z
+          .string()
+          .describe("Description of the scene. Camera movement, lighting and subject motion improve results."),
+        seconds: z
+          .enum(["4", "8", "12"])
+          .optional()
+          .describe("Clip length in seconds (default 4). Providers restrict which lengths are valid."),
+        size: z
+          .string()
+          .optional()
+          .describe('Resolution as WIDTHxHEIGHT (e.g. "1280x720"). Omit for the provider default.'),
+      }),
+      execute: async ({ prompt, seconds, size }) => {
+        try {
+          const video = await generateAndStoreVideo(prompt, seconds ?? "4", size);
+          return { videoUrl: video.url, seconds: video.seconds, model: video.model };
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : "Video generation failed" };
+        }
+      },
+    }),
+    check_video: tool({
+      description:
+        "Check on previously requested video generations that were still running. Call this when the user asks about a video they asked for earlier, or right after generate_video reported it was still running.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        try {
+          return await checkPendingVideos();
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : "Video check failed" };
+        }
       },
     }),
     search_history: tool({

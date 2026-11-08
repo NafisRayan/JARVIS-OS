@@ -24,6 +24,7 @@ export const settings = pgTable("settings", {
   embeddingsModel: text("embeddings_model").notNull().default(""),
   imageMode: text("image_mode", { enum: ["programmatic", "model"] }).notNull().default("programmatic"),
   imageModel: text("image_model").notNull().default(""),
+  videoModel: text("video_model").notNull().default(""),
   hookSecret: text("hook_secret").notNull().default(""),
   vapidPublicKey: text("vapid_public_key").notNull().default(""),
   vapidPrivateKey: text("vapid_private_key").notNull().default(""),
@@ -201,6 +202,32 @@ export const generatedImages = pgTable("generated_images", {
   mode: text("mode", { enum: ["programmatic", "model"] }).notNull(),
   mime: text("mime").notNull(), // image/svg+xml or image/png
   data: text("data").notNull(), // svg markup or base64
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const generatedVideos = pgTable("generated_videos", {
+  id: serial("id").primaryKey(),
+  prompt: text("prompt").notNull(),
+  model: text("model").notNull(), // provider model used, e.g. sora-2
+  seconds: text("seconds").notNull().default(""), // provider duration label, e.g. "4"
+  mime: text("mime").notNull(), // video/mp4
+  data: text("data").notNull(), // base64
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+/** Video jobs still running on the provider after the tool gave up waiting.
+ * check_video resumes these and promotes finished clips into generated_videos. */
+export const videoJobs = pgTable("video_jobs", {
+  id: serial("id").primaryKey(),
+  jobId: text("job_id").notNull(), // provider job id
+  prompt: text("prompt").notNull(),
+  model: text("model").notNull(),
+  seconds: text("seconds").notNull().default(""),
+  size: text("size").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),

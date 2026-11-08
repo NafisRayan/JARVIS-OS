@@ -15,6 +15,7 @@ export type Settings = {
   embeddingsModel: string;
   imageMode: "programmatic" | "model";
   imageModel: string;
+  videoModel: string;
   hookSecret: string;
   vapidPublicKey: string;
   vapidPrivateKey: string;
@@ -53,6 +54,7 @@ export async function getSettings(): Promise<Settings> {
         embeddingsModel: "",
         imageMode: "programmatic",
         imageModel: "",
+        videoModel: "",
         hookSecret: "",
         vapidPublicKey: "",
         vapidPrivateKey: "",
@@ -79,6 +81,7 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   if (patch.embeddingsModel !== undefined) values.embeddingsModel = patch.embeddingsModel;
   if (patch.imageMode === "programmatic" || patch.imageMode === "model") values.imageMode = patch.imageMode;
   if (patch.imageModel !== undefined) values.imageModel = patch.imageModel;
+  if (patch.videoModel !== undefined) values.videoModel = patch.videoModel;
   if (patch.hookSecret !== undefined) values.hookSecret = patch.hookSecret;
   if (patch.vapidPublicKey !== undefined) values.vapidPublicKey = patch.vapidPublicKey;
   if (patch.vapidPrivateKey !== undefined) values.vapidPrivateKey = patch.vapidPrivateKey;
@@ -101,6 +104,7 @@ type SettingsRowLike = {
   embeddingsModel: string;
   imageMode: string;
   imageModel: string;
+  videoModel: string;
   hookSecret: string;
   vapidPublicKey: string;
   vapidPrivateKey: string;
@@ -129,6 +133,7 @@ function toSettings(row: SettingsRowLike): Settings {
     embeddingsModel: row.embeddingsModel,
     imageMode: row.imageMode === "model" ? "model" : "programmatic",
     imageModel: row.imageModel,
+    videoModel: row.videoModel,
     hookSecret: row.hookSecret,
     vapidPublicKey: row.vapidPublicKey,
     vapidPrivateKey: row.vapidPrivateKey,

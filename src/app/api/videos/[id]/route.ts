@@ -1,0 +1,72 @@
+import { NextResponse, connection } from "next/server";
+import { cookies } from "next/headers";
+import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { getVideo } from "@/lib/videogen";
+
+async function requireSession(): Promise<boolean> {
+  return isValidSession((await cookies()).get(SESSION_COOKIE)?.value);
+}
+
+/** Serve a byte slice for Range requests (Safari requires 206 for seeking);
+ * falls back to the full body. */
+function rangeResponse(request: Request, mime: string, buf: Buffer): Response {
+  const range = request.headers.get("range");
+  const match = range ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null;
+  if (!match || (match[1] === "" && match[2] === "")) {
+    return new Response(new Uint8Array(buf), {
+      headers: {
+        "content-type": mime,
+        "accept-ranges": "bytes",
+        "cache-control": "private, max-age=3600",
+      },
+    });
+  }
+  const size = buf.length;
+  let start: number;
+  let end: number;
+  if (match[1] === "") {
+    // suffix range: bytes=-N -> last N bytes
+    const suffix = Number.parseInt(match[2], 10);
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number.parseInt(match[1], 10);
+    end = match[2] === "" || Number.parseInt(match[2], 10) >= size ? size - 1 : Number.parseInt(match[2], 10);
+  }
+  if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= size) {
+    return new Response(null, {
+      status: 416,
+      headers: { "content-range": `bytes */${size}` },
+    });
+  }
+  return new Response(new Uint8Array(buf.subarray(start, end + 1)), {
+    status: 206,
+    headers: {
+      "content-type": mime,
+      "content-length": String(end - start + 1),
+      "content-range": `bytes ${start}-${end}/${size}`,
+      "accept-ranges": "bytes",
+      "cache-control": "private, max-age=3600",
+    },
+  });
+}
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  await connection();
+  if (!(await requireSession())) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const { id: rawId } = await params;
+  const id = Number(rawId);
+  if (!Number.isInteger(id) || id <= 0) {
+    return NextResponse.json({ error: "valid id is required" }, { status: 400 });
+  }
+  const video = await getVideo(id);
+  if (!video) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+  return rangeResponse(request, video.mime, Buffer.from(video.data, "base64"));
+}

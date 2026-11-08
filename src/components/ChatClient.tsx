@@ -1052,7 +1052,34 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     <div className="rounded-3xl border border-border bg-surface px-5 py-4">
                   {text ? (
                     <div className="text-body text-foreground [&_a]:font-medium [&_a]:text-muted [&_a]:underline [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:font-semibold [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-6">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        components={{
+                          // Generated video clips render inline instead of as plain links.
+                          a: ({ href, children }) => {
+                            if (href && /^\/api\/videos\/\d+\/?(?:[?#].*)?$/.test(href)) {
+                              const label =
+                                typeof children === "string"
+                                  ? children
+                                  : Array.isArray(children)
+                                    ? children.filter((c): c is string => typeof c === "string").join(" ")
+                                    : "";
+                              return (
+                                <video
+                                  src={href}
+                                  controls
+                                  preload="metadata"
+                                  aria-label={label || "Generated video clip"}
+                                  className="my-2 max-h-72 w-auto rounded-xl"
+                                />
+                              );
+                            }
+                            return <a href={href}>{children}</a>;
+                          },
+                        }}
+                      >
+                        {text}
+                      </ReactMarkdown>
                     </div>
                   ) : null}
                   {sources.length > 0 && (

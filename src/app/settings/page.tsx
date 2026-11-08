@@ -17,6 +17,7 @@ type SettingsShape = {
   embeddingsModel: string;
   imageMode: "programmatic" | "model";
   imageModel: string;
+  videoModel: string;
   hookSecret: string;
   disabledSkills: string;
   rssFeeds: string[];
@@ -514,6 +515,20 @@ export default function SettingsPage() {
               />
             </label>
           )}
+        </div>
+        <div className="space-y-2 rounded-xl border border-border p-3">
+          <div className="text-xs font-medium text-muted">
+            Video generation (agent tool — uses your provider&apos;s OpenAI-compatible /videos endpoint, e.g. sora-2)
+          </div>
+          <label className="block text-xs text-muted">
+            Video model (blank = video generation disabled)
+            <input
+              value={s.videoModel}
+              onChange={(e) => patch({ videoModel: e.target.value })}
+              placeholder="e.g. sora-2"
+              className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
+            />
+          </label>
         </div>
       </section>
 
