@@ -1,20 +1,29 @@
-import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
+import { KokoroTTS } from "kokoro-js";
 import { getSettings } from "@/lib/settings";
 import { DEFAULT_VOICE, KNOWN_VOICES } from "@/lib/voices";
 
-/** Synthesize speech to an MP3 buffer with the configured (or given) Edge voice. */
+const MODEL_ID = "onnx-community/Kokoro-82M-v1.0-ONNX";
+
+/** Lazily-loaded singleton — the 82M ONNX model downloads on first use.
+ *  A failed load resets the slot so the next call retries instead of
+ *  memoizing the rejection forever. */
+let instance: Promise<KokoroTTS> | null = null;
+function getTTS(): Promise<KokoroTTS> {
+  instance ??= KokoroTTS.from_pretrained(MODEL_ID, { dtype: "q8", device: "cpu" }).catch((err) => {
+    instance = null;
+    throw err;
+  });
+  return instance;
+}
+
+/** Synthesize speech to a WAV buffer with the configured (or given) Kokoro voice. */
 export async function synthesizeSpeech(text: string, voice?: string): Promise<Buffer> {
   const settingsVoice = (await getSettings()).ttsVoice;
   const requested = voice ?? settingsVoice;
   const chosen = KNOWN_VOICES.has(requested) ? requested : DEFAULT_VOICE;
 
-  const tts = new MsEdgeTTS({ enableLogger: false });
-  await tts.setMetadata(chosen, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-  const { audioStream } = tts.toStream(text.slice(0, 4000));
-  const chunks: Buffer[] = [];
-  for await (const chunk of audioStream) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array));
-  }
-  tts.close();
-  return Buffer.concat(chunks);
+  const tts = await getTTS();
+  // Local CPU synthesis is near real-time — keep interactive requests short.
+  const audio = await tts.generate(text.slice(0, 1000), { voice: chosen } as Parameters<KokoroTTS["generate"]>[1]);
+  return Buffer.from(audio.toWav());
 }

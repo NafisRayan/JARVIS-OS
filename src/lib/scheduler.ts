@@ -258,8 +258,9 @@ async function executeTask(task: {
   // Audio briefing: synthesize the report so the user can play it; best-effort.
   let lastAudio: string | null = null;
   try {
-    const mp3 = await synthesizeSpeech(report);
-    lastAudio = mp3.toString("base64");
+    // WAV is ~48KB/s — cap the spoken digest (~2 min) so last_audio stays sane.
+    const wav = await synthesizeSpeech(report.slice(0, 2400));
+    lastAudio = wav.toString("base64");
   } catch {
     // TTS unavailable (offline, blocked) — text-only report still stands
   }

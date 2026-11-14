@@ -7,7 +7,7 @@ export const settings = pgTable("settings", {
   model: text("model").notNull().default(""),
   visionCapable: boolean("vision_capable").notNull().default(false),
   toolCapable: boolean("tool_capable").notNull().default(true),
-  ttsVoice: text("tts_voice").notNull().default("en-GB-RyanNeural"),
+  ttsVoice: text("tts_voice").notNull().default("bm_daniel"),
   sttApiKey: text("stt_api_key").notNull().default(""),
   codeExecution: boolean("code_execution").notNull().default(false),
   rssFeeds: text("rss_feeds")
@@ -157,7 +157,7 @@ export const scheduledTasks = pgTable("scheduled_tasks", {
   enabled: boolean("enabled").notNull().default(true),
   lastRunAt: timestamp("last_run_at", { withTimezone: true }),
   lastResult: text("last_result").notNull().default(""),
-  lastAudio: text("last_audio"), // base64 MP3 of the spoken digest (audio briefings)
+  lastAudio: text("last_audio"), // base64 WAV of the spoken digest (audio briefings)
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),

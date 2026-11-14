@@ -1,25 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const ttsInstances: Array<{ setMetadata: ReturnType<typeof vi.fn>; toStream: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> }> = [];
-let streamError: Error | null = null;
+const generateMock = vi.fn(async (_text: string, _opts: { voice: string }) => ({ toWav: () => new Uint8Array([1, 2]).buffer }));
+let generateError: Error | null = null;
 
 vi.mock("@/lib/settings", () => ({
-  getSettings: vi.fn(async () => ({ ttsVoice: "en-GB-RyanNeural" })),
+  getSettings: vi.fn(async () => ({ ttsVoice: "bm_daniel" })),
 }));
 
-vi.mock("msedge-tts", () => ({
-  MsEdgeTTS: class {
-    setMetadata = vi.fn(async () => undefined);
-    toStream = vi.fn(() => {
-      if (streamError) throw streamError;
-      return { audioStream: [Buffer.from("A"), Buffer.from("B")] };
-    });
-    close = vi.fn();
-    constructor() {
-      ttsInstances.push(this as never);
-    }
+vi.mock("kokoro-js", () => ({
+  KokoroTTS: {
+    from_pretrained: vi.fn(async () => ({
+      generate: (text: string, opts: { voice: string }) => {
+        if (generateError) throw generateError;
+        return generateMock(text, opts);
+      },
+    })),
   },
-  OUTPUT_FORMAT: { AUDIO_24KHZ_48KBITRATE_MONO_MP3: "x" },
 }));
 
 import { POST } from "@/app/api/tts/route";
@@ -33,17 +29,17 @@ function ttsRequest(body: unknown) {
 }
 
 beforeEach(() => {
-  ttsInstances.length = 0;
-  streamError = null;
+  generateMock.mockClear().mockImplementation(async () => ({ toWav: () => new Uint8Array([1, 2]).buffer }));
+  generateError = null;
 });
 
 describe("POST /api/tts", () => {
-  it("returns audio/mpeg bytes", async () => {
+  it("returns audio/wav bytes", async () => {
     const res = await POST(ttsRequest({ text: "Hello, sir." }));
     expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("audio/mpeg");
+    expect(res.headers.get("content-type")).toBe("audio/wav");
     const buf = Buffer.from(await res.arrayBuffer());
-    expect(buf.toString()).toBe("AB");
+    expect([...buf]).toEqual([1, 2]);
   });
 
   it("requires text", async () => {
@@ -54,16 +50,16 @@ describe("POST /api/tts", () => {
   });
 
   it("accepts a per-request voice override", async () => {
-    await POST(ttsRequest({ text: "hi", voice: "en-GB-SoniaNeural" }));
-    expect(ttsInstances[0].setMetadata).toHaveBeenCalledWith("en-GB-SoniaNeural", expect.anything());
+    await POST(ttsRequest({ text: "hi", voice: "bf_emma" }));
+    expect(generateMock).toHaveBeenCalledWith("hi", { voice: "bf_emma" });
   });
 
   it("maps synthesis failures to a 502 with the error message", async () => {
-    streamError = new Error("network down");
+    generateError = new Error("model load failed");
     const res = await POST(ttsRequest({ text: "hi" }));
     expect(res.status).toBe(502);
     const body = (await res.json()) as { error?: string };
-    expect(body.error).toBe("network down");
+    expect(body.error).toBe("model load failed");
   });
 
   it("accepts invalid JSON bodies as missing text", async () => {

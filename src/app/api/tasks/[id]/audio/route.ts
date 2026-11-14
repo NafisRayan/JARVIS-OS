@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { scheduledTasks } from "@/db/schema";
 
-/** GET /api/tasks/[id]/audio — the task's latest briefing as audio/mpeg. */
+/** GET /api/tasks/[id]/audio — the task's latest briefing as audio/wav. */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -25,7 +25,7 @@ export async function GET(
   }
   return new Response(new Uint8Array(Buffer.from(audio, "base64")), {
     headers: {
-      "Content-Type": "audio/mpeg",
+      "Content-Type": "audio/wav",
       "Cache-Control": "no-store",
     },
   });

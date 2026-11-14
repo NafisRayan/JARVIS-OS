@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { VOICE_OPTIONS } from "@/lib/voices";
+import { VOICE_OPTIONS, DEFAULT_VOICE } from "@/lib/voices";
 
 type SettingsShape = {
   baseUrl: string;
@@ -535,15 +535,15 @@ export default function SettingsPage() {
       <section className="space-y-4 rounded-2xl border border-border bg-surface p-6">
         <h2 className="text-sm font-medium text-foreground">Voice</h2>
         <label className="block text-xs text-muted">
-          TTS voice (Edge neural voices, free)
+          TTS voice (Kokoro neural voices, free)
           <select
-            value={s.ttsVoice}
+            value={VOICE_OPTIONS.some((v) => v.value === s.ttsVoice) ? s.ttsVoice : DEFAULT_VOICE}
             onChange={(e) => patch({ ttsVoice: e.target.value })}
             className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
           >
             {VOICE_OPTIONS.map((v) => (
               <option key={v.value} value={v.value}>
-                {v.label}
+                {`${v.name} (${v.desc})`}
               </option>
             ))}
           </select>

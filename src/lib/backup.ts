@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
+import { DEFAULT_VOICE, KNOWN_VOICES } from "@/lib/voices";
 import {
   events,
   memories,
@@ -66,7 +67,7 @@ export async function exportBackup(): Promise<Backup> {
       : {
           baseUrl: "",
           model: "",
-          ttsVoice: "en-GB-RyanNeural",
+          ttsVoice: "bm_daniel",
           location: "",
           rssFeeds: [],
           imageMode: "programmatic",
@@ -116,7 +117,7 @@ export async function importBackup(backup: Backup): Promise<{ counts: Record<str
       .set({
         baseUrl: s.baseUrl ?? "",
         model: s.model ?? "",
-        ttsVoice: s.ttsVoice || "en-GB-RyanNeural",
+        ttsVoice: KNOWN_VOICES.has(s.ttsVoice ?? "") ? (s.ttsVoice as string) : DEFAULT_VOICE,
         location: s.location ?? "",
         rssFeeds: JSON.stringify(Array.isArray(s.rssFeeds) ? s.rssFeeds : []),
         imageMode: s.imageMode === "model" ? "model" : "programmatic",

@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     const audio = await synthesizeSpeech(text, body?.voice);
     return new Response(new Uint8Array(audio), {
       headers: {
-        "Content-Type": "audio/mpeg",
+        "Content-Type": "audio/wav",
         "Cache-Control": "no-store",
       },
     });

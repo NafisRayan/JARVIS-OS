@@ -10,6 +10,7 @@ import remarkGfm from "remark-gfm";
 import type { UIMessage } from "ai";
 import type { AgentMode } from "@/lib/jarvis-agent";
 import QuizPlayer, { type QuizData } from "@/components/QuizPlayer";
+import { VOICE_OPTIONS } from "@/lib/voices";
 
 type Msg = UIMessage;
 
@@ -251,14 +252,7 @@ const TOOLS: ReadonlyArray<
   },
 ];
 
-const VOICES = [
-  { value: "en-GB-RyanNeural", name: "Ryan", desc: "British male — JARVIS style" },
-  { value: "en-GB-SoniaNeural", name: "Sonia", desc: "British female" },
-  { value: "en-US-GuyNeural", name: "Guy", desc: "American male" },
-  { value: "en-US-AriaNeural", name: "Aria", desc: "American female" },
-  { value: "en-IN-PrabhatNeural", name: "Prabhat", desc: "Indian male" },
-  { value: "en-AU-NatashaNeural", name: "Natasha", desc: "Australian female" },
-];
+const VOICES = VOICE_OPTIONS;
 
 function timeGreeting() {
   const h = new Date().getHours();

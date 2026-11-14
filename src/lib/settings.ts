@@ -47,7 +47,7 @@ export async function getSettings(): Promise<Settings> {
         model: "",
         visionCapable: false,
         toolCapable: true,
-        ttsVoice: "en-GB-RyanNeural",
+        ttsVoice: "bm_daniel",
         sttApiKey: "",
         codeExecution: false,
         location: "",
