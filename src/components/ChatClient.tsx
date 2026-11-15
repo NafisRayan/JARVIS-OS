@@ -592,8 +592,26 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     }
   }, [messages]);
 
+  // Attachment preview: small rounded thumbnail with an × remove button,
+  // pinned above the composer input (matches the elle-style chat design).
   const imageAttached = imageB64 ? (
-    <p className="mb-2 text-sm font-medium text-muted">Image attached ✓</p>
+    <div className="mb-2 flex">
+      <div className="relative">
+        <img
+          src={imageB64}
+          alt="Attached image"
+          className="h-16 w-16 rounded-2xl border border-border object-cover"
+        />
+        <button
+          onClick={() => setImageB64(null)}
+          title="Remove image"
+          aria-label="Remove image"
+          className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background shadow-md transition-transform hover:scale-110"
+        >
+          <Icon.Close className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
   ) : null;
 
   const modePicker = (
@@ -1011,18 +1029,23 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     </div>
                   ) : (
                     <>
-                      <div className="grad-brand max-w-[85%] whitespace-pre-wrap rounded-[24px] px-5 py-4 text-base leading-6 text-white">
-                        {m.parts
-                          .filter((p): p is { type: "file"; mediaType: string; url: string } => p.type === "file")
-                          .map((p, fi) => (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img key={fi} src={p.url} alt="Attached" className="mb-3 max-h-72 w-auto rounded-xl" />
-                          ))}
-                        {text}
-                      </div>
+                      {/* Attachments render as their own rounded cards above the text bubble */}
+                      {m.parts
+                        .filter((p): p is { type: "file"; mediaType: string; url: string } => p.type === "file")
+                        .map((p, fi) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={fi} src={p.url} alt="Attached" className="max-h-72 max-w-[85%] rounded-2xl object-contain" />
+                        ))}
+                      {text.trim() && (
+                        <div className="grad-brand max-w-[85%] whitespace-pre-wrap rounded-[24px] px-5 py-4 text-base leading-6 text-white">
+                          {text}
+                        </div>
+                      )}
                       <div className={`flex items-center gap-1 ${showUserActions ? "" : "invisible"}`}>
                         <button
                           onClick={() => copy(m.id, text)}
+                          // Nothing to copy on an image-only message.
+                          hidden={!text.trim()}
                           className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
                           title="Copy message"
                         >
@@ -1219,7 +1242,20 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         <div className="fixed inset-0 z-50 flex flex-col bg-black">
           <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-6 pb-10">
-            {imageB64 && <p className="rounded-full bg-black/70 px-4 py-2 text-sm text-white">Frame captured ✓</p>}
+            {imageB64 && (
+              <div className="relative">
+                <img
+                  src={imageB64}
+                  alt="Captured frame"
+                  className="h-16 w-16 rounded-2xl border-2 border-white/60 object-cover shadow-lg"
+                />
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-white text-black shadow-md">
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3">
+                    <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              </div>
+            )}
             <div className="pointer-events-auto flex items-center gap-5">
               <button
                 onClick={captureAndAttach}
