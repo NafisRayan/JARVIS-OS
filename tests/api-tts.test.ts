@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const workerMock = vi.fn(async (_text: string, _voice: string) => new Uint8Array([1, 2]).buffer);
+const workerMock = vi.fn(async (_text: string, _voice: string) => Buffer.from([1, 2]));
 
 vi.mock("@/lib/settings", () => ({
   getSettings: vi.fn(async () => ({ ttsVoice: "bm_daniel" })),
@@ -21,7 +21,7 @@ function ttsRequest(body: unknown) {
 }
 
 beforeEach(() => {
-  workerMock.mockClear().mockImplementation(async () => new Uint8Array([1, 2]).buffer);
+  workerMock.mockClear().mockImplementation(async () => Buffer.from([1, 2]));
 });
 
 describe("POST /api/tts", () => {

@@ -13,6 +13,11 @@ const nextConfig: NextConfig = {
     "@huggingface/transformers",
     "onnxruntime-node",
   ],
+  // The TTS worker script is loaded from disk at runtime (not bundled), so it
+  // must ship in standalone builds — Next can't trace a dynamic new Worker().
+  outputFileTracingIncludes: {
+    "/api/tts": ["./src/lib/tts-worker.mjs"],
+  },
   turbopack: {
     rules: {
       "*.css": {

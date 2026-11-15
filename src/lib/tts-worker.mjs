@@ -15,14 +15,22 @@ function getTTS() {
 }
 
 parentPort?.on("message", async ({ id, text, voice }) => {
+  let tts;
   try {
-    const tts = await getTTS();
-    const audio = await tts.generate(text, { voice });
-    const wav = audio.toWav(); // ArrayBuffer
-    parentPort.postMessage({ id, wav }, [wav]);
+    tts = await getTTS();
   } catch (err) {
     // A failed model load must not poison the cached promise.
     ready = null;
     parentPort.postMessage({ id, error: err?.message ?? "TTS worker failed" });
+    return;
+  }
+  // A bad generate call (unsupported voice, OOM on one input) must NOT drop
+  // the loaded model — only a load failure resets the cache.
+  try {
+    const audio = await tts.generate(text, { voice });
+    const wav = audio.toWav(); // ArrayBuffer
+    parentPort.postMessage({ id, wav }, [wav]);
+  } catch (err) {
+    parentPort.postMessage({ id, error: err?.message ?? "TTS synthesis failed" });
   }
 });
