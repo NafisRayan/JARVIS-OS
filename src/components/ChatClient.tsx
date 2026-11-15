@@ -597,6 +597,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const imageAttached = imageB64 ? (
     <div className="mb-2 flex">
       <div className="relative">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={imageB64}
           alt="Attached image"
@@ -1044,9 +1045,9 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                       <div className={`flex items-center gap-1 ${showUserActions ? "" : "invisible"}`}>
                         <button
                           onClick={() => copy(m.id, text)}
-                          // Nothing to copy on an image-only message.
-                          hidden={!text.trim()}
-                          className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
+                          // Nothing to copy on an image-only message; keep the
+                          // button in-flow (like the actions row) but untinted.
+                          className={`flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface-hover ${text.trim() ? "" : "invisible"}`}
                           title="Copy message"
                         >
                           {copiedIdx === m.id ? <Icon.Check className="h-3.5 w-3.5" /> : <Icon.Copy className="h-3.5 w-3.5" />}
@@ -1244,6 +1245,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-6 pb-10">
             {imageB64 && (
               <div className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={imageB64}
                   alt="Captured frame"
