@@ -1,21 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const generateMock = vi.fn(async (_text: string, _opts: { voice: string }) => ({ toWav: () => new Uint8Array([1, 2]).buffer }));
-let generateError: Error | null = null;
+const workerMock = vi.fn(async (_text: string, _voice: string) => new Uint8Array([1, 2]).buffer);
 
 vi.mock("@/lib/settings", () => ({
   getSettings: vi.fn(async () => ({ ttsVoice: "bm_daniel" })),
 }));
 
-vi.mock("kokoro-js", () => ({
-  KokoroTTS: {
-    from_pretrained: vi.fn(async () => ({
-      generate: (text: string, opts: { voice: string }) => {
-        if (generateError) throw generateError;
-        return generateMock(text, opts);
-      },
-    })),
-  },
+vi.mock("@/lib/ttsWorker", () => ({
+  synthesizeInWorker: (text: string, voice: string) => workerMock(text, voice),
 }));
 
 import { POST } from "@/app/api/tts/route";
@@ -29,8 +21,7 @@ function ttsRequest(body: unknown) {
 }
 
 beforeEach(() => {
-  generateMock.mockClear().mockImplementation(async () => ({ toWav: () => new Uint8Array([1, 2]).buffer }));
-  generateError = null;
+  workerMock.mockClear().mockImplementation(async () => new Uint8Array([1, 2]).buffer);
 });
 
 describe("POST /api/tts", () => {
@@ -51,11 +42,13 @@ describe("POST /api/tts", () => {
 
   it("accepts a per-request voice override", async () => {
     await POST(ttsRequest({ text: "hi", voice: "bf_emma" }));
-    expect(generateMock).toHaveBeenCalledWith("hi", { voice: "bf_emma" });
+    expect(workerMock).toHaveBeenCalledWith("hi", "bf_emma");
   });
 
   it("maps synthesis failures to a 502 with the error message", async () => {
-    generateError = new Error("model load failed");
+    workerMock.mockImplementation(async () => {
+      throw new Error("model load failed");
+    });
     const res = await POST(ttsRequest({ text: "hi" }));
     expect(res.status).toBe(502);
     const body = (await res.json()) as { error?: string };

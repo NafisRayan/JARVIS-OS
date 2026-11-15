@@ -38,6 +38,7 @@ beforeEach(async () => {
   await db.execute(sql.raw("UPDATE settings SET vapid_public_key = '', vapid_private_key = '' WHERE id = 1"));
   sendNotification.mockReset();
   sendNotification.mockResolvedValue(undefined);
+  generateVAPIDKeys.mockClear();
 });
 
 describe("vapid key management", () => {
