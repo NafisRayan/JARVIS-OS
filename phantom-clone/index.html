@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phantom Studios — Technology Creative Agency — London and Auckland</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+<link rel="icon" href="assets/logo.jpg">
+</head>
+<body>
+
+<!-- ============ TOP CHROME ============ -->
+<header class="chrome-top">
+  <a class="logo" href="#/work" data-nav="work" aria-label="Phantom">
+    <img src="assets/logo.png" alt="Phantom®">
+  </a>
+
+  <button class="sound-toggle" id="soundToggle" aria-label="Toggle sound">
+    <span class="eq"><i></i><i></i><i></i><i></i></span>
+    <span class="mono">SOUND&nbsp;[<span id="soundState">OFF</span>]</span>
+  </button>
+
+  <p class="tagline mono">PHANTOM IS A TECHNOLOGY-LED<br>CREATIVE AGENCY CRAFTING<br>EXPERIENCES FOR GLOBAL BRANDS.</p>
+
+  <div class="clocks mono">
+    <div class="clock" id="clockLdn">
+      <span class="dot"></span>
+      <span class="city">LONDON,&nbsp;UK</span>
+      <span class="time" id="ldnTime">10:18</span>
+      <span class="tz" id="ldnTz">GMT+0</span>
+    </div>
+    <div class="clock dim" id="clockAuk">
+      <span class="dot"></span>
+      <span class="city">AUCKLAND,&nbsp;NZ</span>
+      <span class="time" id="aukTime">22:18</span>
+      <span class="tz" id="aukTz">GMT+13</span>
+    </div>
+  </div>
+
+  <a class="talk-btn" href="mailto:hello@phantom.land">Let's Talk</a>
+</header>
+
+<!-- ============ WORK / INFINITE GRID ============ -->
+<main>
+<section class="view active" id="view-work">
+  <div class="grid-wrap" id="gridWrap">
+    <div class="grid-host" id="gridHost"></div>
+    <div class="grid-loading mono" id="gridLoading">LOADING TILES</div>
+  </div>
+</section>
+
+<!-- ============ ABOUT ============ -->
+<section class="view page about" id="view-about">
+  <div class="about-inner">
+    <div class="about-hero">
+      <div class="hero-block">
+        <span class="kicker mono" id="heroKicker">AGENCY</span>
+        <h1 class="display" id="heroHeadline">TECHNOLOGY<br>FOCUSED AND<br>CREATIVELY&nbsp;DRIVEN<span class="reg">®</span></h1>
+      </div>
+      <div class="about-tabs" id="aboutTabs">
+        <div class="tab-indicator"></div>
+        <button class="tab active" data-tab="agency">Agency</button>
+        <button class="tab" data-tab="approach">Approach</button>
+      </div>
+    </div>
+
+    <div class="marquee" id="aboutMarquee">
+      <div class="marquee-track">
+        <img src="assets/a_tablet.jpg" alt=""><img src="assets/a_figure.jpg" alt=""><img src="assets/a_spice.jpg" alt=""><img src="assets/a_hope.jpg" alt="">
+        <img src="assets/a_tablet.jpg" alt=""><img src="assets/a_figure.jpg" alt=""><img src="assets/a_spice.jpg" alt=""><img src="assets/a_hope.jpg" alt="">
+      </div>
+    </div>
+
+    <div id="agencyBody">
+      <div class="intro-block">
+        <span class="intro-label mono">ABOUT</span>
+        <p class="display-md">Phantom is a global Technology Creative studio, elevating both real and digital worlds. We partner with companies and collaborators aspiring to lead the way in marketing, brand and innovation, creating together in unexpected and exceptional ways.</p>
+      </div>
+
+      <div class="intro-block">
+        <span class="intro-label mono">ZONES</span>
+        <p class="display-md">Always evolving and never limited by size or shape, our work spans three versatile 'zones' that unlock and lead our curated approach for each.</p>
+      </div>
+
+      <div class="split-section">
+        <span class="ss-dot"></span>
+        <div class="ss-title"><h2>Product</h2></div>
+        <div class="ss-text">
+          <p>Our focus on — utility, scale and function.</p>
+          <p>Long term, evolving solutions driven by overarching business goals and strategies.</p>
+          <p>We are ISO/IEC 27001:2022 certified, with security always at the core of our work.</p>
+          <a class="cta-pill mono" href="#/work">VIEW OUR PRODUCT WORK</a>
+        </div>
+        <div class="ss-img"><img src="assets/a_product.jpg" alt=""></div>
+      </div>
+
+      <div class="split-section">
+        <span class="ss-dot"></span>
+        <div class="ss-title"><h2>Experience</h2></div>
+        <div class="ss-text">
+          <p>Our focus on — immersion, intrigue and impact.</p>
+          <p>Purpose-led activations inspiring audience interaction and engagement.</p>
+          <a class="cta-pill mono" href="#/work">VIEW OUR EXPERIENCE WORK</a>
+        </div>
+        <div class="ss-img"><img src="assets/w_buds.jpg" alt=""></div>
+      </div>
+
+      <div class="split-section">
+        <span class="ss-dot"></span>
+        <div class="ss-title"><h2>Communication</h2></div>
+        <div class="ss-text">
+          <p>Our focus on — meaning, connection and performance.</p>
+          <p>Captivating responses to narrative, positioning and brand challenges.</p>
+          <a class="cta-pill mono" href="#/work">VIEW OUR COMMUNICATION WORK</a>
+        </div>
+        <div class="ss-img"><img src="assets/a_comm.jpg" alt=""></div>
+      </div>
+
+      <div class="showreel"><img src="assets/a_showreel.jpg" alt=""></div>
+
+      <div class="intro-block">
+        <span class="intro-label mono">PARTNERS</span>
+        <p class="display-md">Phantom partnerships range from the most recognisable brands in the world, right through to the innovators of tomorrow. We thrive on supporting partners that span diverse sectors and territories, always challenging and endlessly inspiring us.</p>
+      </div>
+
+      <div class="logo-wall">
+        <span class="lg lg-bold">Google</span><span class="lg lg-wide">DIAGEO</span><span class="lg lg-ft">FT<span>FINANCIAL TIMES</span></span><span class="lg lg-dot">SONY MUSIC</span><span class="lg">✦ Skyscanner</span><span class="lg lg-low">zendesk</span>
+        <span class="lg">NBC<b>Universal</b></span><span class="lg lg-script">Nando's</span><span class="lg">▶ YouTube</span><span class="lg lg-wide">NETFLIX</span><span class="lg">rightmove</span><span class="lg">◎ bumble</span>
+        <span class="lg">y yonder</span><span class="lg lg-cond">SUPER</span><span class="lg lg-wide">UVU.</span><span class="lg lg-wide">FARFETCH</span><span class="lg lg-wide">WiX</span><span class="lg lg-tiny">UNIVERSAL<br><i>UNIVERSAL MUSIC GROUP</i></span>
+        <span class="lg lg-script">Revolving<br>GAMES</span><span class="lg">★ Trustpilot</span><span class="lg">▣ Checkout.com</span><span class="lg lg-mov">MO✓VEMBER</span><span class="lg">SUPERDRY ©</span><span class="lg lg-tiny">✳ 17 · 96<br><b>LOMBARD ODIER</b></span>
+        <span class="lg lg-low">alamy</span><span class="lg lg-low">deadgood</span><span class="lg lg-script">Lexzela</span><span class="lg">☁ breathe</span><span class="lg">Ⓑ Photoroom</span><span class="lg lg-tiny">G·2024·RL<br><b>VS DANCER</b></span>
+        <span class="lg lg-tiny">LA LIGNE<br><i>NEW YORK</i></span><span class="lg">✳ INESSA</span><span class="lg">◐ SWEEP</span><span class="lg">❋ SUNDAYS ❋</span><span class="lg lg-script">PROJECT<br>EVERYONE</span>
+      </div>
+
+      <div class="studios-head"><h2>Our Studios</h2></div>
+      <div class="studio-grid">
+        <div class="studio-card">
+          <div class="studio-meta">
+            <img class="sticker" src="assets/s_phantom.jpg" alt="Phantom">
+            <p class="mono">3RD FLOOR<br>BLOCKCHAIN HOUSE<br>17 BROADWICK STREET<br>LONDON, W1F 0DE<br>UNITED KINGDOM</p>
+            <p class="mono st-links"><a href="#">@PINT1LON</a><br><a href="mailto:BOO@PHANTOM.AGENCY">BOO@PHANTOM.AGENCY</a></p>
+          </div>
+          <img src="assets/a_studio1.jpg" alt="London studio">
+        </div>
+        <div class="studio-card">
+          <div class="studio-meta">
+            <img class="sticker" src="assets/s_phq.jpg" alt="PHQ">
+            <p class="mono">1 FARADAY STREET<br>LEVEL 1, OFFICES 6-7<br>AUCKLAND, 1052<br>NEW ZEALAND</p>
+            <p class="mono st-links"><a href="#">@PHQ.NZ</a><br><a href="mailto:BKQK@PHQ.NZ">BKQK@PHQ.NZ</a></p>
+          </div>
+          <img src="assets/a_studio2.jpg" alt="Auckland studio">
+        </div>
+      </div>
+
+      <div class="intro-block">
+        <span class="intro-label mono">TEAM</span>
+        <p class="display-md">Our work is exclusively created in-house by Phantoms, end to end - passionate and deeply invested in the partners we join forces with. With versatility and multidisciplinary expertise at our core, our curated teams are at the heart of every part of the journey.</p>
+      </div>
+
+      <div class="team-block">
+        <div class="team-member mono"><span class="dot"></span> MATT<br><span class="dim">CHIEF TECHNOLOGY OFFICER</span></div>
+        <img class="team-face" src="assets/a_face.jpg" alt="Matt">
+        <div class="team-roles">
+          <div class="role-line">Founder <span class="count">4</span></div>
+          <div class="role-line">Creative <span class="count">15</span></div>
+          <div class="role-line dimmed">Technology <span class="count">13</span></div>
+          <div class="role-line dimmed">Operations <span class="count">2</span></div>
+          <div class="role-line dimmed">Partnership <span class="count">1</span></div>
+          <div class="role-line dimmed">Production <span class="count">19</span></div>
+          <div class="role-line dimmed">Quality <span class="count">4</span></div>
+        </div>
+      </div>
+
+      <div class="recognition">
+        <img class="award aw-trophy" src="assets/r_trophy.jpg" alt="">
+        <img class="award aw-tablet" src="assets/r_tablet.jpg" alt="">
+        <img class="award aw-wtile" src="assets/r_wtile.jpg" alt="">
+        <span class="intro-label mono">RECOGNITION</span>
+        <p class="display-md">Our legacy of incredible partnerships and projects have been recognised across over 100 industry's most celebrated global awards.</p>
+        <a class="cta-pill mono" href="#">HIGHLIGHTS</a>
+      </div>
+    </div>
+
+    <div id="approachPanel" hidden>
+      <div class="split-section">
+        <span class="ss-dot"></span>
+        <div class="ss-title"><h2>Discover</h2></div>
+        <div class="ss-text">
+          <p>Our focus on — insight, ambition and alignment.</p>
+          <p>Deep immersion into your brand, your audience and the technology that connects them.</p>
+        </div>
+        <div class="ss-img"><img src="assets/a_spice.jpg" alt=""></div>
+      </div>
+      <div class="split-section">
+        <span class="ss-dot"></span>
+        <div class="ss-title"><h2>Define</h2></div>
+        <div class="ss-text">
+          <p>Our focus on — clarity, craft and momentum.</p>
+          <p>Rapid prototyping turns strategy into experiences we can test, measure and refine.</p>
+        </div>
+        <div class="ss-img"><img src="assets/a_tablet.jpg" alt=""></div>
+      </div>
+      <div class="split-section">
+        <span class="ss-dot"></span>
+        <div class="ss-title"><h2>Deliver</h2></div>
+        <div class="ss-text">
+          <p>Our focus on — quality, scale and longevity.</p>
+          <p>We ship, maintain and evolve world-class products long after launch day.</p>
+        </div>
+        <div class="ss-img"><img src="assets/a_figure.jpg" alt=""></div>
+      </div>
+    </div>
+
+    <footer class="about-footer">
+      <div class="addr addr-l">
+        <p>PHANTOM<span class="reg">®</span><br>3RD FLOOR<br>BLOCKCHAIN HOUSE<br>17 BROADWICK STREET<br>LONDON, W1F 0DE<br>UNITED KINGDOM</p>
+      </div>
+      <div class="sculpture"><img src="assets/a_sculpture.jpg" alt=""></div>
+      <div class="addr addr-r">
+        <p>PHQ<span class="reg">®</span><br>1 FARADAY STREET<br>LEVEL 1, OFFICES 6-7<br>AUCKLAND, 1052<br>NEW ZEALAND</p>
+      </div>
+      <div class="footer-meta">
+        <div class="badges">
+          <span class="badge"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18.5" fill="none" stroke="#fff" stroke-width="1.4"/><text x="20" y="24" text-anchor="middle" fill="#fff" font-size="11" font-family="Arial" font-weight="bold">ac</text></svg></span>
+          <span class="badge"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18.5" fill="none" stroke="#fff" stroke-width="1.4"/><text x="20" y="18" text-anchor="middle" fill="#fff" font-size="6.5" font-family="Arial" font-weight="bold">UKAS</text><text x="20" y="27" text-anchor="middle" fill="#fff" font-size="5.5" font-family="Arial">27001</text></svg></span>
+        </div>
+        <div class="legal mono">
+          <a href="#">PRIVACY POLICY</a>
+          <a href="#">MODERN SLAVERY STATEMENT</a>
+          <a href="#">AI POLICY</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+</section>
+
+<!-- ============ CAREERS ============ -->
+<section class="view page careers" id="view-careers">
+  <div class="careers-inner">
+    <div class="careers-manifesto">
+      <div class="left-label mono"><span class="dot"></span> CAREERS</div>
+      <p class="display-md">Phantom spirit represents the energy our team is built on. It's a mindset, a way of working and a set of values that inspire us to challenge the boundaries of what's possible. From the studio up, we created Phantom to be the company we always wanted to work at but could never find, bringing together the world's most unique and talented forward thinkers.</p>
+      <a class="talk-btn inline" href="#open-roles">View open roles</a>
+    </div>
+
+    <div class="pa-row">
+      <div class="left-label mono"><span class="dot"></span> PHANTOMS ARE</div>
+      <h2 class="pa-word">Respected</h2>
+      <p class="pa-copy">We believe in moulding roles to people, rather than people to roles. We look for skill sets and perspectives that complement and contrast our own, helping us to create a unique mixture that sets a new level and sparks conversations.</p>
+    </div>
+
+    <div class="pa-row">
+      <div class="left-label mono"><span class="dot"></span> PHANTOMS ARE</div>
+      <h2 class="pa-word">Trusted</h2>
+      <p class="pa-copy">The most successful Phantoms are those who control their own destiny. We trust them to lead, consistently deliver exceptional work, and choose paths that enable them to bring their A-game to everything they do.</p>
+      <div class="pa-object"><img src="assets/a_pigeon.jpg" alt=""></div>
+    </div>
+
+    <div class="pa-row">
+      <div class="left-label mono"><span class="dot"></span> PHANTOMS ARE</div>
+      <h2 class="pa-word">Unrivalled</h2>
+      <p class="pa-copy">Phantoms are always ahead of the curve, refining what's possible with every project. We celebrate people whose talent, ownership and ambition thrives outside of traditional agency models.</p>
+      <div class="pa-object"><img src="assets/w_ghost.jpg" alt=""></div>
+    </div>
+
+    <div class="roles-section" id="open-roles">
+      <div class="left-label mono"><span class="dot"></span> OPEN</div>
+      <h2 class="display-md">Roles we're on the lookout for:</h2>
+      <div class="role-cards">
+        <a class="role-card" href="#">
+          <span class="mono cat">TECHNOLOGY</span>
+          <span class="title">Frontend Engineer (LDN)</span>
+          <span class="arrow">&#10142;</span>
+        </a>
+        <a class="role-card" href="#">
+          <span class="mono cat">PARTNERSHIP</span>
+          <span class="title">Senior Partnerships Manager (LDN)</span>
+          <span class="arrow">&#10142;</span>
+        </a>
+        <a class="role-card" href="#">
+          <span class="mono cat">CREATIVE</span>
+          <span class="title">Design Lead (LDN)</span>
+          <span class="arrow">&#10142;</span>
+        </a>
+        <a class="role-card" href="#">
+          <span class="mono cat">CREATIVE</span>
+          <span class="title">Designer (LDN)</span>
+          <span class="arrow">&#10142;</span>
+        </a>
+        <a class="role-card empty" href="#" aria-label="More roles coming soon">
+          <span class="arrow">&#10142;</span>
+        </a>
+      </div>
+
+      <p class="wildcard-copy">Or are we really looking for you? If the roles we're hiring aren't a perfect fit but you feel like you'd be a great Phantom, we'd still love to hear from you! Send us a wildcard application below.</p>
+      <div class="role-cards">
+        <a class="role-card" href="#">
+          <span class="mono cat">WILDCARD</span>
+          <span class="title">Open submissions</span>
+          <span class="arrow">&#10142;</span>
+        </a>
+      </div>
+    </div>
+
+    <footer class="about-footer careers-footer">
+      <div class="addr addr-l">
+        <p>PHANTOM<span class="reg">®</span><br>3RD FLOOR<br>BLOCKCHAIN HOUSE<br>17 BROADWICK STREET<br>LONDON, W1F 0DE<br>UNITED KINGDOM</p>
+      </div>
+      <div class="sculpture"><img src="assets/a_sculpture.jpg" alt=""></div>
+      <div class="addr addr-r">
+        <p>PHQ<span class="reg">®</span><br>1 FARADAY STREET<br>LEVEL 1, OFFICES 6-7<br>AUCKLAND, 1052<br>NEW ZEALAND</p>
+      </div>
+    </footer>
+  </div>
+</section>
+</main>
+
+<!-- ============ BOTTOM CHROME ============ -->
+<div class="chrome-bottom">
+  <div class="view-toggles">
+    <button class="grid-btn" id="gridBtn" aria-label="All projects">
+      <svg viewBox="0 0 20 20"><rect x="2" y="2" width="6.4" height="6.4" rx="1.6"/><rect x="11.6" y="2" width="6.4" height="6.4" rx="1.6"/><rect x="2" y="11.6" width="6.4" height="6.4" rx="1.6"/><rect x="11.6" y="11.6" width="6.4" height="6.4" rx="1.6"/></svg>
+    </button>
+    <button class="burger-btn" id="burgerBtn" aria-label="Menu">
+      <i></i><i></i><i></i>
+    </button>
+  </div>
+
+  <nav class="pill-nav" id="pillNav">
+    <span class="nav-indicator"></span>
+    <a href="#/work" data-nav="work" class="active">Work</a>
+    <a href="#/about" data-nav="about">About</a>
+    <a href="#/careers" data-nav="careers">Careers</a>
+  </nav>
+</div>
+
+<!-- ============ COOKIE CARD ============ -->
+<aside class="cookie-card" id="cookieCard">
+  <p class="mono">WE USE COOKIES TO<br>ANALYSE OUR<br>TRAFFIC. FOR MORE<br>INFO, READ OUR<br><a href="#">PRIVACY POLICY</a></p>
+  <div class="cookie-actions">
+    <button id="cookieAccept">Accept</button>
+    <button id="cookieDecline">Decline</button>
+  </div>
+</aside>
+
+<!-- ============ ALL PROJECTS OVERLAY ============ -->
+<div class="overlay projects-overlay" id="projectsOverlay">
+  <div class="projects-head">
+    <h2 class="display">All projects</h2>
+    <h2 class="display dim" id="projCount">93 projects</h2>
+  </div>
+  <div class="projects-list" id="projectsList"></div>
+</div>
+
+<script src="js/infinite-grid.js?v=25"></script>
+<script src="js/app.js?v=23"></script>
+</body>
+</html>
