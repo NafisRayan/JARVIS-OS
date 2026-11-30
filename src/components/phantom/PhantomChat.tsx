@@ -41,6 +41,7 @@ export default function PhantomChat({
   const [imageB64, setImageB64] = useState<string | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const modeIndRef = useRef<HTMLSpanElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const mutedRef = useRef(!soundOn);
   const { speak, stop: stopSpeech } = useVoiceOut();
@@ -128,6 +129,22 @@ export default function PhantomChat({
     },
     [streaming, sendMessage, clearError, stopSpeech, mode],
   );
+
+  // slide the mode-toggle indicator under the active pill
+  useEffect(() => {
+    const move = () => {
+      const wrap = modeIndRef.current?.parentElement;
+      const active = wrap?.querySelector("button.active") as HTMLElement | undefined;
+      const ind = modeIndRef.current;
+      if (wrap && active && ind) {
+        ind.style.left = `${active.offsetLeft}px`;
+        ind.style.width = `${active.offsetWidth}px`;
+      }
+    };
+    move();
+    const t = setTimeout(move, 120); // re-measure after fonts settle
+    return () => clearTimeout(t);
+  }, [mode]);
 
   // close the model menu on outside click (search resets when opening)
   useEffect(() => {
@@ -308,14 +325,14 @@ export default function PhantomChat({
             return (
               <div key={m.id}>
                 {isUser ? (
-                  <div className="chat-msg-user">
+                  <div className="chat-msg-user-wrap">
                     {m.parts
                       .filter((p): p is Extract<typeof p, { type: "file" }> => p.type === "file")
                       .map((p, i) => (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img key={i} src={p.url} alt="attachment" />
+                        <img key={i} className="chat-user-img" src={p.url} alt="attachment" />
                       ))}
-                    {text}
+                    {text && <div className="chat-msg-user">{text}</div>}
                   </div>
                 ) : (
                   <div className="chat-msg-ai">
@@ -396,11 +413,18 @@ export default function PhantomChat({
             aria-label="Message"
           />
           <div className="chat-compose-row">
-            {MODES.map((m) => (
-              <button key={m.value} className={`chat-cbtn ${mode === m.value ? "active" : ""}`} onClick={() => setMode(m.value)}>
-                {m.label}
-              </button>
-            ))}
+            <div className="chat-modetoggle">
+              <span className="chat-mode-ind" ref={modeIndRef} aria-hidden />
+              {MODES.map((m) => (
+                <button
+                  key={m.value}
+                  className={`chat-modebtn${mode === m.value ? " active" : ""}`}
+                  onClick={() => setMode(m.value)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
             <button className="chat-cbtn" onClick={() => fileRef.current?.click()}>
               + IMAGE
             </button>

@@ -65,6 +65,7 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
             grid.canvas.remove();
           }
           grid = new InfiniteGrid(gridHost!, cards as never, o as never);
+          (window as unknown as Record<string, unknown>).__pgrid = grid; // debug handle
           const g = grid;
           g.addEventListener("tilesloaded", () => gridLoading?.classList.add("done"));
           // tile click → open chat seeded with that tool's starter prompt

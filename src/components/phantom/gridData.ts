@@ -243,12 +243,19 @@ function toolImageUrl(title: string): string {
   return `https://images.unsplash.com/${id}?w=800&h=800&fit=crop&q=80`;
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+function loadImage(src: string, timeoutMs = 8000): Promise<HTMLImageElement> {
   const { promise, resolve, reject } = Promise.withResolvers<HTMLImageElement>();
+  const timer = setTimeout(() => reject(new Error("image timeout")), timeoutMs);
   const img = new Image();
   img.crossOrigin = "anonymous"; // Unsplash CDN allows it — keeps the canvas untainted
-  img.onload = () => resolve(img);
-  img.onerror = reject;
+  img.onload = () => {
+    clearTimeout(timer);
+    resolve(img);
+  };
+  img.onerror = () => {
+    clearTimeout(timer);
+    reject(new Error("image failed"));
+  };
   img.src = src;
   return promise;
 }
@@ -335,18 +342,48 @@ async function renderToolTile(tool: Tool, idx: number): Promise<string> {
   return c.toDataURL("image/jpeg", 0.92);
 }
 
-/** Tools → InfiniteGrid card data (async: bakes image tiles). */
+/** Tools → InfiniteGrid card data (async: bakes image tiles).
+ * One failing image must never blank the whole grid — per-tool fallback. */
 export async function toolCardData(): Promise<GridCard[]> {
   return Promise.all(
-    TOOLS.map(async (t, i) => ({
-      title: t.title,
-      badge: t.cat,
-      image: await renderToolTile(t, i),
-      description: t.seed,
-      tags: t.tags,
-      date: "LIVE",
-    })),
+    TOOLS.map(async (t, i) => {
+      let image: string;
+      try {
+        image = await renderToolTile(t, i);
+      } catch {
+        image = fallbackTile(t, i);
+      }
+      return {
+        title: t.title,
+        badge: t.cat,
+        image,
+        description: t.seed,
+        tags: t.tags,
+        date: "LIVE",
+      };
+    }),
   );
+}
+
+/** Canvas-only poster (no remote image) — never taints or throws. */
+function fallbackTile(t: { cat: string; title: string }, idx: number): string {
+  const S = 512;
+  const c = document.createElement("canvas");
+  c.width = S;
+  c.height = S;
+  const x = c.getContext("2d")!;
+  const grad = x.createLinearGradient(0, 0, S, S);
+  grad.addColorStop(0, "#0e7490");
+  grad.addColorStop(1, "#312e81");
+  x.fillStyle = grad;
+  x.fillRect(0, 0, S, S);
+  x.fillStyle = "#ffffff";
+  x.font = "700 40px 'IBM Plex Mono', monospace";
+  x.textAlign = "center";
+  x.fillText(t.title.toUpperCase().slice(0, 24), S / 2, S / 2);
+  x.font = "500 15px 'IBM Plex Mono', monospace";
+  x.fillText("LIVE — JARVIS", S / 2, S / 2 + 40);
+  return c.toDataURL("image/png");
 }
 
 export function toolSeed(title: string): string {

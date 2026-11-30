@@ -1,0 +1,3 @@
+/phantom/assets/a_pigeon.jpg
+/phantom/assets/a_sculpture.jpg
+/phantom/assets/w_ghost.jpg

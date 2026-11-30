@@ -151,6 +151,7 @@ class InfiniteGrid extends EventTarget {
     gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
     const postBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, postBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     this.postBuf = postBuf;
 
     /* programs */
@@ -199,6 +200,7 @@ class InfiniteGrid extends EventTarget {
     this.dragging = false;
     this.running = true;
     this.hoverTile = null;
+    this._visible = [];
     this.mouseW = { x: 0, y: 0 };
     this.lineI = 0; this.lineT = 0;
 
