@@ -258,7 +258,11 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
       sessionsOverlay.scrollTop = 0;
       sessionsOverlay.classList.add("open");
     };
-    const closeSessions = () => sessionsOverlay.classList.remove("open");
+    const closeSessions = () => {
+      sessionsOverlay.classList.remove("open");
+      // the pill nav re-appears — re-measure the indicator (was 0 while hidden)
+      moveIndicator();
+    };
     root.querySelector<HTMLElement>("#gridBtn")?.addEventListener("click", () => sessionsOverlay.classList.toggle("open"));
     root.querySelector<HTMLElement>("#burgerBtn")?.addEventListener("click", () => sessionsOverlay.classList.add("open"));
     // explicit close only — stray clicks inside the list must not dismiss it

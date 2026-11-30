@@ -129,12 +129,9 @@ export default function PhantomChat({
     [streaming, sendMessage, clearError, stopSpeech, mode],
   );
 
-  // close the model menu on outside click; reset its search when closed
+  // close the model menu on outside click (search resets when opening)
   useEffect(() => {
-    if (!modelMenu) {
-      setModelQuery("");
-      return;
-    }
+    if (!modelMenu) return;
     const onDoc = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
       if (!t.closest(".chat-modelmenu") && !t.closest(".chat-modelbtn")) setModelMenu(false);
@@ -219,7 +216,10 @@ export default function PhantomChat({
             className="chat-modelbtn"
             title="Change model"
             onClick={() => {
-              setModelMenu((open) => !open);
+              setModelMenu((open) => {
+                if (!open) setModelQuery(""); // reset search each time it opens
+                return !open;
+              });
               if (!models) {
                 setModelsLoading(true);
                 fetch("/api/models")

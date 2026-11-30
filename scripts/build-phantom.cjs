@@ -419,9 +419,10 @@ const css = `/* ============================================================
 .ph-root .pset-input:disabled{opacity:.4;}
 .ph-root .pset-input option{background:#121212;color:#fff;}
 .ph-root .pset-row{display:flex;align-items:center;gap:22px;margin-top:18px;flex-wrap:wrap;}
-.ph-root .pset-current{font-size:11px;letter-spacing:.05em;color:#d9d9d9;}
+.ph-root .pset-current{font-size:11px;letter-spacing:.05em;color:#d9d9d9;display:flex;align-items:center;line-height:1;}
+.ph-root .pset-model.empty{color:#6f6f6f;cursor:default;}
 .ph-root .pset-models{
-  margin-top:14px;display:flex;flex-direction:column;max-height:220px;overflow-y:auto;
+  margin-top:14px;display:flex;flex-direction:column;max-height:260px;overflow-y:auto;
   border:1px solid var(--hairline);border-radius:10px;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;
 }
 .ph-root .pset-model{

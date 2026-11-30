@@ -23,6 +23,7 @@ type SettingsShape = {
 export default function PhantomSettings({ initial }: { initial: SettingsShape }) {
   const [form, setForm] = useState<SettingsShape>(initial);
   const [models, setModels] = useState<string[] | null>(null);
+  const [modelQuery, setModelQuery] = useState("");
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
   const [fetching, setFetching] = useState(false);
@@ -107,12 +108,27 @@ export default function PhantomSettings({ initial }: { initial: SettingsShape })
         </div>
 
         {models && (
-          <div className="pset-models">
-            {models.map((m) => (
-              <button key={m} className={`pset-model${m === form.model ? " active" : ""}`} onClick={() => pickModel(m)}>
-                {m}
-              </button>
-            ))}
+          <div>
+            <label className="pset-label">Search models</label>
+            <input
+              className="pset-input"
+              placeholder="Filter by name…"
+              value={modelQuery}
+              onChange={(e) => setModelQuery(e.target.value)}
+              autoComplete="off"
+            />
+            <div className="pset-models">
+              {models
+                .filter((m) => !modelQuery || m.toLowerCase().includes(modelQuery.toLowerCase()))
+                .map((m) => (
+                  <button key={m} className={`pset-model${m === form.model ? " active" : ""}`} onClick={() => pickModel(m)}>
+                    {m}
+                  </button>
+                ))}
+              {models.filter((m) => !modelQuery || m.toLowerCase().includes(modelQuery.toLowerCase())).length === 0 && (
+                <div className="pset-model empty">No models match.</div>
+              )}
+            </div>
           </div>
         )}
 

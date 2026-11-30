@@ -151,7 +151,6 @@ class InfiniteGrid extends EventTarget {
     gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
     const postBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, postBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     this.postBuf = postBuf;
 
     /* programs */
@@ -175,12 +174,11 @@ class InfiniteGrid extends EventTarget {
       camZ: gl.getUniformLocation(this.lineProg, "u_camZ"),
       alpha: gl.getUniformLocation(this.lineProg, "u_alpha"),
     };
+    /* unit quad (-0.5..0.5) — matches the tile quad contract; the original
+       clone overwrote this buffer with a fullscreen quad (2x-size line bug) */
     this.lineBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
-    this.lineBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     this.postU = {
       tex: gl.getUniformLocation(this.postProg, "u_tex"),
       dist: gl.getUniformLocation(this.postProg, "u_dist"),
