@@ -90,50 +90,14 @@ function extractMarkup(html) {
   body = body.replace('<a href="#/work" data-nav="work" class="active">Work</a>', '<a href="#/work" data-nav="work" class="active">Tools</a>');
   body = body.replace('<a href="#/about" data-nav="about">About</a>', '<a href="#/about" data-nav="about">Chat</a>');
 
-  // Tools view (Work pill) = classic-home equivalent: greeting + headline + feature cards.
-  const tools = [
-    ["GENERATE", "Image studio", "pictures from a description", "Generate an image of "],
-    ["GENERATE", "Video generation", "short clips from text", "Generate a short video of "],
-    ["RESEARCH", "Deep research", "multi-hop, cited answers", "Do deep research on "],
-    ["RESEARCH", "News briefing", "headlines from your feeds", "Give me the latest news headlines."],
-    ["RESEARCH", "Web search", "live sources", "Search the web for "],
-    ["RESEARCH", "Read any page", "URL to clean text", "Read this page and summarize it: "],
-    ["KNOWLEDGE", "Memory", "remembers across sessions", "What do you remember about me?"],
-    ["KNOWLEDGE", "Documents", "semantic search over your files", "Search my documents for "],
-    ["KNOWLEDGE", "Skills", "installable playbooks", "List your installed skills."],
-    ["LIFE", "Todos & notes", "persistent lists", "What's on my todo list?"],
-    ["LIFE", "Reminders", "with push notifications", "Remind me to "],
-    ["LIFE", "Scheduled agents", "cron-driven routines", "Schedule a daily digest at 9am."],
-    ["LIFE", "Automations", "when/then rules", "Create an automation that "],
-    ["CONNECT", "Gmail", "read inbox, draft replies", "Check my recent email."],
-    ["CONNECT", "Calendar", "read and create events", "What's on my calendar?"],
-    ["CONNECT", "Tasks", "list and add", "What tasks do I have?"],
-    ["SYSTEM", "Weather", "open-meteo, no key", "What's the weather?"],
-    ["SYSTEM", "Run code", "opt-in JS sandbox", "Run some code to "],
-    ["SYSTEM", "Quiz me", "playable, any topic", "Make me a quiz about "],
-    ["SYSTEM", "Backup & usage", "json export, 30-day stats", "Show my usage for the last 30 days."],
-  ];
-  const toolsCards = tools
-    .map(
-      ([cat, title, desc, seed]) =>
-        `<button class="role-card tool-card" data-seed="${seed.replace(/"/g, "&quot;")}">
-          <span class="mono cat">${cat}</span>
-          <span class="title">${title}</span>
-          <span class="desc">${desc}</span>
-          <span class="arrow">&#10142;</span>
-        </button>`,
-    )
-    .join("");
+  // Tools view (Work pill) = the ORIGINAL fullscreen WebGL grid, 1:1 clone structure.
+  // Tiles are JARVIS feature tiles (canvas-rendered, phantom composition, with icons).
   body = body.replace(
     /<section class="view[^"]*" id="view-work">[\s\S]*?<!-- ============ ABOUT ============ -->/,
-    `<section class="view page" id="view-work" style="background:#030303;">
-  <div class="tools-inner">
-    <p class="tools-greet mono" id="toolsGreet">Good evening, sir</p>
-    <h1 class="tools-display">Create, explore,<br>be inspired</h1>
-    <p class="tools-sub mono">TAP A TOOL — IT OPENS CHAT, PRE-FILLED. FULL HISTORY LIVES UNDER CHAT.</p>
-    <div class="role-cards tools-cards" id="toolsCards">
-      ${toolsCards}
-    </div>
+    `<section class="view active" id="view-work">
+  <div class="grid-wrap">
+    <div class="grid-host" id="gridHost"></div>
+    <div class="grid-loading" id="gridLoading">LOADING TILES</div>
   </div>
 </section>
 
@@ -358,9 +322,14 @@ const css = `/* ============================================================
 }
 .ph-root .tool-card .title{margin-bottom:8px;}
 .ph-root .tool-card .cat{margin-bottom:auto;}
+.ph-root .tools-gridlabel{
+  text-align:center;font-size:10px;letter-spacing:.14em;color:#6f6f6f;
+  margin:100px 0 30px;
+}
+.ph-root .grid-wrap{border-radius:12px;overflow:hidden;}
 
 /* ============ JARVIS settings page — clone idioms ============ */
-.ph-root .pset{max-width:880px;margin:0 auto;padding:130px 44px 160px;}
+.ph-root .pset{height:100%;overflow-y:auto;max-width:880px;margin:0 auto;padding:130px 44px 160px;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;}
 .ph-root .pset-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:44px;}
 .ph-root .pset-kicker{font-size:11px;letter-spacing:.1em;color:#cfcfcf;display:block;margin-bottom:14px;}
 .ph-root .pset-title{font-size:clamp(36px,5vw,72px);font-weight:500;letter-spacing:-.028em;line-height:.94;text-transform:uppercase;}

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import InfiniteGrid from "./infinite-grid";
+import { toolCardData, toolSeed, computeGridOptions } from "./gridData";
 import { groupSessions, type Msg } from "./phantomHelpers";
 import PhantomChat from "./PhantomChat";
 import { PHANTOM_MARKUP } from "./phantomMarkup";
@@ -38,19 +40,49 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
 
     let latestMessages: Msg[] = bootstrap.messages;
 
-    /* ---- Tools landing: greeting + feature cards (seed → chat) ---- */
-    const setToolsGreet = () => {
-      const h = new Date().getHours();
-      const el = root.querySelector("#toolsGreet");
-      if (el) el.textContent = h < 12 ? "Good morning, sir" : h < 18 ? "Good afternoon, sir" : "Good evening, sir";
+    /* ---- WebGL infinite grid (verbatim clone engine) — tiles = JARVIS tools ---- */
+    const gridHost = root.querySelector<HTMLElement>("#gridHost");
+    const gridLoading = root.querySelector<HTMLElement>("#gridLoading");
+    let cleanupResize: () => void = () => {};
+    let grid: InfiniteGrid | null = null;
+    try {
+      grid = new InfiniteGrid(gridHost!, toolCardData() as never, computeGridOptions() as never);
+    } catch (err) {
+      console.error("InfiniteGrid failed:", err);
+    }
+    const o = computeGridOptions();
+    const onResizeGrid = () => {
+      if (!grid?.gl) return;
+      grid.o.gridCols = o.gridCols;
+      grid.o.gridRows = o.gridRows;
+      grid.o.baseCameraZ = o.baseCameraZ;
+      grid.cam.zTarget = o.baseCameraZ;
     };
-    setToolsGreet();
-    root.querySelectorAll<HTMLElement>("#toolsCards .tool-card").forEach((card) => {
-      card.addEventListener("click", () => {
-        window.dispatchEvent(new CustomEvent("phantom-seed", { detail: card.dataset.seed ?? "" }));
-        location.hash = "#/about";
+    addEventListener("resize", onResizeGrid);
+    cleanupResize = () => removeEventListener("resize", onResizeGrid);
+    const g = grid;
+    if (g) {
+      g.addEventListener("tilesloaded", () => gridLoading?.classList.add("done"));
+      // tile click → open chat seeded with that tool's starter prompt
+      g.canvas.addEventListener("click", () => {
+        const hover = g.hoverCard;
+        if (hover) {
+          const title = (hover as { title?: string }).title ?? "";
+          window.dispatchEvent(new CustomEvent("phantom-seed", { detail: toolSeed(title) }));
+          location.hash = "#/about";
+        }
       });
-    });
+    }
+    // re-render tiles once webfonts are ready (canvas text uses Plex Mono)
+    document.fonts?.ready
+      .then(() => {
+        if (!grid) return;
+        const fresh = new InfiniteGrid(gridHost!, toolCardData() as never, computeGridOptions() as never);
+        grid.setRunning(false);
+        grid.canvas.remove();
+        grid = fresh;
+      })
+      .catch(() => {});
 
     /* ---- router: work / about / careers ---- */
     const pillNav = root.querySelector<HTMLElement>("#pillNav")!;
@@ -71,6 +103,7 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
       });
       moveIndicator();
       if (name !== "about") closeSessions();
+      grid?.setRunning(name === "work");
       const view = root.querySelector(`#${VIEWS[name]}`);
       if (view) view.scrollTop = 0;
     };
@@ -279,6 +312,8 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
       removeEventListener("phantom-messages", onMessages);
       clearInterval(clockTimer);
       clearTimeout(t100);
+      cleanupResize();
+      grid?.setRunning(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

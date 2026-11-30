@@ -494,9 +494,14 @@
 }
 .ph-root .tool-card .title{margin-bottom:8px;}
 .ph-root .tool-card .cat{margin-bottom:auto;}
+.ph-root .tools-gridlabel{
+  text-align:center;font-size:10px;letter-spacing:.14em;color:#6f6f6f;
+  margin:100px 0 30px;
+}
+.ph-root .grid-wrap{border-radius:12px;overflow:hidden;}
 
 /* ============ JARVIS settings page — clone idioms ============ */
-.ph-root .pset{max-width:880px;margin:0 auto;padding:130px 44px 160px;}
+.ph-root .pset{height:100%;overflow-y:auto;max-width:880px;margin:0 auto;padding:130px 44px 160px;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;}
 .ph-root .pset-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:44px;}
 .ph-root .pset-kicker{font-size:11px;letter-spacing:.1em;color:#cfcfcf;display:block;margin-bottom:14px;}
 .ph-root .pset-title{font-size:clamp(36px,5vw,72px);font-weight:500;letter-spacing:-.028em;line-height:.94;text-transform:uppercase;}
