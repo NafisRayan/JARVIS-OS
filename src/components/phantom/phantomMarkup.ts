@@ -120,11 +120,11 @@ export const PHANTOM_MARKUP = `
 </main>
 
 
-<!-- ============ ALL SESSIONS OVERLAY (JARVIS) ============ -->
+<!-- ============ ALL TOOLS OVERLAY (JARVIS) ============ -->
 <div class="overlay projects-overlay" id="sessionsOverlay">
   <div class="projects-head">
-    <h2 class="display">All sessions</h2>
-    <h2 class="display dim" id="sessionCount">0 sessions</h2>
+    <h2 class="display">All tools</h2>
+    <h2 class="display dim" id="sessionCount">0 tools</h2>
   </div>
   <div class="projects-list" id="sessionsList"></div>
 </div>

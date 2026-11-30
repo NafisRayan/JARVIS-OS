@@ -214,108 +214,143 @@ const TOOLS: Tool[] = [
   { cat: "SYSTEM", title: "BACKUP & USAGE", tags: ["JSON", "30-DAY"], seed: "Show my usage for the last 30 days.", icon: "backup" },
 ];
 
-const BG = ["#101010", "#131313", "#0e0e0e", "#151515", "#111111"];
+/* image per tool — real vivid assets from the clone, phantom.land style */
+const TOOL_IMAGES: Record<string, string> = {
+  "NEWS HEADLINES": "w_newsphone",
+  "WEB SEARCH": "w_data",
+  "DEEP RESEARCH": "w_letters",
+  "READ ANY PAGE": "w_tablet",
+  "IMAGE GENERATION": "w_magic",
+  "VIDEO GENERATION": "w_youtube",
+  "QUIZ ME": "w_arcade",
+  "LONG-TERM MEMORY": "w_remarkable2",
+  "DOCUMENTS RAG": "w_screens",
+  SKILLS: "w_discover",
+  "TODOS & NOTES": "w_pin",
+  REMINDERS: "w_sleepy",
+  "SCHEDULED AGENTS": "w_captain",
+  AUTOMATIONS: "w_opportunities",
+  GMAIL: "w_monitor",
+  CALENDAR: "w_crest",
+  TASKS: "w_pack15",
+  WEATHER: "w_sky",
+  "RUN CODE": "w_hacker",
+  "BACKUP & USAGE": "w_pack15b",
+};
 
-/** Draw one tool tile exactly in the phantom.tile composition (512² POT). */
-export function renderToolTile(tool: Tool, idx: number): string {
+function loadImage(src: string): Promise<HTMLImageElement> {
+  const { promise, resolve, reject } = Promise.withResolvers<HTMLImageElement>();
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = reject;
+  img.src = src;
+  return promise;
+}
+
+/** Bake one tool tile: real image + phantom text overlay (client top-left,
+ * title bottom-left, tags + LIVE bottom) — the real site draws text ON the art. */
+async function renderToolTile(tool: Tool, idx: number): Promise<string> {
   const S = 512;
   const c = document.createElement("canvas");
   c.width = S;
   c.height = S;
   const x = c.getContext("2d")!;
 
-  x.fillStyle = BG[idx % BG.length];
-  x.fillRect(0, 0, S, S);
+  const img = await loadImage(`/phantom/assets/${TOOL_IMAGES[tool.title] ?? "w_data"}.jpg`).catch(() => null);
+  if (img) {
+    // cover-crop into the square
+    const s = Math.max(S / img.naturalWidth, S / img.naturalHeight);
+    const dw = img.naturalWidth * s;
+    const dh = img.naturalHeight * s;
+    x.drawImage(img, (S - dw) / 2, (S - dh) / 2, dw, dh);
+  } else {
+    x.fillStyle = "#131313";
+    x.fillRect(0, 0, S, S);
+  }
 
-  // hairline inner border
-  x.strokeStyle = "rgba(255,255,255,.16)";
-  x.lineWidth = 2;
-  x.strokeRect(14, 14, S - 28, S - 28);
-
-  // centered line icon (replaces the old text watermark)
-  x.save();
-  x.strokeStyle = "rgba(255,255,255,.55)";
-  x.lineWidth = 3;
-  x.lineCap = "round";
-  x.lineJoin = "round";
-  ICONS[tool.icon](x, S / 2, S / 2 + 10);
-  x.restore();
-
-  // small category tag above the icon
-  x.fillStyle = "rgba(255,255,255,.18)";
-  x.font = "700 30px 'IBM Plex Mono', monospace";
-  x.textBaseline = "middle";
-  x.textAlign = "center";
-  x.fillText(tool.cat, S / 2, S / 2 - 96);
-  x.textAlign = "left";
+  // dark scrims top + bottom so overlay text pops (the real tiles do this)
+  const fadeTop = x.createLinearGradient(0, 0, 0, S * 0.32);
+  fadeTop.addColorStop(0, "rgba(3,3,3,.72)");
+  fadeTop.addColorStop(1, "rgba(3,3,3,0)");
+  x.fillStyle = fadeTop;
+  x.fillRect(0, 0, S, S * 0.32);
+  const fade = x.createLinearGradient(0, S * 0.45, 0, S);
+  fade.addColorStop(0, "rgba(3,3,3,0)");
+  fade.addColorStop(1, "rgba(3,3,3,.88)");
+  x.fillStyle = fade;
+  x.fillRect(0, S * 0.45, S, S * 0.55);
 
   // client slot (top-left): category
-  x.fillStyle = "#d7d7d7";
+  x.fillStyle = "rgba(255,255,255,.92)";
   x.font = "600 20px 'IBM Plex Mono', monospace";
   x.textBaseline = "top";
-  x.fillText(tool.cat, 34, 36);
+  x.fillText(tool.cat, 30, 26);
 
-  // title (top-right, wraps up to 2 lines)
-  x.font = "600 26px -apple-system, 'Helvetica Neue', Arial, sans-serif";
+  // title (bottom-left, up to 2 lines, tight tracking like the real tiles)
   x.fillStyle = "#ffffff";
+  x.font = "600 34px -apple-system, 'Helvetica Neue', Arial, sans-serif";
   const words = tool.title.split(" ");
   const lines: string[] = [];
   let line = "";
   for (const w of words) {
     const test = line ? `${line} ${w}` : w;
-    if (x.measureText(test).width > S - 120 && line) {
+    if (x.measureText(test).width > S - 70 && line) {
       lines.push(line);
       line = w;
     } else {
       line = test;
     }
-    if (lines.length === 2) break;
   }
-  if (line && lines.length < 2) lines.push(line);
-  lines.forEach((l, i) => {
-    const w = x.measureText(l).width;
-    x.fillText(l, S - 34 - w, 36 + i * 30);
-  });
+  if (line) lines.push(line);
+  const titleY = S - 150 - (lines.length - 1) * 38;
+  lines.forEach((l, i) => x.fillText(l, 30, titleY + i * 38));
 
-  // tags (bottom-left): mono pills
+  // tags (bottom-left): dark pills — like the real tiles
   x.font = "500 15px 'IBM Plex Mono', monospace";
-  let tx = 34;
-  const ty = S - 58;
+  let tx = 30;
+  const ty = S - 62;
   for (const tag of tool.tags) {
     const tw = x.measureText(tag).width;
-    x.strokeStyle = "rgba(255,255,255,.5)";
-    x.lineWidth = 1.5;
+    x.fillStyle = "rgba(24,24,24,.85)";
     x.beginPath();
-    x.roundRect(tx, ty, tw + 22, 30, 15);
-    x.stroke();
-    x.fillStyle = "#e8e8e8";
-    x.fillText(tag, tx + 11, ty + 8);
-    tx += tw + 34;
+    x.roundRect(tx, ty, tw + 24, 32, 16);
+    x.fill();
+    x.fillStyle = "#ffffff";
+    x.fillText(tag, tx + 12, ty + 9);
+    tx += tw + 36;
   }
 
   // bottom-right: LIVE
-  x.fillStyle = "#9a9a9a";
+  x.fillStyle = "rgba(255,255,255,.75)";
   x.textAlign = "right";
-  x.fillText("LIVE", S - 34, S - 52);
+  x.fillText("LIVE", S - 30, S - 50);
   x.textAlign = "left";
 
-  return c.toDataURL("image/png");
+  return c.toDataURL("image/jpeg", 0.92);
 }
 
-/** Tools → InfiniteGrid card data (exact engine contract). */
-export function toolCardData(): GridCard[] {
-  return TOOLS.map((t, i) => ({
-    title: t.title,
-    badge: t.cat,
-    image: renderToolTile(t, i),
-    description: t.seed,
-    tags: t.tags,
-    date: "LIVE",
-  }));
+/** Tools → InfiniteGrid card data (async: bakes image tiles). */
+export async function toolCardData(): Promise<GridCard[]> {
+  return Promise.all(
+    TOOLS.map(async (t, i) => ({
+      title: t.title,
+      badge: t.cat,
+      image: await renderToolTile(t, i),
+      description: t.seed,
+      tags: t.tags,
+      date: "LIVE",
+    })),
+  );
 }
 
 export function toolSeed(title: string): string {
   return TOOLS.find((t) => t.title === title)?.seed ?? "";
+}
+
+/** Tools → rows for the list overlay (All-projects style). */
+export type ToolRow = { cat: string; title: string; tags: string[]; seed: string };
+export function toolList(): ToolRow[] {
+  return TOOLS.map((t) => ({ cat: t.cat, title: t.title, tags: t.tags, seed: t.seed }));
 }
 
 /* mirrors app.js computeGridOptions — viewport-adaptive composition */

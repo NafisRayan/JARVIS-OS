@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import InfiniteGrid from "./infinite-grid";
-import { toolCardData, toolSeed, computeGridOptions } from "./gridData";
+import { toolCardData, toolSeed, toolList, type ToolRow, computeGridOptions } from "./gridData";
 import { groupSessions, type Msg } from "./phantomHelpers";
 import PhantomChat from "./PhantomChat";
 import { PHANTOM_MARKUP } from "./phantomMarkup";
@@ -45,11 +45,6 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
     const gridLoading = root.querySelector<HTMLElement>("#gridLoading");
     let cleanupResize: () => void = () => {};
     let grid: InfiniteGrid | null = null;
-    try {
-      grid = new InfiniteGrid(gridHost!, toolCardData() as never, computeGridOptions() as never);
-    } catch (err) {
-      console.error("InfiniteGrid failed:", err);
-    }
     const o = computeGridOptions();
     const onResizeGrid = () => {
       if (!grid?.gl) return;
@@ -60,29 +55,32 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
     };
     addEventListener("resize", onResizeGrid);
     cleanupResize = () => removeEventListener("resize", onResizeGrid);
-    const g = grid;
-    if (g) {
-      g.addEventListener("tilesloaded", () => gridLoading?.classList.add("done"));
-      // tile click → open chat seeded with that tool's starter prompt
-      g.canvas.addEventListener("click", () => {
-        const hover = g.hoverCard;
-        if (hover) {
-          const title = (hover as { title?: string }).title ?? "";
-          window.dispatchEvent(new CustomEvent("phantom-seed", { detail: toolSeed(title) }));
-          location.hash = "#/about";
-        }
-      });
-    }
-    // re-render tiles once webfonts are ready (canvas text uses Plex Mono)
-    document.fonts?.ready
-      .then(() => {
-        if (!grid) return;
-        const fresh = new InfiniteGrid(gridHost!, toolCardData() as never, computeGridOptions() as never);
-        grid.setRunning(false);
-        grid.canvas.remove();
-        grid = fresh;
-      })
-      .catch(() => {});
+
+    // tiles bake asynchronously (image + text overlay per tool), then rebuild
+    const buildGrid = () =>
+      toolCardData()
+        .then((cards) => {
+          if (grid) {
+            grid.setRunning(false);
+            grid.canvas.remove();
+          }
+          grid = new InfiniteGrid(gridHost!, cards as never, o as never);
+          const g = grid;
+          g.addEventListener("tilesloaded", () => gridLoading?.classList.add("done"));
+          // tile click → open chat seeded with that tool's starter prompt
+          g.canvas.addEventListener("click", () => {
+            const hover = g.hoverCard;
+            if (hover) {
+              const title = (hover as { title?: string }).title ?? "";
+              window.dispatchEvent(new CustomEvent("phantom-seed", { detail: toolSeed(title) }));
+              location.hash = "#/about";
+            }
+          });
+        })
+        .catch((err) => console.error("InfiniteGrid failed:", err));
+
+    // wait for webfonts first so baked canvas text uses IBM Plex Mono
+    (document.fonts?.ready ?? Promise.resolve()).then(() => buildGrid()).catch(() => {});
 
     /* ---- router: work / about / careers ---- */
     const pillNav = root.querySelector<HTMLElement>("#pillNav")!;
@@ -155,58 +153,13 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
       cookieCard.classList.add("hide");
     });
 
-    /* ---- chat history: sidebar form (Chat view) + list form (overlay) ---- */
+    /* ---- tools list overlay (grid/burger toggle → same tools, list view) ---- */
     const sessionsOverlay = root.querySelector<HTMLElement>("#sessionsOverlay")!;
     const historySidebar = root.querySelector<HTMLElement>("#ph-history-strip")!;
     const fillSessions = () => {
       const sessions = groupSessions(latestMessages);
-      const count = root.querySelector<HTMLElement>("#sessionCount")!;
-      count.textContent = `${sessions.length} session${sessions.length === 1 ? "" : "s"}`;
 
-      const list = root.querySelector<HTMLElement>("#sessionsList")!;
-      if (!sessions.length) {
-        list.innerHTML =
-          '<div class="proj-row"><span class="p-title">No sessions yet — open Chat and say something.</span></div>';
-      } else {
-        const byDay = new Map<string, number[]>();
-        sessions.forEach((s, i) => {
-          const last = s.messages[s.messages.length - 1] as { createdAt?: string } | undefined;
-          const day =
-            typeof last?.createdAt === "string" && !isNaN(Date.parse(last.createdAt))
-              ? last.createdAt.slice(0, 10)
-              : "UNDATED";
-          if (!byDay.has(day)) byDay.set(day, []);
-          byDay.get(day)!.push(i);
-        });
-        list.innerHTML = [...byDay.entries()]
-          .map(
-            ([day, idxs]) =>
-              `<div class="proj-year">${day}</div>` +
-              idxs
-                .map(
-                  (i) =>
-                    `<div class="proj-row" data-idx="${i}">
-                      <span class="p-title">${(sessions[i].title || "Untitled").replace(/</g, "&lt;")}</span>
-                      <span class="p-tags"><i class="tag">${sessions[i].messages.length} MSG</i>${
-                        i === 0 ? '<i class="tag">LATEST</i>' : ""
-                      }</span>
-                      <span class="p-client">SESSION</span>
-                    </div>`,
-                )
-                .join(""),
-          )
-          .join("");
-        list.querySelectorAll<HTMLElement>(".proj-row").forEach((row) => {
-          row.addEventListener("click", () => {
-            const s = groupSessions(latestMessages)[Number(row.dataset.idx)];
-            if (!s) return;
-            window.dispatchEvent(new CustomEvent("phantom-open-session", { detail: s }));
-            location.hash = "#/about";
-          });
-        });
-      }
-
-      // sidebar form: NEW SESSION + RECENT list (classic chat-app structure)
+      /* sidebar form (Chat view): NEW SESSION + RECENT list */
       const esc = (t: string) => t.replace(/</g, "&lt;").replace(/&/g, "&amp;");
       historySidebar.innerHTML =
         '<button class="chat-newbtn" id="ph-newchat">+ NEW SESSION</button>' +
@@ -233,8 +186,44 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
       });
     };
     fillSessions();
+
+    /* ---- tools list overlay: the same tools as the grid, in list view ---- */
+    const fillTools = () => {
+      const count = root.querySelector<HTMLElement>("#sessionCount")!;
+      count.textContent = `${toolList().length} tools`;
+      const list = root.querySelector<HTMLElement>("#sessionsList")!;
+      const byCat = new Map<string, ToolRow[]>();
+      for (const t of toolList()) {
+        if (!byCat.has(t.cat)) byCat.set(t.cat, []);
+        byCat.get(t.cat)!.push(t);
+      }
+      list.innerHTML = [...byCat.entries()]
+        .map(
+          ([cat, catTools]) =>
+            `<div class="proj-year">${cat}</div>` +
+            catTools
+              .map(
+                (t) =>
+                  `<div class="proj-row tool-row" data-seed="${t.seed.replace(/"/g, "&quot;")}">
+                    <span class="p-title">${t.title}</span>
+                    <span class="p-tags">${t.tags.map((tag) => `<i class="tag">${tag}</i>`).join("")}</span>
+                    <span class="p-client">JARVIS</span>
+                  </div>`,
+              )
+              .join(""),
+        )
+        .join("");
+      list.querySelectorAll<HTMLElement>(".tool-row").forEach((row) => {
+        row.addEventListener("click", () => {
+          window.dispatchEvent(new CustomEvent("phantom-seed", { detail: row.dataset.seed ?? "" }));
+          closeSessions();
+          location.hash = "#/about";
+        });
+      });
+    };
+    fillTools();
     const openSessions = () => {
-      fillSessions();
+      fillTools();
       sessionsOverlay.scrollTop = 0;
       sessionsOverlay.classList.add("open");
     };
