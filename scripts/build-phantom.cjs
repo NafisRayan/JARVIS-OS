@@ -82,13 +82,69 @@ function extractMarkup(html) {
 </div>
 `;
 
-  // careers pill → settings (user mapping: Tools, Chat, Settings)
+  // careers pill → phantom settings (user mapping: Tools, Chat, Settings)
   body = body.replace(
     '<a href="#/careers" data-nav="careers">Careers</a>',
-    '<a href="/settings" data-nav="careers">Settings</a>',
+    '<a href="/phantom/settings" data-nav="careers">Settings</a>',
   );
   body = body.replace('<a href="#/work" data-nav="work" class="active">Work</a>', '<a href="#/work" data-nav="work" class="active">Tools</a>');
   body = body.replace('<a href="#/about" data-nav="about">About</a>', '<a href="#/about" data-nav="about">Chat</a>');
+
+  // Tools view (Work pill) = classic-home equivalent: greeting + headline + feature cards.
+  const tools = [
+    ["GENERATE", "Image studio", "pictures from a description", "Generate an image of "],
+    ["GENERATE", "Video generation", "short clips from text", "Generate a short video of "],
+    ["RESEARCH", "Deep research", "multi-hop, cited answers", "Do deep research on "],
+    ["RESEARCH", "News briefing", "headlines from your feeds", "Give me the latest news headlines."],
+    ["RESEARCH", "Web search", "live sources", "Search the web for "],
+    ["RESEARCH", "Read any page", "URL to clean text", "Read this page and summarize it: "],
+    ["KNOWLEDGE", "Memory", "remembers across sessions", "What do you remember about me?"],
+    ["KNOWLEDGE", "Documents", "semantic search over your files", "Search my documents for "],
+    ["KNOWLEDGE", "Skills", "installable playbooks", "List your installed skills."],
+    ["LIFE", "Todos & notes", "persistent lists", "What's on my todo list?"],
+    ["LIFE", "Reminders", "with push notifications", "Remind me to "],
+    ["LIFE", "Scheduled agents", "cron-driven routines", "Schedule a daily digest at 9am."],
+    ["LIFE", "Automations", "when/then rules", "Create an automation that "],
+    ["CONNECT", "Gmail", "read inbox, draft replies", "Check my recent email."],
+    ["CONNECT", "Calendar", "read and create events", "What's on my calendar?"],
+    ["CONNECT", "Tasks", "list and add", "What tasks do I have?"],
+    ["SYSTEM", "Weather", "open-meteo, no key", "What's the weather?"],
+    ["SYSTEM", "Run code", "opt-in JS sandbox", "Run some code to "],
+    ["SYSTEM", "Quiz me", "playable, any topic", "Make me a quiz about "],
+    ["SYSTEM", "Backup & usage", "json export, 30-day stats", "Show my usage for the last 30 days."],
+  ];
+  const toolsCards = tools
+    .map(
+      ([cat, title, desc, seed]) =>
+        `<button class="role-card tool-card" data-seed="${seed.replace(/"/g, "&quot;")}">
+          <span class="mono cat">${cat}</span>
+          <span class="title">${title}</span>
+          <span class="desc">${desc}</span>
+          <span class="arrow">&#10142;</span>
+        </button>`,
+    )
+    .join("");
+  body = body.replace(
+    /<section class="view[^"]*" id="view-work">[\s\S]*?<!-- ============ ABOUT ============ -->/,
+    `<section class="view page" id="view-work" style="background:#030303;">
+  <div class="tools-inner">
+    <p class="tools-greet mono" id="toolsGreet">Good evening, sir</p>
+    <h1 class="tools-display">Create, explore,<br>be inspired</h1>
+    <p class="tools-sub mono">TAP A TOOL — IT OPENS CHAT, PRE-FILLED. FULL HISTORY LIVES UNDER CHAT.</p>
+    <div class="role-cards tools-cards" id="toolsCards">
+      ${toolsCards}
+    </div>
+  </div>
+</section>
+
+<!-- ============ ABOUT ============ -->`,
+  );
+
+  // SYSTEM page settings card → phantom settings
+  body = body.replace(
+    '<a class="role-card" href="/settings">',
+    '<a class="role-card" href="/phantom/settings">',
+  );
 
   // sessions overlay (chat history, list form) goes before bottom chrome
   body = body.replace('<!-- ============ BOTTOM CHROME ============ -->', sessionsOverlay + '\n<!-- ============ BOTTOM CHROME ============ -->');
@@ -201,12 +257,14 @@ function extractMarkup(html) {
     '<p>ANY MODEL<span class="reg">®</span><br>OPENAI-COMPATIBLE<br>BASE URL + KEY<br>LIVE IN SETTINGS<br>SWAP ANYTIME<br>NO VENDOR LOCK</p>',
   );
 
-  // About view becomes the chat surface (history strip + chat) — clone chrome intact
+  // About view becomes the chat surface — sidebar (history) + main (chat), classic structure
   body = body.replace(
     /<section class="view page about" id="view-about">[\s\S]*?<!-- ============ CAREERS ============ -->/,
     `<section class="view page" id="view-about" style="background:#030303;">
-  <div class="ph-histstrip" id="ph-history-strip"></div>
-  <div class="chat-inner" id="ph-chat-root"></div>
+  <div class="chat-shell">
+    <aside class="chat-sidebar" id="ph-history-strip"></aside>
+    <div class="chat-main" id="ph-chat-root"></div>
+  </div>
 </section>
 
 <!-- ============ CAREERS ============ -->`,
@@ -279,18 +337,109 @@ const css = `/* ============================================================
    ============================================================ */
 ` + scopeCss(cloneCss) + `
 
+/* ============ JARVIS tools landing (Work pill) ============ */
+.ph-root .tools-inner{max-width:1180px;margin:0 auto;padding:150px 44px 160px;}
+.ph-root .tools-greet{
+  text-align:center;font-size:13px;letter-spacing:.06em;color:#d7d7d7;
+  margin-bottom:18px;
+}
+.ph-root .tools-display{
+  text-align:center;font-size:clamp(40px,6vw,88px);font-weight:500;
+  letter-spacing:-.03em;line-height:1.02;color:#fff;
+}
+.ph-root .tools-sub{
+  text-align:center;font-size:10px;letter-spacing:.14em;color:#6f6f6f;
+  margin:34px 0 60px;
+}
+.ph-root .tools-cards{margin-left:0;max-width:none;}
+.ph-root .tool-card .desc{
+  margin-top:auto;font-size:14px;line-height:1.4;color:#9a9a9a;
+  margin-bottom:56px;
+}
+.ph-root .tool-card .title{margin-bottom:8px;}
+.ph-root .tool-card .cat{margin-bottom:auto;}
+
+/* ============ JARVIS settings page — clone idioms ============ */
+.ph-root .pset{max-width:880px;margin:0 auto;padding:130px 44px 160px;}
+.ph-root .pset-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:44px;}
+.ph-root .pset-kicker{font-size:11px;letter-spacing:.1em;color:#cfcfcf;display:block;margin-bottom:14px;}
+.ph-root .pset-title{font-size:clamp(36px,5vw,72px);font-weight:500;letter-spacing:-.028em;line-height:.94;text-transform:uppercase;}
+.ph-root .pset-card{
+  background:#121212;border:1px solid var(--hairline);border-radius:16px;
+  padding:34px;margin-bottom:26px;
+}
+.ph-root .pset-h2{font-size:22px;font-weight:500;letter-spacing:-.02em;margin-bottom:24px;}
+.ph-root .pset-label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:#cfcfcf;margin:22px 0 8px;}
+.ph-root .pset-input{
+  width:100%;background:#0c0c0c;border:1px solid var(--hairline);border-radius:10px;
+  color:#fff;font-family:var(--sans);font-size:15px;padding:13px 16px;outline:0;
+  transition:border-color .25s var(--ease);
+}
+.ph-root .pset-input:focus{border-color:#fff;}
+.ph-root .pset-input:disabled{opacity:.4;}
+.ph-root .pset-input option{background:#121212;color:#fff;}
+.ph-root .pset-row{display:flex;align-items:center;gap:22px;margin-top:18px;flex-wrap:wrap;}
+.ph-root .pset-current{font-size:11px;letter-spacing:.05em;color:#d9d9d9;}
+.ph-root .pset-models{
+  margin-top:14px;display:flex;flex-direction:column;max-height:220px;overflow-y:auto;
+  border:1px solid var(--hairline);border-radius:10px;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;
+}
+.ph-root .pset-model{
+  text-align:left;font-family:var(--mono);font-size:12px;color:#d9d9d9;
+  padding:10px 16px;border-bottom:1px solid rgba(255,255,255,.08);
+  transition:background .2s;
+}
+.ph-root .pset-model:hover{background:rgba(255,255,255,.06);color:#fff;}
+.ph-root .pset-model.active{color:#fff;background:rgba(255,255,255,.1);}
+.ph-root .pset-checks{display:flex;gap:28px;flex-wrap:wrap;margin-top:24px;}
+.ph-root .pset-checks label,.ph-root .pset-radios label{
+  display:flex;align-items:center;gap:9px;font-size:15px;font-weight:500;color:#fff;cursor:pointer;
+}
+.ph-root .pset-checks input,.ph-root .pset-radios input{accent-color:#fff;width:16px;height:16px;}
+.ph-root .pset-radios{display:flex;flex-direction:column;gap:12px;margin:8px 0 6px;}
+.ph-root .pset-save{display:flex;align-items:center;gap:26px;margin-top:10px;}
+.ph-root .pset-savebtn{
+  background:#fff;color:#0a0a0a;border-radius:999px;padding:20px 44px;
+  font-size:17px;font-weight:500;transition:transform .25s var(--ease);
+}
+.ph-root .pset-savebtn:hover{transform:scale(1.04);}
+.ph-root .pset-savebtn:disabled{opacity:.5;}
+.ph-root .pset-status{font-size:11px;letter-spacing:.05em;color:#d9d9d9;}
+
 /* ============ JARVIS chat view — styled with the clone's own idioms ============ */
-.ph-root .ph-histstrip{
-  display:flex;align-items:center;gap:10px;
-  padding:100px 44px 0;overflow-x:auto;scrollbar-width:none;flex-shrink:0;
+.ph-root .chat-shell{display:flex;height:100%;min-height:0;}
+.ph-root .chat-sidebar{
+  width:300px;flex-shrink:0;border-right:1px solid var(--hairline);
+  padding:110px 14px 130px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;
+  display:flex;flex-direction:column;gap:6px;
 }
-.ph-root .ph-histstrip::-webkit-scrollbar{display:none;}
-.ph-root .ph-histlabel{
-  font-size:12px;letter-spacing:.08em;color:#dcdcdc;
-  display:flex;align-items:center;gap:8px;flex-shrink:0;margin-right:8px;
+.ph-root .chat-newbtn{
+  font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:#fff;
+  border:1px solid var(--hairline);border-radius:999px;padding:12px 18px;
+  text-align:left;margin-bottom:18px;transition:border-color .25s var(--ease);
 }
-.ph-root .ph-histlabel::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;}
-.ph-root .ph-histpill{flex-shrink:0;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ph-root .chat-newbtn:hover{border-color:#fff;}
+.ph-root .chat-sidelabel{
+  font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:#9a9a9a;
+  padding:6px 6px 2px;
+}
+.ph-root .chat-sidlink{
+  font-family:var(--sans);font-size:15px;color:#e3e3e3;text-align:left;
+  padding:9px 10px;border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  transition:background .2s;
+}
+.ph-root .chat-sidlink:hover{background:rgba(255,255,255,.06);}
+.ph-root .chat-sidlink.active{background:rgba(255,255,255,.1);color:#fff;}
+.ph-root .chat-sidmeta{
+  font-family:var(--mono);font-size:10px;color:#6f6f6f;padding:0 10px 8px;letter-spacing:.05em;
+}
+.ph-root .chat-main{flex:1;min-width:0;display:flex;flex-direction:column;height:100%;}
+@media (max-width:900px){
+  .ph-root .chat-sidebar{display:none;}
+  .ph-root .chat-label{padding:20px 20px 4px;}
+  .ph-root .chat-scroll{padding:14px 20px 150px;}
+  .ph-root .chat-compose{padding:16px 20px 120px;}
+}
 .ph-root .chat-inner{min-height:100%;display:flex;flex-direction:column;}
 .ph-root .chat-label{
   display:flex;align-items:center;gap:10px;

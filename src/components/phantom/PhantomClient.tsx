@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import InfiniteGrid from "./infinite-grid";
-import { toolCardData, computeGridOptions, toolSeed } from "./gridData";
 import { groupSessions, type Msg } from "./phantomHelpers";
 import PhantomChat from "./PhantomChat";
 import { PHANTOM_MARKUP } from "./phantomMarkup";
@@ -39,50 +37,20 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
     root.innerHTML = PHANTOM_MARKUP;
 
     let latestMessages: Msg[] = bootstrap.messages;
-    let grid: InfiniteGrid | null = null;
 
-    /* ---- WebGL grid (exact clone engine) — tiles = JARVIS tools ---- */
-    const gridHost = root.querySelector<HTMLElement>("#gridHost");
-    const gridLoading = root.querySelector<HTMLElement>("#gridLoading");
-    let cleanupResize: () => void = () => {};
-    const buildGrid = () => {
-      if (grid) {
-        const anyGrid = grid as unknown as { _ro?: { disconnect: () => void } };
-        anyGrid._ro?.disconnect();
-        grid.setRunning(false);
-        grid.canvas.remove();
-      }
-      try {
-        grid = new InfiniteGrid(gridHost!, toolCardData() as never, computeGridOptions() as never);
-      } catch (err) {
-        console.error("InfiniteGrid failed:", err);
-        grid = null;
-      }
-      const o = computeGridOptions();
-      const onResizeGrid = () => {
-        if (!grid?.gl) return;
-        grid.o.gridCols = o.gridCols;
-        grid.o.gridRows = o.gridRows;
-        grid.o.baseCameraZ = o.baseCameraZ;
-        grid.cam.zTarget = o.baseCameraZ;
-      };
-      addEventListener("resize", onResizeGrid);
-      cleanupResize = () => removeEventListener("resize", onResizeGrid);
-      const g = grid;
-      if (!g) return;
-      g.addEventListener("tilesloaded", () => gridLoading?.classList.add("done"));
-      g.canvas.addEventListener("click", () => {
-        const hover = g.hoverCard;
-        if (hover) {
-          const title = (hover as { title?: string }).title ?? "";
-          window.dispatchEvent(new CustomEvent("phantom-seed", { detail: toolSeed(title) }));
-          location.hash = "#/about";
-        }
-      });
+    /* ---- Tools landing: greeting + feature cards (seed → chat) ---- */
+    const setToolsGreet = () => {
+      const h = new Date().getHours();
+      const el = root.querySelector("#toolsGreet");
+      if (el) el.textContent = h < 12 ? "Good morning, sir" : h < 18 ? "Good afternoon, sir" : "Good evening, sir";
     };
-    buildGrid();
-    // re-render tiles once webfonts are ready (canvas text uses Plex Mono)
-    document.fonts?.ready.then(() => buildGrid()).catch(() => {});
+    setToolsGreet();
+    root.querySelectorAll<HTMLElement>("#toolsCards .tool-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("phantom-seed", { detail: card.dataset.seed ?? "" }));
+        location.hash = "#/about";
+      });
+    });
 
     /* ---- router: work / about / careers ---- */
     const pillNav = root.querySelector<HTMLElement>("#pillNav")!;
@@ -103,7 +71,6 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
       });
       moveIndicator();
       if (name !== "about") closeSessions();
-      grid?.setRunning(name === "work");
       const view = root.querySelector(`#${VIEWS[name]}`);
       if (view) view.scrollTop = 0;
     };
@@ -155,9 +122,9 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
       cookieCard.classList.add("hide");
     });
 
-    /* ---- chat history: list form (overlay) + strip (About view) ---- */
+    /* ---- chat history: sidebar form (Chat view) + list form (overlay) ---- */
     const sessionsOverlay = root.querySelector<HTMLElement>("#sessionsOverlay")!;
-    const historyStrip = root.querySelector<HTMLElement>("#ph-history-strip")!;
+    const historySidebar = root.querySelector<HTMLElement>("#ph-history-strip")!;
     const fillSessions = () => {
       const sessions = groupSessions(latestMessages);
       const count = root.querySelector<HTMLElement>("#sessionCount")!;
@@ -166,7 +133,7 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
       const list = root.querySelector<HTMLElement>("#sessionsList")!;
       if (!sessions.length) {
         list.innerHTML =
-          '<div class="proj-row"><span class="p-title">No sessions yet — open About and say something.</span></div>';
+          '<div class="proj-row"><span class="p-title">No sessions yet — open Chat and say something.</span></div>';
       } else {
         const byDay = new Map<string, number[]>();
         sessions.forEach((s, i) => {
@@ -206,22 +173,27 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
         });
       }
 
-      // strip form (About view): horizontally scrollable session pills
+      // sidebar form: NEW SESSION + RECENT list (classic chat-app structure)
       const esc = (t: string) => t.replace(/</g, "&lt;").replace(/&/g, "&amp;");
-      historyStrip.innerHTML =
-        '<span class="mono ph-histlabel">HISTORY</span>' +
-        sessions
-          .slice(0, 12)
-          .map(
-            (s, i) =>
-              `<button class="chat-cbtn ph-histpill${i === 0 ? " active" : ""}" data-idx="${i}">${esc(
-                s.title || "Untitled",
-              )} · ${s.messages.length} MSG</button>`,
-          )
-          .join("");
-      historyStrip.querySelectorAll<HTMLButtonElement>(".ph-histpill").forEach((pill) => {
-        pill.addEventListener("click", () => {
-          const s = groupSessions(latestMessages)[Number(pill.dataset.idx)];
+      historySidebar.innerHTML =
+        '<button class="chat-newbtn" id="ph-newchat">+ NEW SESSION</button>' +
+        '<span class="chat-sidelabel">RECENT</span>' +
+        (sessions.length
+          ? sessions
+              .map(
+                (s, i) =>
+                  `<button class="chat-sidlink${i === 0 ? " active" : ""}" data-idx="${i}" title="${esc(
+                    s.title || "Untitled",
+                  )}">${esc(s.title || "Untitled")}</button>`,
+              )
+              .join("")
+          : '<span class="chat-sidmeta">NO SESSIONS YET</span>');
+      historySidebar.querySelector("#ph-newchat")?.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("phantom-new-session"));
+      });
+      historySidebar.querySelectorAll<HTMLButtonElement>(".chat-sidlink").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const s = groupSessions(latestMessages)[Number(btn.dataset.idx)];
           if (!s) return;
           window.dispatchEvent(new CustomEvent("phantom-open-session", { detail: s }));
         });
@@ -307,8 +279,6 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
       removeEventListener("phantom-messages", onMessages);
       clearInterval(clockTimer);
       clearTimeout(t100);
-      cleanupResize();
-      grid?.setRunning(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
