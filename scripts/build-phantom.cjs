@@ -1,0 +1,379 @@
+/* Generates phantom.css + phantomMarkup.ts from phantom-clone/ so the /phantom
+ * route is a 1:1 port of the clone (user requirement: look EXACTLY the same).
+ * Run: node scripts/build-phantom.cjs  (re-run whenever phantom-clone changes) */
+"use strict";
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.resolve(__dirname, "..");
+const cloneCss = fs.readFileSync(path.join(ROOT, "phantom-clone/css/styles.css"), "utf8");
+const cloneHtml = fs.readFileSync(path.join(ROOT, "phantom-clone/index.html"), "utf8");
+
+/* ---------- CSS: scope every selector under .ph-root ---------- */
+function scopeCss(css) {
+  const out = [];
+  const stack = []; // 'media' | 'keyframes' | 'root'
+  const adjust = (line) => {
+    const open = (line.match(/\{/g) || []).length;
+    const close = (line.match(/\}/g) || []).length;
+    for (let i = 0; i < open; i++) stack.push("root");
+    for (let i = 0; i < close; i++) stack.pop();
+  };
+  for (const line of css.split("\n")) {
+    const trimmed = line.trim();
+    const top = stack[stack.length - 1];
+
+    if (top === "keyframes") {
+      out.push(line);
+      adjust(line);
+      continue;
+    }
+    if (/^@keyframes\s/.test(trimmed)) {
+      out.push(line);
+      const before = stack.length;
+      adjust(line);
+      for (let i = before; i < stack.length; i++) stack[i] = "keyframes";
+      continue;
+    }
+    const selMatch = line.match(/^([^{}@][^{}]*)\{/);
+    if (selMatch) {
+      const sel = selMatch[1].trim();
+      const rest = line.slice(line.indexOf("{"));
+      const scoped = sel
+        .split(",")
+        .map((s) => {
+          s = s.trim();
+          if (!s) return s;
+          if (s === ":root") return ".ph-root";
+          if (s === "html" || s === "body") return ".ph-root";
+          if (s.startsWith("body ")) return ".ph-root " + s.slice(5);
+          return ".ph-root " + s;
+        })
+        .join(", ");
+      out.push(scoped + rest);
+      adjust(line);
+      continue;
+    }
+    out.push(line);
+    adjust(line);
+  }
+  return out.join("\n");
+}
+
+/* ---------- HTML: strip head/scripts, fix asset paths, add JARVIS extras ---------- */
+function extractMarkup(html) {
+  let m = html.match(/<body>([\s\S]*)<\/body>/);
+  let body = m[1];
+  // strip clone scripts (behaviors are ported into React)
+  body = body.replace(/<script[\s\S]*?<\/script>/g, "");
+  // asset path: served at /phantom/assets
+  body = body.replace(/src="assets\//g, 'src="/phantom/assets/');
+  body = body.replace(/href="assets\//g, 'href="/phantom/assets/');
+
+  // JARVIS additions, styled purely with the clone's own classes/idioms:
+  const sessionsOverlay = `
+<!-- ============ ALL SESSIONS OVERLAY (JARVIS) ============ -->
+<div class="overlay projects-overlay" id="sessionsOverlay">
+  <div class="projects-head">
+    <h2 class="display">All sessions</h2>
+    <h2 class="display dim" id="sessionCount">0 sessions</h2>
+  </div>
+  <div class="projects-list" id="sessionsList"></div>
+</div>
+`;
+
+  // sessions overlay (chat history, list form) goes before bottom chrome
+  body = body.replace('<!-- ============ BOTTOM CHROME ============ -->', sessionsOverlay + '\n<!-- ============ BOTTOM CHROME ============ -->');
+
+  // JARVIS content swaps — structure/classes untouched, words become JARVIS's.
+  const swaps = [
+    // tagline
+    [/PHANTOM IS A TECHNOLOGY-LED<br>CREATIVE AGENCY CRAFTING<br>EXPERIENCES FOR GLOBAL BRANDS\./, "JARVIS IS A PERSONAL AI<br>THAT LISTENS, RESEARCHES<br>AND ACTS FOR YOU."],
+    // about tabs
+    [/<button class="tab active" data-tab="agency">Agency<\/button>/, '<button class="tab active" data-tab="agency">FEATURES</button>'],
+    [/<button class="tab" data-tab="approach">Approach<\/button>/, '<button class="tab" data-tab="approach">SYSTEM</button>'],
+    [/id="heroKicker">AGENCY</, 'id="heroKicker">FEATURES<'],
+    [/TECHNOLOGY<br>FOCUSED AND<br>CREATIVELY&nbsp;DRIVEN<span class="reg">®<\/span>/, "NEWS, WEATHER,<br>IMAGES, VIDEO,<br>MEMORY&nbsp;&amp; MORE<span class=\"reg\">®</span>"],
+  ];
+  for (const [re, to] of swaps) body = body.replace(re, to);
+
+  // agencyBody: the three split-sections become JARVIS feature families
+  body = body.replace(
+    /<div id="agencyBody">[\s\S]*?<div class="showreel">/,
+    `<div id="agencyBody">
+      <div class="intro-block">
+        <span class="intro-label mono">FEATURES</span>
+        <p class="display-md">Everything JARVIS can do, live right now. Ask in chat — or tap a tile in Work to pick up where you left off.</p>
+      </div>
+
+      <div class="intro-block">
+        <span class="intro-label mono">FAMILIES</span>
+        <p class="display-md">Three families cover the full toolkit. Every tool is exposed to the model as a first-class capability.</p>
+      </div>
+
+      <div class="split-section">
+        <span class="ss-dot"></span>
+        <div class="ss-title"><h2>Generate</h2></div>
+        <div class="ss-text">
+          <p>Images and video from a sentence.</p>
+          <p>Seeded procedural art, or your provider's image and video models. Quizzes on demand.</p>
+          <a class="cta-pill mono" href="#/chat">GENERATE IN CHAT</a>
+        </div>
+        <div class="ss-img"><img src="/phantom/assets/a_product.jpg" alt=""></div>
+      </div>
+
+      <div class="split-section">
+        <span class="ss-dot"></span>
+        <div class="ss-title"><h2>Research</h2></div>
+        <div class="ss-text">
+          <p>News, web search and page reading.</p>
+          <p>Deep Research mode runs multi-hop searches with citations. Documents upload and answer back.</p>
+          <a class="cta-pill mono" href="#/chat">RESEARCH IN CHAT</a>
+        </div>
+        <div class="ss-img"><img src="/phantom/assets/a_comm.jpg" alt=""></div>
+      </div>
+
+      <div class="split-section">
+        <span class="ss-dot"></span>
+        <div class="ss-title"><h2>Automate</h2></div>
+        <div class="ss-text">
+          <p>Reminders, schedules and agent-created routines.</p>
+          <p>Cron-driven agents, push notifications and audio briefings — hands-free.</p>
+          <a class="cta-pill mono" href="#/chat">AUTOMATE IN CHAT</a>
+        </div>
+        <div class="ss-img"><img src="/phantom/assets/w_buds.jpg" alt=""></div>
+      </div>
+
+    <div class="showreel">`,
+  );
+
+  // logo-wall → tool wall; drop studios + team; recognition → proven
+  const toolWall = `<div class="logo-wall">
+        <span class="lg lg-bold">NEWS</span><span class="lg">WEATHER</span><span class="lg lg-wide">WEB SEARCH</span><span class="lg">READ WEB</span><span class="lg lg-low">gmail</span><span class="lg lg-cond">DRAFTS</span>
+        <span class="lg lg-ft">CAL<span>CALENDAR</span></span><span class="lg lg-dot">TASKS</span><span class="lg">MEMORY</span><span class="lg lg-wide">DOCUMENTS</span><span class="lg lg-bold">IMAGES</span><span class="lg">VIDEO</span>
+        <span class="lg lg-script">Quiz</span><span class="lg">REMINDERS</span><span class="lg lg-wide">SCHEDULES</span><span class="lg">AUTOMATIONS</span><span class="lg lg-low">push</span><span class="lg lg-cond">BACKUP</span>
+        <span class="lg">SKILLS</span><span class="lg lg-wide">RUN CODE</span><span class="lg lg-bold">DEEP RESEARCH</span><span class="lg">VOICE</span><span class="lg lg-low">usage</span><span class="lg">HISTORY</span>
+      </div>
+
+      <div class="recognition">`;
+  body = body.replace(/<div class="logo-wall">[\s\S]*?<div class="recognition">/, toolWall);
+
+  body = body.replace(
+    /<span class="intro-label mono">RECOGNITION<\/span>\s*<p class="display-md">Our legacy of incredible partnerships and projects have been recognised across over 100 industry's most celebrated global awards.<\/p>\s*<a class="cta-pill mono" href="#">HIGHLIGHTS<\/a>/,
+    `<span class="intro-label mono">PROVEN</span>
+        <p class="display-md">Not a mockup — every capability above is wired to the live agent: typed end to end, regression-tested, verified against a real model before it ships.</p>
+        <a class="cta-pill mono" href="#/chat">TRY IT IN CHAT</a>`,
+  );
+
+  // approach panel (SYSTEM tab): Discover/Define/Deliver → Connect/Intelligence/Operations
+  body = body
+    .replace(/<div class="ss-title"><h2>Discover<\/h2>[\s\S]*?<p>Deep immersion into your brand, your audience and the technology that connects them.<\/p>/,
+      `<div class="ss-title"><h2>Connect</h2></div>
+        <div class="ss-text">
+          <p>Gmail, Calendar and Tasks — OAuth-scoped.</p>
+          <p>Read the inbox, draft replies, find events, manage task lists.</p>`)
+    .replace(/<div class="ss-title"><h2>Define<\/h2>[\s\S]*?<p>Rapid prototyping turns strategy into experiences we can test, measure and refine.<\/p>/,
+      `<div class="ss-title"><h2>Intelligence</h2></div>
+        <div class="ss-text">
+          <p>Long-term memory with semantic recall.</p>
+          <p>Embeddings-backed document RAG and installed skills extend what the model knows.</p>`)
+    .replace(/<div class="ss-title"><h2>Deliver<\/h2>[\s\S]*?<p>We ship, maintain and evolve world-class products long after launch day.<\/p>/,
+      `<div class="ss-title"><h2>Operations</h2></div>
+        <div class="ss-text">
+          <p>Backups, usage accounting and web push.</p>
+          <p>Cron keeps reminders and scheduled agents firing while you are away.</p>`);
+
+  // footer addresses → JARVIS
+  body = body.replace(
+    /<p>PHANTOM<span class="reg">®<\/span><br>3RD FLOOR<br>BLOCKCHAIN HOUSE<br>17 BROADWICK STREET<br>LONDON, W1F 0DE<br>UNITED KINGDOM<\/p>/g,
+    '<p>JARVIS<span class="reg">®</span><br>PERSONAL AI<br>RUNS LOCALLY<br>OR ON VERCEL<br>BRING YOUR OWN<br>MODEL</p>',
+  );
+  body = body.replace(
+    /<p>PHQ<span class="reg">®<\/span><br>1 FARADAY STREET<br>LEVEL 1, OFFICES 6-7<br>AUCKLAND, 1052<br>NEW ZEALAND<\/p>/g,
+    '<p>ANY MODEL<span class="reg">®</span><br>OPENAI-COMPATIBLE<br>BASE URL + KEY<br>LIVE IN SETTINGS<br>SWAP ANYTIME<br>NO VENDOR LOCK</p>',
+  );
+
+  // About view becomes the chat surface (history strip + chat) — clone chrome intact
+  body = body.replace(
+    /<section class="view page about" id="view-about">[\s\S]*?<!-- ============ CAREERS ============ -->/,
+    `<section class="view page" id="view-about" style="background:#030303;">
+  <div class="ph-histstrip" id="ph-history-strip"></div>
+  <div class="chat-inner" id="ph-chat-root"></div>
+</section>
+
+<!-- ============ CAREERS ============ -->`,
+  );
+
+  // Careers view → SYSTEM page (clone layout, JARVIS content)
+  body = body.replace(
+    /<div class="careers-manifesto">[\s\S]*?<footer class="about-footer careers-footer">/,
+    `<div class="careers-manifesto">
+      <div class="left-label mono"><span class="dot"></span> SYSTEM</div>
+      <p class="display-md">JARVIS runs on any OpenAI-compatible model you bring. Everything is typed, tested and self-hostable — your keys, your data, your machine.</p>
+      <a class="talk-btn inline" href="/settings">Open settings</a>
+    </div>
+
+    <div class="pa-row">
+      <div class="left-label mono"><span class="dot"></span> JARVIS IS</div>
+      <h2 class="pa-word">Local</h2>
+      <p class="pa-copy">Embeds a real Postgres in-process for zero-setup development, and runs the whole stack on your machine. Deploy to Vercel with a Neon URL when you want it everywhere.</p>
+    </div>
+
+    <div class="pa-row">
+      <div class="left-label mono"><span class="dot"></span> JARVIS IS</div>
+      <h2 class="pa-word">Typed</h2>
+      <p class="pa-copy">End to end, TypeScript strict. A regression suite covers the agent loop, tools, stores and routes — green before anything ships.</p>
+      <div class="pa-object"><img src="/phantom/assets/a_pigeon.jpg" alt=""></div>
+    </div>
+
+    <div class="pa-row">
+      <div class="left-label mono"><span class="dot"></span> JARVIS IS</div>
+      <h2 class="pa-word">Proven</h2>
+      <p class="pa-copy">Verified against a real model, not a mock: streamed tool calls, TTS audio, image generation, scheduled agents — all exercised live.</p>
+      <div class="pa-object"><img src="/phantom/assets/w_ghost.jpg" alt=""></div>
+    </div>
+
+    <div class="roles-section" id="quick-links">
+      <div class="left-label mono"><span class="dot"></span> QUICK</div>
+      <h2 class="display-md">Jump to:</h2>
+      <div class="role-cards">
+        <a class="role-card" href="/settings">
+          <span class="mono cat">SYSTEM</span>
+          <span class="title">Settings &amp; model</span>
+          <span class="arrow">&#10142;</span>
+        </a>
+        <a class="role-card" href="/data">
+          <span class="mono cat">DATA</span>
+          <span class="title">My data</span>
+          <span class="arrow">&#10142;</span>
+        </a>
+        <a class="role-card" href="/">
+          <span class="mono cat">UI</span>
+          <span class="title">Classic interface</span>
+          <span class="arrow">&#10142;</span>
+        </a>
+        <a class="role-card empty" href="#" aria-label="More coming soon">
+          <span class="arrow">&#10142;</span>
+        </a>
+      </div>
+    </div>
+
+    <footer class="about-footer careers-footer">`,
+  );
+
+  return body;
+}
+
+const css = `/* ============================================================
+   JARVIS // PHANTOM — generated from phantom-clone/css/styles.css
+   1:1 port, every selector scoped under .ph-root. DO NOT HAND-EDIT:
+   re-run node scripts/build-phantom.cjs after changing the clone.
+   ============================================================ */
+` + scopeCss(cloneCss) + `
+
+/* ============ JARVIS chat view — styled with the clone's own idioms ============ */
+.ph-root .ph-histstrip{
+  display:flex;align-items:center;gap:10px;
+  padding:100px 44px 0;overflow-x:auto;scrollbar-width:none;flex-shrink:0;
+}
+.ph-root .ph-histstrip::-webkit-scrollbar{display:none;}
+.ph-root .ph-histlabel{
+  font-size:12px;letter-spacing:.08em;color:#dcdcdc;
+  display:flex;align-items:center;gap:8px;flex-shrink:0;margin-right:8px;
+}
+.ph-root .ph-histlabel::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;}
+.ph-root .ph-histpill{flex-shrink:0;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ph-root .chat-inner{min-height:100%;display:flex;flex-direction:column;}
+.ph-root .chat-label{
+  display:flex;align-items:center;gap:10px;
+  padding:26px 44px 8px;font-family:var(--mono);
+  font-size:12px;letter-spacing:.08em;color:#dcdcdc;
+}
+.ph-root .chat-label .dot{width:7px;height:7px;}
+.ph-root .chat-scroll{flex:1;overflow-y:auto;padding:18px 44px 150px;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;}
+.ph-root .chat-msg-user{
+  margin:26px 0 26px auto;max-width:560px;
+  background:var(--pill-bg);border-radius:999px;padding:18px 28px;
+  font-size:17px;line-height:1.45;font-weight:500;
+}
+.ph-root .chat-msg-user img{max-width:220px;border-radius:10px;display:block;margin-bottom:10px;}
+.ph-root .chat-msg-ai{
+  max-width:820px;border-top:1px solid var(--hairline);padding:44px 0 10px;
+  font-size:17px;line-height:1.45;font-weight:500;color:#fff;
+}
+.ph-root .chat-msg-ai p{margin:0 0 1em;}
+.ph-root .chat-msg-ai pre{background:#121212;border:1px solid var(--hairline);border-radius:10px;padding:16px;overflow-x:auto;font-family:var(--mono);font-size:12px;}
+.ph-root .chat-msg-ai code{font-family:var(--mono);font-size:.9em;}
+.ph-root .chat-msg-ai a{color:#d9d9d9;text-decoration:underline;text-underline-offset:3px;}
+.ph-root .chat-msg-ai img{max-width:340px;border-radius:10px;}
+.ph-root .chat-toolchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;}
+.ph-root .chat-toolchips i{
+  font-family:var(--mono);font-style:normal;font-size:10px;letter-spacing:.05em;color:#e8e8e8;
+  background:var(--tag-bg);border-radius:999px;padding:4px 10px 5px;white-space:nowrap;
+}
+.ph-root .chat-toolchips i.on{background:#fff;color:#0d0d0d;}
+.ph-root .chat-actions{display:flex;gap:26px;padding:6px 0 18px;}
+.ph-root .chat-actions button{font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:#d9d9d9;}
+.ph-root .chat-actions button:hover{color:#fff;text-decoration:underline;text-underline-offset:3px;}
+.ph-root .chat-followups{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--hairline);padding-top:8px;}
+.ph-root .chat-followups button{
+  display:flex;justify-content:space-between;align-items:center;text-align:left;
+  padding:12px 0;font-size:17px;font-weight:500;letter-spacing:-.015em;color:#fff;
+  border-bottom:1px solid rgba(255,255,255,.1);transition:background .25s;
+}
+.ph-root .chat-followups button:hover{background:rgba(255,255,255,.045);}
+.ph-root .chat-followups .arrow{color:#cfcfcf;font-size:20px;}
+.ph-root .chat-error{font-family:var(--mono);font-size:11px;color:#e8e8e8;background:var(--tag-bg);border-radius:999px;padding:10px 18px;margin:14px 0;align-self:flex-start;}
+.ph-root .chat-compose{
+  border-top:1px solid var(--hairline);padding:26px 44px 120px;
+  display:flex;flex-direction:column;gap:14px;background:#030303;
+}
+.ph-root .chat-compose textarea{
+  background:transparent;border:0;outline:0;resize:none;color:#fff;
+  font-size:clamp(22px,2.2vw,34px);font-weight:500;letter-spacing:-.02em;line-height:1.2;
+  font-family:var(--sans);max-height:180px;width:100%;caret-color:#fff;
+}
+.ph-root .chat-compose textarea::placeholder{color:#4a4a4a;}
+.ph-root .chat-compose-row{display:flex;align-items:center;gap:18px;}
+.ph-root .chat-compose-row .spacer{flex:1;}
+.ph-root .chat-cbtn{
+  font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:#dcdcdc;
+  border:1px solid var(--hairline);border-radius:999px;padding:9px 18px;
+  transition:all .25s var(--ease);
+}
+.ph-root .chat-cbtn:hover{border-color:#fff;color:#fff;}
+.ph-root .chat-cbtn.active{background:#fff;color:#0d0d0d;border-color:#fff;}
+.ph-root .chat-csend{
+  width:54px;height:54px;border-radius:50%;background:#fff;color:#0d0d0d;
+  font-size:20px;display:flex;align-items:center;justify-content:center;
+  transition:transform .25s var(--ease);
+}
+.ph-root .chat-csend:hover{transform:scale(1.06);}
+.ph-root .chat-csend:disabled{opacity:.35;cursor:default;}
+.ph-root .chat-attach{position:relative;display:inline-block;}
+.ph-root .chat-attach img{width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--hairline);}
+.ph-root .chat-attach button{
+  position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;
+  background:#fff;color:#0d0d0d;font-size:12px;font-family:var(--mono);
+}
+.ph-root .chat-mic.listening{color:#fff;animation:eq .9s infinite ease-in-out;}
+`;
+
+/* ---------- write ---------- */
+const cssOut = path.join(ROOT, "src/app/phantom/phantom.css");
+fs.mkdirSync(path.dirname(cssOut), { recursive: true });
+fs.writeFileSync(cssOut, css);
+
+const markup = extractMarkup(cloneHtml)
+  .replace(/`/g, "\\`")
+  .replace(/\$\{/g, "\\${");
+const tsOut = path.join(ROOT, "src/components/phantom/phantomMarkup.ts");
+fs.writeFileSync(
+  tsOut,
+  `// GENERATED from phantom-clone/index.html — 1:1 DOM port (scripts stripped,
+// assets re-pointed to /phantom/assets, JARVIS chat + sessions overlay added).
+// DO NOT HAND-EDIT: re-run node scripts/build-phantom.cjs after changing the clone.
+export const PHANTOM_MARKUP = \`\n${markup}\`;\n`
+);
+
+console.log("phantom.css:", css.length, "bytes; phantomMarkup.ts written");

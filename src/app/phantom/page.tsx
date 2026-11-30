@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { getSettings } from "@/lib/settings";
 import { loadChat } from "@/lib/chatStore";
-import PhantomApp from "@/components/phantom/PhantomApp";
+import PhantomClient from "@/components/phantom/PhantomClient";
 import type { UIMessage } from "ai";
 
 // Request-time data (history + settings) read directly from the DB — same
@@ -23,7 +23,7 @@ export default async function PhantomPage() {
   const settings = await getSettings();
 
   return (
-    <PhantomApp
+    <PhantomClient
       bootstrap={{
         messages,
         model: settings.model,
