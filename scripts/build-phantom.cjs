@@ -321,7 +321,7 @@ const css = `/* ============================================================
 .ph-root .tool-search:focus{border-color:#fff;}
 .ph-root .tool-search::placeholder{color:#5a5a5a;}
 .ph-root .proj-close{
-  position:absolute;right:44px;top:10px;
+  position:absolute;right:44px;top:-42px;
   font-family:var(--mono);font-size:16px;color:#fff;
   width:48px;height:48px;border:1px solid #fff;border-radius:999px;
   background:rgba(255,255,255,.06);
@@ -336,7 +336,7 @@ const css = `/* ============================================================
   transition:left .35s var(--ease);
 }
 .ph-root:has(#sessionsOverlay.open) .vt-ind{left:calc(100% - 57px);}
-.ph-root .grid-btn,.ph-root .burger-btn{position:relative;z-index:2;}
+.ph-root .grid-btn,.ph-root .burger-btn{position:relative;z-index:2;background:none;}
 .ph-root .grid-btn svg{fill:#0d0d0d;transition:fill .3s;}
 .ph-root .burger-btn i{background:#c7c7c7;transition:background .3s;}
 .ph-root:has(#sessionsOverlay.open) .grid-btn svg{fill:#c7c7c7;}
@@ -383,10 +383,10 @@ const css = `/* ============================================================
   .ph-root .talk-btn{position:static;padding:14px 24px;font-size:15px;}
 }
 
-/* ============ Topbar shadow: keeps chrome legible over the bright grid ============ */
+/* ============ Topbar shadow: 3D tools screen only ============ */
 /* Covers from the very top (behind the chrome text) fading down; z-index -1
    keeps it behind the chrome elements but above the canvas. */
-.ph-root .chrome-top::after{
+.ph-root:has(#view-work.active) .chrome-top::after{
   content:"";position:absolute;left:0;right:0;top:0;height:260px;
   background:linear-gradient(180deg,
     rgba(3,3,3,.8) 0%,
