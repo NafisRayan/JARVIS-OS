@@ -37,3 +37,7 @@
  GET /login 200 in 37ms (next.js: 1.2ms, application-code: 35ms)
  GET /login 200 in 32ms (next.js: 1.5ms, application-code: 31ms)
  POST /api/followups 200 in 655ms (next.js: 5ms, proxy.ts: 7ms, application-code: 643ms)
+(node:18640) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ GET / 200 in 544ms (next.js: 44ms, proxy.ts: 7ms, application-code: 493ms)
+ POST /api/followups 200 in 1073ms (next.js: 11ms, proxy.ts: 7ms, application-code: 1055ms)
