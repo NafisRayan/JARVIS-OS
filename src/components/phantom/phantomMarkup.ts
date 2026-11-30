@@ -142,7 +142,7 @@ export const PHANTOM_MARKUP = `
     <span class="nav-indicator"></span>
     <a href="#/work" data-nav="work" class="active">Work</a>
     <a href="#/about" data-nav="about">About</a>
-    <a href="#/careers" data-nav="careers">Careers</a>
+    <a href="/settings" data-nav="careers">Settings</a>
   </nav>
 </div>
 

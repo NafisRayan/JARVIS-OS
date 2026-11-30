@@ -453,7 +453,7 @@ class InfiniteGrid extends EventTarget {
        from the same lattice loop and transform as the tiles, so they move 1:1 */
     if (this.lineI > 0.003) {
       const Sx = tw * 1.3, Sy = th * 1.3;
-      const lw = 0.025;
+      const lw = 0.0125; // 50% thinner than the clone default
       const mvx = (this._px / Math.max(this.canvas.clientWidth, 1) - 0.5) * 2 * halfW;
       const mvy = -(this._py / Math.max(this.canvas.clientHeight, 1) - 0.5) * 2 * halfH;
       gl.useProgram(this.lineProg);
@@ -473,7 +473,7 @@ class InfiniteGrid extends EventTarget {
           if (Math.abs(vx) < halfW + lw && Math.abs(vy) < halfH + th) {
             const dist = Math.abs(vx - mvx) + Math.abs(vy - mvy);
             if (dist < R) {
-              const a = (1 - dist / R) * this.lineI * 0.85;
+              const a = (1 - dist / R) * this.lineI * 0.425; // 50% fainter than the clone default
               gl.uniform2f(this.lineU.offset, vx, vy);
               gl.uniform2f(this.lineU.size, lw, Sy * 0.96);
               gl.uniform1f(this.lineU.alpha, a);
@@ -485,7 +485,7 @@ class InfiniteGrid extends EventTarget {
           if (Math.abs(hx2) < halfW + tw && Math.abs(hy2) < halfH + lw) {
             const dist = Math.abs(hx2 - mvx) + Math.abs(hy2 - mvy);
             if (dist < R) {
-              const a = (1 - dist / R) * this.lineI * 0.85;
+              const a = (1 - dist / R) * this.lineI * 0.425; // 50% fainter than the clone default
               gl.uniform2f(this.lineU.offset, hx2, hy2);
               gl.uniform2f(this.lineU.size, Sx * 0.96, lw);
               gl.uniform1f(this.lineU.alpha, a);

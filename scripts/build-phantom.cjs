@@ -82,6 +82,12 @@ function extractMarkup(html) {
 </div>
 `;
 
+  // careers pill → settings (user mapping: Work=tools, About=chat, 3rd=settings)
+  body = body.replace(
+    '<a href="#/careers" data-nav="careers">Careers</a>',
+    '<a href="/settings" data-nav="careers">Settings</a>',
+  );
+
   // sessions overlay (chat history, list form) goes before bottom chrome
   body = body.replace('<!-- ============ BOTTOM CHROME ============ -->', sessionsOverlay + '\n<!-- ============ BOTTOM CHROME ============ -->');
 
