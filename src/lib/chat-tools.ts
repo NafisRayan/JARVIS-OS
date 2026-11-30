@@ -262,7 +262,7 @@ export async function createJarvisTools() {
         "Generate an image from a text description. The image is stored and rendered in the chat. ALWAYS reply with a markdown image referencing the returned imageUrl after generating, e.g. ![description](imageUrl).",
       inputSchema: z.object({
         prompt: z.string().describe("Description of the image to create."),
-        size: z.string().optional().describe("Pixel size for programmatic art (e.g. 512). Ignored in model mode."),
+        size: z.string().optional().describe("Pixel size for programmatic art (e.g. 512); in model mode it is forwarded to the provider's /images/generations endpoint (e.g. 1024x1024)."),
       }),
       execute: async ({ prompt, size }) => {
         const img = await generateAndStoreImage(prompt, size ?? "512");

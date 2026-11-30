@@ -22,9 +22,21 @@ export function useVoiceOut() {
   const stop = useCallback(() => {
     epochRef.current++;
     audioRef.current?.pause();
+    const src = audioRef.current?.src;
+    if (src?.startsWith("blob:")) URL.revokeObjectURL(src);
     audioRef.current = null;
     if (typeof window !== "undefined") window.speechSynthesis?.cancel();
     setSpeaking(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      epochRef.current++;
+      audioRef.current?.pause();
+      const src = audioRef.current?.src;
+      if (src?.startsWith("blob:")) URL.revokeObjectURL(src);
+      if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+    };
   }, []);
 
   const speak = useCallback(
@@ -33,6 +45,8 @@ export function useVoiceOut() {
       if (muted || !clean) return;
       const myEpoch = ++epochRef.current;
       audioRef.current?.pause();
+      const staleSrc = audioRef.current?.src;
+      if (staleSrc?.startsWith("blob:")) URL.revokeObjectURL(staleSrc);
       if (typeof window !== "undefined") window.speechSynthesis?.cancel();
       setSpeaking(true);
       const superseded = () => epochRef.current !== myEpoch;
@@ -47,9 +61,11 @@ export function useVoiceOut() {
         if (superseded()) return;
         const blob = await res.blob();
         if (superseded()) return;
-        const audio = new Audio(URL.createObjectURL(blob));
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
         audioRef.current = audio;
         audio.onended = () => {
+          URL.revokeObjectURL(url);
           if (superseded()) return;
           setSpeaking(false);
         };

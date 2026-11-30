@@ -206,6 +206,8 @@ const STATUS_LABELS: Record<string, string> = {
   set_reminder: "Setting reminder",
   create_schedule: "Creating schedule",
   generate_image: "Generating image",
+  generate_video: "Generating video (this can take a few minutes)",
+  check_video: "Checking video generation",
   search_history: "Searching conversations",
   run_code: "Running code",
 };
@@ -274,6 +276,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const [error, setError] = useState("");
   const visionCapable = bootstrap.visionCapable;
   const [model, setModel] = useState(bootstrap.model);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
 
   const selectModel = useCallback((m: string) => {
     setModel(m);
@@ -288,7 +291,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const [mode, setMode] = useState<AgentMode>("chat");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(false);
-  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [followups, setFollowups] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -364,8 +366,13 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   }, [messages, messages.at(-1)?.parts, scrollToBottom]);
 
   useEffect(() => {
+    // One-time mount hydration of persisted UI state (time-of-day greeting,
+    // saved voice) — cannot run during render because localStorage is
+    // browser-only and the greeting depends on wall-clock time.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setGreeting(timeGreeting());
     const savedVoice = localStorage.getItem("jarvis-voice");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (savedVoice && VOICES.some((v) => v.value === savedVoice)) setVoice(savedVoice);
 
     if (!bootstrap.messages.length && !greetedRef.current) {
@@ -387,6 +394,8 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
   // Speaking state clears when playback ends; clear the active button with it.
   useEffect(() => {
+    // Derived-state reset tied to an external signal (audio playback end).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!speaking) setSpeakingIdx(null);
   }, [speaking]);
 
@@ -536,10 +545,12 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       if (typeof p.type !== "string" || !p.type.startsWith("tool-")) continue;
       if (!("state" in p)) continue;
       const state = p.state;
-      if (state !== "input-streaming" && state !== "input-available" && state !== "output-available") continue;
+      const isError = state === "output-error";
+      if (state !== "input-streaming" && state !== "input-available" && state !== "output-available" && !isError)
+        continue;
       steps.push({
         label: STATUS_LABELS[p.type.replace("tool-", "")] ?? "Analyzing",
-        running: state !== "output-available",
+        running: state !== "output-available" && !isError,
       });
     }
     return steps;
@@ -552,11 +563,14 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     if (streaming) return;
     const last = messages[messages.length - 1];
     if (!last || last.role !== "assistant") {
+      // Reset follow-ups when the transcript tail changes (not derivable in render).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFollowups([]);
       return;
     }
     const text = firstText(last).trim();
     if (!text) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFollowups([]);
       return;
     }

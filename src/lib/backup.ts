@@ -78,64 +78,137 @@ export async function exportBackup(): Promise<Backup> {
 }
 
 /** Replace current user data with the backup contents. Returns row counts. */
+function assertBackupArray(name: string, value: unknown): unknown[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error(`backup.${name} must be an array`);
+  return value;
+}
+
+function assertShape(
+  name: string,
+  items: unknown[],
+  check: (item: Record<string, unknown>) => boolean,
+): Record<string, unknown>[] {
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (typeof item !== "object" || item === null || !check(item as Record<string, unknown>)) {
+      throw new Error(`backup.${name}[${i}] is malformed`);
+    }
+  }
+  return items as Record<string, unknown>[];
+}
+
+const isNonEmptyString = (v: unknown) => typeof v === "string";
+
+/** Validate every collection BEFORE touching the database, so a malformed
+ * backup can never leave the user with data deleted and nothing restored. */
+function validateBackup(backup: Backup) {
+  const todos = assertShape(
+    "todos",
+    assertBackupArray("todos", backup.todos),
+    (t) => isNonEmptyString(t.text),
+  );
+  const notes = assertShape(
+    "notes",
+    assertBackupArray("notes", backup.notes),
+    (n) => isNonEmptyString(n.title),
+  );
+  const memories = assertShape(
+    "memories",
+    assertBackupArray("memories", backup.memories),
+    (m) => isNonEmptyString(m.content),
+  );
+  const events = assertShape(
+    "events",
+    assertBackupArray("events", backup.events),
+    (e) =>
+      isNonEmptyString(e.title) &&
+      isNonEmptyString(e.startAt) &&
+      !isNaN(Date.parse(e.startAt as string)),
+  );
+  const reminders = assertShape(
+    "reminders",
+    assertBackupArray("reminders", backup.reminders),
+    (r) =>
+      isNonEmptyString(r.text) &&
+      isNonEmptyString(r.dueAt) &&
+      !isNaN(Date.parse(r.dueAt as string)),
+  );
+  return { todos, notes, memories, events, reminders };
+}
+
 export async function importBackup(backup: Backup): Promise<{ counts: Record<string, number> }> {
   const { apiKey } = (await db.select().from(settings))[0] ?? { apiKey: "" };
-  await db.delete(todos);
-  await db.delete(notes);
-  await db.delete(memories);
-  await db.delete(events);
-  await db.delete(reminders);
+  const valid = validateBackup(backup);
 
-  if (backup.todos?.length) {
-    await db.insert(todos).values(backup.todos.map((t) => ({ text: t.text, done: !!t.done })));
-  }
-  if (backup.notes?.length) {
-    await db.insert(notes).values(backup.notes.map((n) => ({ title: n.title, body: n.body ?? "" })));
-  }
-  if (backup.memories?.length) {
-    await db.insert(memories).values(
-      backup.memories.map((m) => ({
-        content: m.content,
-        source: m.source === "agent" ? ("agent" as const) : ("user" as const),
-      })),
-    );
-  }
-  if (backup.events?.length) {
-    await db.insert(events).values(
-      backup.events.map((e) => ({ title: e.title, startAt: e.startAt, notes: e.notes ?? "" })),
-    );
-  }
-  if (backup.reminders?.length) {
-    await db.insert(reminders).values(
-      backup.reminders.map((r) => ({ text: r.text, dueAt: new Date(r.dueAt), fired: false })),
-    );
-  }
-  if (backup.settings) {
-    const s = backup.settings;
-    await db
-      .update(settings)
-      .set({
-        baseUrl: s.baseUrl ?? "",
-        model: s.model ?? "",
-        ttsVoice: KNOWN_VOICES.has(s.ttsVoice ?? "") ? (s.ttsVoice as string) : DEFAULT_VOICE,
-        location: s.location ?? "",
-        rssFeeds: JSON.stringify(Array.isArray(s.rssFeeds) ? s.rssFeeds : []),
-        imageMode: s.imageMode === "model" ? "model" : "programmatic",
-        imageModel: s.imageModel ?? "",
-        videoModel: s.videoModel ?? "",
-        embeddingsModel: s.embeddingsModel ?? "",
-        apiKey, // never overwritten — secrets stay server-side
-        updatedAt: new Date(),
-      })
-      .where(eq(settings.id, 1));
-  }
+  await db.transaction(async (tx) => {
+    await tx.delete(todos);
+    await tx.delete(notes);
+    await tx.delete(memories);
+    await tx.delete(events);
+    await tx.delete(reminders);
+
+    if (valid.todos.length) {
+      await tx.insert(todos).values(valid.todos.map((t) => ({ text: t.text as string, done: !!t.done })));
+    }
+    if (valid.notes.length) {
+      await tx
+        .insert(notes)
+        .values(valid.notes.map((n) => ({ title: n.title as string, body: (n.body as string) ?? "" })));
+    }
+    if (valid.memories.length) {
+      await tx.insert(memories).values(
+        valid.memories.map((m) => ({
+          content: m.content as string,
+          source: m.source === "agent" ? ("agent" as const) : ("user" as const),
+        })),
+      );
+    }
+    if (valid.events.length) {
+      await tx.insert(events).values(
+        valid.events.map((e) => ({
+          title: e.title as string,
+          startAt: e.startAt as string,
+          notes: (e.notes as string) ?? "",
+        })),
+      );
+    }
+    if (valid.reminders.length) {
+      await tx.insert(reminders).values(
+        valid.reminders.map((r) => ({
+          text: r.text as string,
+          dueAt: new Date(r.dueAt as string),
+          fired: false,
+        })),
+      );
+    }
+    if (backup.settings) {
+      const s = backup.settings;
+      await tx
+        .update(settings)
+        .set({
+          baseUrl: s.baseUrl ?? "",
+          model: s.model ?? "",
+          ttsVoice: KNOWN_VOICES.has(s.ttsVoice ?? "") ? (s.ttsVoice as string) : DEFAULT_VOICE,
+          location: s.location ?? "",
+          rssFeeds: JSON.stringify(Array.isArray(s.rssFeeds) ? s.rssFeeds : []),
+          imageMode: s.imageMode === "model" ? "model" : "programmatic",
+          imageModel: s.imageModel ?? "",
+          videoModel: s.videoModel ?? "",
+          embeddingsModel: s.embeddingsModel ?? "",
+          apiKey, // never overwritten — secrets stay server-side
+          updatedAt: new Date(),
+        })
+        .where(eq(settings.id, 1));
+    }
+  });
   return {
     counts: {
-      todos: backup.todos?.length ?? 0,
-      notes: backup.notes?.length ?? 0,
-      memories: backup.memories?.length ?? 0,
-      events: backup.events?.length ?? 0,
-      reminders: backup.reminders?.length ?? 0,
+      todos: valid.todos.length,
+      notes: valid.notes.length,
+      memories: valid.memories.length,
+      events: valid.events.length,
+      reminders: valid.reminders.length,
     },
   };
 }

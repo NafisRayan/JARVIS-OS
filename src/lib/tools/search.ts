@@ -40,16 +40,27 @@ export async function webSearch(query: string, limit = 8): Promise<SearchResult[
   }
 
   // Fallbacks: the lightweight HTML and lite endpoints, parsed directly.
+  // An empty result page (no match for the query) is a valid outcome, not an
+  // error — but keep falling through, because an anomaly block can also parse
+  // as empty. Only if every endpoint errors do we report unavailability; if
+  // endpoints respond but every page is empty, the query simply has no hits.
+  let sawEmptyPage = false;
   try {
-    return await htmlSearch(trimmed, limit);
+    const results = await htmlSearch(trimmed, limit);
+    if (results.length) return results;
+    sawEmptyPage = true;
   } catch (err) {
     lastError = err;
   }
   try {
-    return await liteSearch(trimmed, limit);
+    const results = await liteSearch(trimmed, limit);
+    if (results.length) return results;
+    sawEmptyPage = true;
   } catch (err) {
     lastError = err;
   }
+
+  if (sawEmptyPage) return [];
 
   throw new Error(
     `Web search is temporarily unavailable (the search engine is rate limiting us): ${
@@ -88,7 +99,7 @@ async function htmlSearch(query: string, limit: number): Promise<SearchResult[]>
       description: snippets[results.length] ?? "",
     });
   }
-  if (!results.length) throw new Error("html endpoint returned no results");
+  if (!results.length) return [];
   return results;
 }
 
@@ -121,7 +132,7 @@ async function liteSearch(query: string, limit: number): Promise<SearchResult[]>
       description: snippets[results.length] ?? "",
     });
   }
-  if (!results.length) throw new Error("lite endpoint returned no results");
+  if (!results.length) return [];
   return results;
 }
 
