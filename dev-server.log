@@ -121,3 +121,4 @@
  POST /api/followups 200 in 627ms (next.js: 15ms, proxy.ts: 5ms, application-code: 607ms)
  GET /phantom/settings 200 in 1142ms (next.js: 952ms, proxy.ts: 4ms, application-code: 186ms)
  GET /phantom 200 in 336ms (next.js: 44ms, proxy.ts: 5ms, application-code: 287ms)
+ POST /api/followups 200 in 1081ms (next.js: 16ms, proxy.ts: 10ms, application-code: 1055ms)
