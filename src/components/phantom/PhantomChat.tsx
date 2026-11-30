@@ -35,6 +35,7 @@ export default function PhantomChat({
   const [modelMenu, setModelMenu] = useState(false);
   const [models, setModels] = useState<string[] | null>(null);
   const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelQuery, setModelQuery] = useState("");
   const [error, setError] = useState("");
   const [followups, setFollowups] = useState<string[]>([]);
   const [imageB64, setImageB64] = useState<string | null>(null);
@@ -127,6 +128,20 @@ export default function PhantomChat({
     },
     [streaming, sendMessage, clearError, stopSpeech, mode],
   );
+
+  // close the model menu on outside click; reset its search when closed
+  useEffect(() => {
+    if (!modelMenu) {
+      setModelQuery("");
+      return;
+    }
+    const onDoc = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (!t.closest(".chat-modelmenu") && !t.closest(".chat-modelbtn")) setModelMenu(false);
+    };
+    document.addEventListener("click", onDoc);
+    return () => document.removeEventListener("click", onDoc);
+  }, [modelMenu]);
 
   // mic — declared before the chrome-wiring effect that starts it
   const { listening, supported, interim, error: sttError, start: startVoice, stop: stopMic } = useVoiceInput(
@@ -224,26 +239,45 @@ export default function PhantomChat({
           </button>
           {modelMenu && (
             <div className="chat-modelmenu">
-              {modelsLoading && <div className="chat-modelitem">LOADING…</div>}
-              {models?.length === 0 && <div className="chat-modelitem">NO MODELS — SET BASE URL + KEY IN SETTINGS</div>}
-              {models?.map((m) => (
-                <button
-                  key={m}
-                  className={`chat-modelitem${m === model ? " active" : ""}`}
-                  onClick={() => {
-                    fetch("/api/models", {
-                      method: "PATCH",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ model: m }),
-                    })
-                      .then((r) => (r.ok ? setModel(m) : setError("Model change failed")))
-                      .catch(() => {});
-                    setModelMenu(false);
-                  }}
-                >
-                  {m}
-                </button>
-              ))}
+              <input
+                className="chat-modelsearch"
+                placeholder="SEARCH MODELS"
+                value={modelQuery}
+                onChange={(e) => setModelQuery(e.target.value)}
+                autoComplete="off"
+                autoFocus
+              />
+              <div className="chat-modellist">
+                {modelsLoading && <div className="chat-modelitem empty">LOADING…</div>}
+                {models?.length === 0 && (
+                  <div className="chat-modelitem empty">NO MODELS — SET BASE URL + KEY IN SETTINGS</div>
+                )}
+                {models &&
+                  models
+                    .filter((m) => !modelQuery || m.toLowerCase().includes(modelQuery.toLowerCase()))
+                    .map((m) => (
+                      <button
+                        key={m}
+                        className={`chat-modelitem${m === model ? " active" : ""}`}
+                        onClick={() => {
+                          fetch("/api/models", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ model: m }),
+                          })
+                            .then((r) => (r.ok ? setModel(m) : setError("Model change failed")))
+                            .catch(() => {});
+                          setModelMenu(false);
+                          setModelQuery("");
+                        }}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                {models && models.filter((m) => !modelQuery || m.toLowerCase().includes(modelQuery.toLowerCase())).length === 0 && (
+                  <div className="chat-modelitem empty">NO MATCHES</div>
+                )}
+              </div>
             </div>
           )}{" "}
           — {mode.toUpperCase()}
@@ -410,7 +444,7 @@ export default function PhantomChat({
       </div>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [messages, streaming, error, sttError, followups, mode, model, imageB64, input, listening, interim, copiedIdx, modelMenu, models, modelsLoading, bootstrap.storageError],
+    [messages, streaming, error, sttError, followups, mode, model, imageB64, input, listening, interim, copiedIdx, modelMenu, models, modelsLoading, modelQuery, bootstrap.storageError],
   );
 
   return createPortal(view, portalTarget);

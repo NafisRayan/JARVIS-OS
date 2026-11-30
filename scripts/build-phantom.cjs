@@ -404,17 +404,32 @@ const css = `/* ============================================================
 }
 .ph-root .chat-modelbtn:hover{border-bottom-style:solid;}
 .ph-root .chat-modelmenu{
-  position:absolute;left:0;top:100%;min-width:380px;max-height:260px;overflow-y:auto;
-  background:#121212;border:1px solid var(--hairline);border-radius:10px;
-  z-index:70;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;
+  position:absolute;left:0;top:calc(100% + 10px);width:480px;
+  background:rgba(22,22,22,.9);backdrop-filter:blur(14px);
+  border:1px solid var(--hairline);border-radius:18px;
+  box-shadow:0 24px 70px rgba(0,0,0,.55);
+  z-index:80;padding:8px;
+}
+.ph-root .chat-modelsearch{
+  width:calc(100% - 20px);margin:6px;background:transparent;
+  border:0;border-bottom:1px solid var(--hairline);outline:0;
+  color:#fff;font-family:var(--mono);font-size:13px;letter-spacing:.05em;
+  padding:10px 6px;
+}
+.ph-root .chat-modelsearch::placeholder{color:#5a5a5a;}
+.ph-root .chat-modellist{
+  max-height:300px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;
+  margin-top:4px;
 }
 .ph-root .chat-modelitem{
-  display:block;width:100%;text-align:left;font-family:var(--mono);font-size:12px;
-  color:#d9d9d9;padding:11px 16px;border-bottom:1px solid rgba(255,255,255,.08);
-  transition:background .2s;
+  display:block;width:100%;text-align:left;font-family:var(--mono);font-size:12.5px;
+  color:#d9d9d9;padding:12px 14px;border-radius:9px;margin-bottom:2px;
+  transition:background .15s;
 }
-.ph-root .chat-modelitem:hover{background:rgba(255,255,255,.06);color:#fff;}
-.ph-root .chat-modelitem.active{color:#fff;background:rgba(255,255,255,.1);}
+.ph-root .chat-modelitem:hover{background:rgba(255,255,255,.07);color:#fff;}
+.ph-root .chat-modelitem.active{background:#fff;color:#0d0d0d;}
+.ph-root .chat-modelitem.empty{color:#6f6f6f;cursor:default;}
+.ph-root .chat-modelitem.empty:hover{background:none;color:#6f6f6f;}
 
 /* ============ JARVIS chat view — styled with the clone's own idioms ============ */
 .ph-root .chat-shell{display:flex;height:100%;min-height:0;}
