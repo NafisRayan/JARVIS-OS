@@ -75,11 +75,27 @@ async function createJob(
   return (await res.json()) as VideoJob;
 }
 
+/** Poll failure with retryability: 4xx means the provider has no such job
+ * (expired/unknown — nothing to resume); 5xx/timeout/network may be transient
+ * and must NOT abandon a paid-for job. */
+class JobPollError extends Error {
+  retryable: boolean;
+  constructor(message: string, retryable: boolean) {
+    super(message);
+    this.retryable = retryable;
+  }
+}
+
 async function fetchJob(cfg: { baseUrl: string; apiKey: string }, jobId: string): Promise<VideoJob> {
-  const res = await fetch(`${cfg.baseUrl}/videos/${jobId}`, { headers: authHeaders(cfg.apiKey) });
+  let res: Response;
+  try {
+    res = await fetch(`${cfg.baseUrl}/videos/${jobId}`, { headers: authHeaders(cfg.apiKey) });
+  } catch (err) {
+    throw new JobPollError(err instanceof Error ? err.message : "job poll failed", true);
+  }
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 200);
-    throw new Error(`Video job poll failed (${res.status}): ${detail}`);
+    throw new JobPollError(`Video job poll failed (${res.status}): ${detail}`, res.status >= 500);
   }
   return (await res.json()) as VideoJob;
 }
@@ -168,7 +184,13 @@ export async function checkPendingVideos(): Promise<{
     try {
       job = await fetchJob(cfg, row.jobId);
     } catch (err) {
-      // Provider lost the job (expired/unknown) — nothing to resume.
+      if (err instanceof JobPollError && err.retryable) {
+        // Transient poll failure (timeout/5xx/rate limit) — keep the parked job
+        // so a later check can still collect the already-paid-for clip.
+        stillRunning++;
+        continue;
+      }
+      // Provider lost the job (expired/unknown, 4xx) — nothing to resume.
       failed.push({
         prompt: row.prompt,
         error: err instanceof Error ? err.message : "job poll failed",
@@ -177,7 +199,15 @@ export async function checkPendingVideos(): Promise<{
       continue;
     }
     if (job.status === "completed") {
-      const { mime, data } = await downloadContent(cfg, row.jobId);
+      let content: { mime: string; data: string };
+      try {
+        content = await downloadContent(cfg, row.jobId);
+      } catch {
+        // Download failed but the job exists — keep it parked for the next check.
+        stillRunning++;
+        continue;
+      }
+      const { mime, data } = content;
       const [inserted] = await db
         .insert(generatedVideos)
         .values({ prompt: row.prompt, model: row.model, seconds: row.seconds, mime, data })

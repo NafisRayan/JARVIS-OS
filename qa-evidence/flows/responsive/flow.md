@@ -9,4 +9,4 @@
 | R3 | Settings at 390px | ✅ Sections stack; inputs full-width | features/settings screenshots (same session) |
 
 ## Issues
-- **QA-6 (Minor):** the chat error toast overlaps the footer disclaimer text ("JARVIS can make mistakes…") at the bottom of the viewport — z-index/stacking collision. Evidence: `01-mobile-chat.png` bottom edge.
+- **QA-6 (Minor) — CLOSED 2026-11-30, obsolete:** the chat redesign removed the footer disclaimer ("JARVIS can make mistakes…") and errors now render inline in the transcript above the composer, not as a floating toast. Re-verified at 390×844: `02-mobile-chat-rebrand.png` (no overlap possible).

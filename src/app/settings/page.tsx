@@ -295,7 +295,9 @@ export default function SettingsPage() {
         return;
       }
       const blob = await res.blob();
-      const audio = new Audio(URL.createObjectURL(blob));
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.onended = () => URL.revokeObjectURL(url);
       setTaskMessage("");
       void audio.play();
     } catch {

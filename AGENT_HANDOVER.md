@@ -1,5 +1,13 @@
 # AGENT HANDOVER — JARVIS Assistant
 
+**Update 2026-11-30 — branch merged to master; Kokoro TTS + attachments + video gen verified live (agent session).**
+- **Branch cutover:** GitHub PR #1 merged the old `wip/feature-wave` into origin/master. The `wip/Switch-TTS-engine-from-Microsoft-Edge-to-Kokoro` line (which already contained feature-wave history) was fast-forwarded into local `master` and merged with origin/master — local master now `2d2d7db` + merge, **35 ahead of origin/master, NOT PUSHED (standing gate).**
+- **E2E verified live (real provider, gemma-4-26b-a4b-it via OpenRouter):** login → chat streaming; **Kokoro TTS** (`POST /api/tts` 200, 321KB WAV 24kHz mono, worker path, ~1.3s warm / 41s cold model load); attachment preview (thumbnail + Remove image) **plus a fix:** image-only sends were impossible (`canSend`/`send()` required non-empty text) — fixed in `2d2d7db`, verified end-to-end (`POST /api/chat` 200 with image, no text). Video-gen Settings surface verified; **live video generation untested (no video model configured; spends provider credits — user-gated).**
+- **Env bug found+fixed on this machine:** `kokoro-js` was in package.json/lockfile but missing from `node_modules` (stale install) → `/api/tts` returned 502 "Cannot find package"; `npm install` resolved. If TTS 502s on a machine, run `npm install` first.
+- **Next.js 16.4.3 shows a known security-vulnerability advisory on `next dev`** (https://registry.npmjs.org/-/npm/v1/security/advisories/bulk) — upgrade is user-gated.
+- **Suite at merge point:** tsc clean; 29 files / 149 tests green (pre-merge measurement, same tree content).
+
+---
 **Update 2026-11-04b — Wave 3: reminders, schedules-by-chat, image gen, Telegram, hooks, history search/export, backup, automations, My data, QA polish (branch `wip/feature-wave`, ~30 commits, NOT PUSHED).**
 - **Reminders:** `reminders` table; `set_reminder` tool (chat natural language works — verified live); `/api/data/reminders` + Reminders panel in My data; `/api/cron` fires due reminders (push + chat-history row). Precision needs a per-minute scheduler locally — Vercel free cron is daily (documented).
 - **Agent-created schedules:** `create_schedule` tool + `createScheduledTask()` helper in scheduler.ts (cron-validated). Model can now create its own recurring agents from chat.
@@ -249,3 +257,9 @@ npm run build           # production build
 - Vision: image attach button only when "vision capable" toggle on; image sent as data URL `image_url` part.
 - `email_cache` table exists but is unused so far (was for listing without hitting Gmail every time) — optional.
 - agent-browser UI test incomplete: login screenshot verified; chat interaction not yet (was interrupted by `click @e3` arg quoting issue — use `agent-browser click "button"` or re-snapshot refs).
+
+**Update 2026-11-30b — SQA pass 2 fixes.**
+- **F2:** Next.js upgraded 16.4.3 → 16.4.6 (fixes GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8 cache-leak advisories; `next dev`/`build` no longer halt on the security interstitial).
+- **F3:** `phantom-clone/` (31MB design-experiment binaries, commit `b0505c6`) removed from the checkout in a follow-up commit; still recoverable from history.
+- **F5:** QA-6 (mobile toast overlap) closed as obsolete — rebrand removed the disclaimer footer, errors render inline; re-verified at 390×844 (`qa-evidence/flows/responsive/02-mobile-chat-rebrand.png`).
+- **Gates on 16.4.6:** tsc clean, 31 files / 158 tests green, `npm run build` green on first attempt (no security interstitial).

@@ -38,6 +38,7 @@ export default function DataPage() {
   const [historyResults, setHistoryResults] = useState<HistoryHit[] | null>(null);
   const [historyMessage, setHistoryMessage] = useState("");
   const [rules, setRules] = useState<Automation[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [ruleName, setRuleName] = useState("");
   const [ruleWhen, setRuleWhen] = useState("");
   const [ruleThen, setRuleThen] = useState("");
@@ -49,15 +50,27 @@ export default function DataPage() {
       if (!res.ok) return null;
       return ((await res.json()) as Record<string, T[]>)[key] ?? [];
     };
-    setTodos(await grab<Todo>("/api/data/todos", "todos"));
-    setNotes(await grab<Note>("/api/data/notes", "notes"));
-    setMemories(await grab<Memory>("/api/data/memories", "memories"));
-    setReminders(await grab<Reminder>("/api/data/reminders", "reminders"));
-    setEvents(await grab<Event>("/api/data/events", "events"));
-    setRules(await grab<Automation>("/api/data/automations", "rules"));
+    // Promise.allSettled: one failing endpoint must not abort the others.
+    const [todosR, notesR, memoriesR, remindersR, eventsR, rulesR] = await Promise.allSettled([
+      grab<Todo>("/api/data/todos", "todos"),
+      grab<Note>("/api/data/notes", "notes"),
+      grab<Memory>("/api/data/memories", "memories"),
+      grab<Reminder>("/api/data/reminders", "reminders"),
+      grab<Event>("/api/data/events", "events"),
+      grab<Automation>("/api/data/automations", "rules"),
+    ]);
+    setTodos(todosR.status === "fulfilled" ? todosR.value : null);
+    setNotes(notesR.status === "fulfilled" ? notesR.value : null);
+    setMemories(memoriesR.status === "fulfilled" ? memoriesR.value : null);
+    setReminders(remindersR.status === "fulfilled" ? remindersR.value : null);
+    setEvents(eventsR.status === "fulfilled" ? eventsR.value : null);
+    setRules(rulesR.status === "fulfilled" ? rulesR.value : null);
+    setLoadError([todosR, notesR, memoriesR, remindersR, eventsR, rulesR].some((r) => r.status === "rejected"));
   }, []);
 
   useEffect(() => {
+    // loadAll sets state only after awaiting its fetches (async, not cascading).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadAll();
   }, [loadAll]);
 
@@ -248,6 +261,18 @@ export default function DataPage() {
           </Link>
         </div>
       </div>
+
+      {loadError && (
+        <div role="alert" className="flex items-center justify-between rounded-2xl border border-border bg-surface px-4 py-3 text-sm">
+          <span className="text-muted">Some data failed to load. Your session may have expired — try logging in again.</span>
+          <button
+            onClick={() => void loadAll()}
+            className="rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-white hover:bg-accent-hover"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <section className={card}>
         <h2 className={heading}>To-dos</h2>

@@ -18,7 +18,7 @@
 | QA-3 | Minor | Auth a11y | Login error not announced (`role="alert"` missing) |
 | QA-4 | Minor | Auth UX | No logout control anywhere |
 | QA-5 | Minor | Chat a11y | No `h1` on chat page; assistant markdown text absent from a11y tree |
-| QA-6 | Minor | Responsive | Error toast overlaps footer disclaimer at 390×844 |
+| QA-6 | Minor | Responsive | ~~Error toast overlaps footer disclaimer at 390×844~~ **Closed 2026-11-30 — obsolete:** the elle-rebrand removed the footer disclaimer and errors now render inline in the transcript (no floating toast). Re-verified at 390×844 (`02-mobile-chat-rebrand.png`) |
 | QA-7 | Minor | Chat UX | Tool invocations invisible (no tool-status chips) |
 
 **Verdict:** all core flows function end-to-end with a real model. QA-1/QA-2 found 2026-11-04 and **fixed + re-verified the same day** (see report.md). No known ship blockers.

@@ -44,6 +44,9 @@ describe("PUT /api/settings", () => {
         codeExecution: true,
         location: "Dhaka",
         embeddingsModel: "text-embedding-3-small",
+        imageMode: "model",
+        imageModel: "img-1",
+        videoModel: "vid-1",
         vapidPublicKey: "pub-1",
         vapidPrivateKey: "priv-1",
         disabledSkills: '["email-triage"]',
@@ -62,6 +65,9 @@ describe("PUT /api/settings", () => {
     expect(saved.codeExecution).toBe(true);
     expect(saved.location).toBe("Dhaka");
     expect(saved.embeddingsModel).toBe("text-embedding-3-small");
+    expect(saved.imageMode).toBe("model");
+    expect(saved.imageModel).toBe("img-1");
+    expect(saved.videoModel).toBe("vid-1");
     expect(saved.vapidPublicKey).toBe("pub-1");
     expect(saved.vapidPrivateKey).toBe("priv-1");
     expect(saved.disabledSkills).toBe('["email-triage"]');

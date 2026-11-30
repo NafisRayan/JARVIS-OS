@@ -54,6 +54,12 @@ describe("jarvis tool registry", () => {
       "list_tasks",
       "add_task",
       "search_documents",
+      "generate_image",
+      "generate_video",
+      "check_video",
+      "set_reminder",
+      "create_schedule",
+      "search_history",
     ]) {
       expect(names).toContain(expected);
     }

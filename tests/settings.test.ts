@@ -38,6 +38,9 @@ describe("settings store", () => {
       sttApiKey: "gsk_x",
       location: "Dhaka",
       embeddingsModel: "text-embedding-3-small",
+      imageMode: "model",
+      imageModel: "img-1",
+      videoModel: "vid-1",
       vapidPublicKey: "pub",
       vapidPrivateKey: "priv",
       disabledSkills: '["email-triage"]',
@@ -55,6 +58,9 @@ describe("settings store", () => {
     expect(s.sttApiKey).toBe("gsk_x");
     expect(s.location).toBe("Dhaka");
     expect(s.embeddingsModel).toBe("text-embedding-3-small");
+    expect(s.imageMode).toBe("model");
+    expect(s.imageModel).toBe("img-1");
+    expect(s.videoModel).toBe("vid-1");
     expect(s.vapidPublicKey).toBe("pub");
     expect(s.vapidPrivateKey).toBe("priv");
     expect(s.disabledSkills).toBe('["email-triage"]');
