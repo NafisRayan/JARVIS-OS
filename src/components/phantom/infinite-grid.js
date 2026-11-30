@@ -99,14 +99,8 @@ const LINE_VS = `
 const LINE_FS = `
   precision mediump float;
   uniform float u_alpha;
-  varying vec2 v_uv;
   void main(){
-    /* dotted: soft round dots chained along the line's long axis (works for
-       both orientations — the short axis contributes a near-constant offset) */
-    float s = (v_uv.x + v_uv.y) * 22.0;
-    float d = abs(fract(s) - 0.5);
-    float dotm = smoothstep(0.32, 0.12, d);
-    gl_FragColor = vec4(vec3(1.0), u_alpha * dotm);
+    gl_FragColor = vec4(vec3(1.0), u_alpha);
   }`;
 
 function compile(gl, type, src) {
