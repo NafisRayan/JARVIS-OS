@@ -556,6 +556,37 @@
 .ph-root .pset-savebtn:disabled{opacity:.5;}
 .ph-root .pset-status{font-size:11px;letter-spacing:.05em;color:#d9d9d9;}
 
+/* ============ Chat view: hide clone chrome pieces that collide ============ */
+/* (logo + SOUND toggle stay; tagline/clocks/talk-pill/bottom chrome go) */
+.ph-root:has(#view-about.active) .view-toggles,
+.ph-root:has(#view-about.active) .pill-nav,
+.ph-root:has(#view-about.active) .tagline,
+.ph-root:has(#view-about.active) .clocks,
+.ph-root:has(#view-about.active) .talk-btn:not(.inline),
+.ph-root:has(#view-about.active) .sound-toggle,
+.ph-root:has(#view-about.active) .logo{display:none;}
+.ph-root:has(#view-about.active) .chat-sidebar{padding-top:40px;}
+.ph-root:has(#view-about.active) .chat-compose{padding-bottom:56px;}
+.ph-root:has(#view-about.active) .chat-sidebar{padding-bottom:56px;}
+
+.ph-root .chat-modelbtn{
+  font: inherit;color:#fff;background:none;border:0;cursor:pointer;
+  border-bottom:1px dashed rgba(255,255,255,.4);padding-bottom:1px;
+}
+.ph-root .chat-modelbtn:hover{border-bottom-style:solid;}
+.ph-root .chat-modelmenu{
+  position:absolute;left:0;top:100%;min-width:380px;max-height:260px;overflow-y:auto;
+  background:#121212;border:1px solid var(--hairline);border-radius:10px;
+  z-index:70;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;
+}
+.ph-root .chat-modelitem{
+  display:block;width:100%;text-align:left;font-family:var(--mono);font-size:12px;
+  color:#d9d9d9;padding:11px 16px;border-bottom:1px solid rgba(255,255,255,.08);
+  transition:background .2s;
+}
+.ph-root .chat-modelitem:hover{background:rgba(255,255,255,.06);color:#fff;}
+.ph-root .chat-modelitem.active{color:#fff;background:rgba(255,255,255,.1);}
+
 /* ============ JARVIS chat view — styled with the clone's own idioms ============ */
 .ph-root .chat-shell{display:flex;height:100%;min-height:0;}
 .ph-root .chat-sidebar{

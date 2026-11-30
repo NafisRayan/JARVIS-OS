@@ -31,6 +31,10 @@ export default function PhantomChat({
   portalTarget: HTMLElement;
 }) {
   const [mode, setMode] = useState<AgentMode>("chat");
+  const [model, setModel] = useState(bootstrap.model);
+  const [modelMenu, setModelMenu] = useState(false);
+  const [models, setModels] = useState<string[] | null>(null);
+  const [modelsLoading, setModelsLoading] = useState(false);
   const [error, setError] = useState("");
   const [followups, setFollowups] = useState<string[]>([]);
   const [imageB64, setImageB64] = useState<string | null>(null);
@@ -194,8 +198,55 @@ export default function PhantomChat({
   const view = useMemo(
     () => (
       <div className="chat-inner">
-        <div className="chat-label">
-          <span className="dot" /> CHAT — {bootstrap.model || "NO MODEL"} — {mode.toUpperCase()}
+        <div className="chat-label" style={{ position: "relative" }}>
+          <span className="dot" /> CHAT —{" "}
+          <button
+            className="chat-modelbtn"
+            title="Change model"
+            onClick={() => {
+              setModelMenu((open) => !open);
+              if (!models) {
+                setModelsLoading(true);
+                fetch("/api/models")
+                  .then((r) => (r.ok ? r.json() : null))
+                  .then((d) => {
+                    setModels(d?.models ?? []);
+                    setModelsLoading(false);
+                  })
+                  .catch(() => {
+                    setModelsLoading(false);
+                    setModelMenu(false);
+                  });
+              }
+            }}
+          >
+            {model || "NO MODEL"} ▾
+          </button>
+          {modelMenu && (
+            <div className="chat-modelmenu">
+              {modelsLoading && <div className="chat-modelitem">LOADING…</div>}
+              {models?.length === 0 && <div className="chat-modelitem">NO MODELS — SET BASE URL + KEY IN SETTINGS</div>}
+              {models?.map((m) => (
+                <button
+                  key={m}
+                  className={`chat-modelitem${m === model ? " active" : ""}`}
+                  onClick={() => {
+                    fetch("/api/models", {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ model: m }),
+                    })
+                      .then((r) => (r.ok ? setModel(m) : setError("Model change failed")))
+                      .catch(() => {});
+                    setModelMenu(false);
+                  }}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          )}{" "}
+          — {mode.toUpperCase()}
         </div>
 
         <div className="chat-scroll">
@@ -359,7 +410,7 @@ export default function PhantomChat({
       </div>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [messages, streaming, error, sttError, followups, mode, imageB64, input, listening, interim, copiedIdx, bootstrap.model, bootstrap.storageError],
+    [messages, streaming, error, sttError, followups, mode, model, imageB64, input, listening, interim, copiedIdx, modelMenu, models, modelsLoading, bootstrap.storageError],
   );
 
   return createPortal(view, portalTarget);
