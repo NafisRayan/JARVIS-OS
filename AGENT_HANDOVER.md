@@ -263,3 +263,10 @@ npm run build           # production build
 - **F3:** `phantom-clone/` (31MB design-experiment binaries, commit `b0505c6`) removed from the checkout in a follow-up commit; still recoverable from history.
 - **F5:** QA-6 (mobile toast overlap) closed as obsolete — rebrand removed the disclaimer footer, errors render inline; re-verified at 390×844 (`qa-evidence/flows/responsive/02-mobile-chat-rebrand.png`).
 - **Gates on 16.4.6:** tsc clean, 31 files / 158 tests green, `npm run build` green on first attempt (no security interstitial).
+
+**Update 2026-11-30c — Phantom UI (parallel front-end) shipped on `wip/phantom-ui-connecting-to-the-system`.**
+- **What:** second JARVIS UI at `/phantom` in the Phantom Studios aesthetic (pure black, IBM Plex Mono chrome, hairlines, pill nav, infinite draggable history grid). Existing UI untouched — `git diff origin/master` on `ChatClient.tsx`/`page.tsx`/`globals.css` is empty.
+- **P1 features:** streaming chat + tool chips, Chat/Deep Research modes, image attach/preview + image-only send, read aloud (SOUND [ON/OFF] toggle), mic STT, follow-ups, copy/regenerate, history grid (sessions as tiles, click resumes; NEW tile), DATA/SETTINGS link to existing pages, CLASSIC link back to `/`. Same session auth (proxy gates `/phantom` automatically).
+- **Files:** `src/app/phantom/{layout,page,phantom.css}` + `src/components/phantom/*` (PhantomApp/TopChrome/Transcript/Composer/HistoryGrid/phantomHelpers). Spec: `docs/superpowers/specs/2026-11-30-phantom-ui-design.md`; plan: `docs/superpowers/plans/2026-11-30-phantom-ui.md`.
+- **Verified:** tsc clean; 31+1 files / 163 tests green; build green; live E2E (login → grid → tile resumes conversation → streamed reply via real provider → follow-ups rendered → screenshot `qa-evidence/flows/phantom/01-chat.png`).
+- **Phase 2 (not built):** phantom-styled Settings/My data, voice conversation mode, camera capture.
