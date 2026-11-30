@@ -48,7 +48,7 @@ export const PHANTOM_MARKUP = `
 <section class="view page" id="view-about" style="background:#030303;">
   <div class="chat-shell">
     <aside class="chat-sidebar" id="ph-history-strip"></aside>
-    <button class="chat-sideopen" id="ph-sideopen" hidden aria-label="Show sidebar">›</button>
+    <button class="chat-sideopen" id="ph-sideopen" aria-label="Show sidebar">›</button>
     <div class="chat-main" id="ph-chat-root"></div>
   </div>
 </section>

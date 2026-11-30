@@ -229,7 +229,7 @@ function extractMarkup(html) {
     `<section class="view page" id="view-about" style="background:#030303;">
   <div class="chat-shell">
     <aside class="chat-sidebar" id="ph-history-strip"></aside>
-    <button class="chat-sideopen" id="ph-sideopen" hidden aria-label="Show sidebar">›</button>
+    <button class="chat-sideopen" id="ph-sideopen" aria-label="Show sidebar">›</button>
     <div class="chat-main" id="ph-chat-root"></div>
   </div>
 </section>
@@ -348,6 +348,21 @@ const css = `/* ============================================================
 }
 .ph-root .grid-wrap{border-radius:12px;overflow:hidden;}
 
+/* JARVIS: below 1600px the clone's absolute %-positions crowd together —
+   switch the top chrome to a flex row (no overlaps at any width) */
+@media (max-width:1600px){
+  .ph-root .chrome-top{
+    height:auto;display:flex;align-items:center;gap:22px;
+    padding:16px 24px 12px;
+  }
+  .ph-root .logo{position:static;width:44px;height:72px;}
+  .ph-root .sound-toggle{position:static;}
+  .ph-root .tagline{position:static;max-width:230px;}
+  .ph-root .clocks{position:static;margin-left:auto;gap:14px;}
+  .ph-root .clock .tz{margin-left:6px;}
+  .ph-root .talk-btn{position:static;padding:14px 24px;font-size:15px;}
+}
+
 /* ============ JARVIS settings page — clone idioms ============ */
 .ph-root .pset{height:100%;overflow-y:auto;max-width:880px;margin:0 auto;padding:130px 44px 160px;scrollbar-width:none;}
 .ph-root .pset::-webkit-scrollbar{display:none;}
@@ -455,15 +470,38 @@ const css = `/* ============================================================
 .ph-root .chat-sidfoot{margin-top:auto;display:flex;gap:8px;padding-top:14px;}
 .ph-root .chat-sidfoot .chat-cbtn{flex:1;text-align:center;}
 .ph-root .chat-sideopen{
-  display:none;position:fixed;left:18px;top:20px;z-index:50;
-  width:44px;height:44px;border-radius:999px;color:#fff;
+  display:flex;position:fixed;left:18px;top:20px;z-index:50;
+  width:44px;height:44px;border-radius:999px;color:#fff;cursor:pointer;
   background:rgba(46,46,46,.72);backdrop-filter:blur(12px);
   font-family:var(--mono);font-size:18px;
   align-items:center;justify-content:center;
+  opacity:0;transform:scale(.5);pointer-events:none;
+  transition:opacity .3s var(--ease),transform .3s var(--ease),background .2s;
 }
-.ph-root #view-about.sidebar-off .chat-sidebar{display:none;}
-.ph-root #view-about.sidebar-off .chat-sideopen{display:flex;}
+.ph-root .chat-sideopen:hover{background:rgba(70,70,70,.85);}
+.ph-root #view-about.sidebar-off .chat-sideopen{opacity:1;transform:scale(1);pointer-events:auto;}
+.ph-root #view-about.sidebar-off .chat-label{padding-left:76px;}
+.ph-root .ph-modes{
+  position:relative;display:flex;align-items:center;
+  background:var(--pill-bg);border-radius:999px;padding:4px;width:max-content;
+}
+.ph-root .ph-mode-ind{
+  position:absolute;top:4px;bottom:4px;left:4px;width:0;
+  background:#fff;border-radius:999px;z-index:1;
+  transition:left .35s var(--ease),width .35s var(--ease);
+}
+.ph-root .ph-modes button{
+  position:relative;z-index:2;font-family:var(--mono);font-size:10px;letter-spacing:.1em;
+  padding:7px 16px;border-radius:999px;border:0;background:none;
+  color:#fff;transition:color .3s;white-space:nowrap;
+}
+.ph-root .ph-modes button.active{color:#0d0d0d;}
+.ph-root .ph-modes button.ph-attach-btn{
+  border:1px dashed var(--hairline);color:#9a9a9a;margin-left:6px;
+}
+.ph-root .ph-modes button.ph-attach-btn:hover{color:#fff;border-color:#fff;}
 .ph-root .chat-sidebar{
+  transition:margin-left .45s var(--ease),opacity .35s var(--ease);
   width:300px;flex-shrink:0;border-right:1px solid var(--hairline);
   padding:110px 14px 130px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;
   display:flex;flex-direction:column;gap:6px;
