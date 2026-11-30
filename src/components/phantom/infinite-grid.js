@@ -101,11 +101,12 @@ const LINE_FS = `
   uniform float u_alpha;
   varying vec2 v_uv;
   void main(){
-    /* dotted: dash pattern runs along the line's long axis (works for both
-       orientations — the short axis contributes a near-constant offset) */
-    float s = (v_uv.x + v_uv.y) * 14.0;
-    float dot = step(0.35, fract(s));
-    gl_FragColor = vec4(vec3(1.0), u_alpha * dot);
+    /* dotted: soft round dots chained along the line's long axis (works for
+       both orientations — the short axis contributes a near-constant offset) */
+    float s = (v_uv.x + v_uv.y) * 22.0;
+    float d = abs(fract(s) - 0.5);
+    float dotm = smoothstep(0.32, 0.12, d);
+    gl_FragColor = vec4(vec3(1.0), u_alpha * dotm);
   }`;
 
 function compile(gl, type, src) {
@@ -478,7 +479,7 @@ class InfiniteGrid extends EventTarget {
           if (Math.abs(vx) < halfW + lw && Math.abs(vy) < halfH + th) {
             const dist = Math.abs(vx - mvx) + Math.abs(vy - mvy);
             if (dist < R) {
-              const a = (1 - dist / R) * this.lineI * 0.21; // 50%+ fainter than the clone default
+              const a = (1 - dist / R) * this.lineI * 0.4; // 50%+ fainter than the clone default
               gl.uniform2f(this.lineU.offset, vx, vy);
               gl.uniform2f(this.lineU.size, lw, Sy * 0.96);
               gl.uniform1f(this.lineU.alpha, a);
@@ -490,7 +491,7 @@ class InfiniteGrid extends EventTarget {
           if (Math.abs(hx2) < halfW + tw && Math.abs(hy2) < halfH + lw) {
             const dist = Math.abs(hx2 - mvx) + Math.abs(hy2 - mvy);
             if (dist < R) {
-              const a = (1 - dist / R) * this.lineI * 0.21; // 50%+ fainter than the clone default
+              const a = (1 - dist / R) * this.lineI * 0.4; // 50%+ fainter than the clone default
               gl.uniform2f(this.lineU.offset, hx2, hy2);
               gl.uniform2f(this.lineU.size, Sx * 0.96, lw);
               gl.uniform1f(this.lineU.alpha, a);

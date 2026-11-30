@@ -135,6 +135,7 @@ export const PHANTOM_MARKUP = `
 <!-- ============ BOTTOM CHROME ============ -->
 <div class="chrome-bottom">
   <div class="view-toggles">
+    <span class="vt-ind" aria-hidden="true"></span>
     <button class="grid-btn" id="gridBtn" aria-label="All projects">
       <svg viewBox="0 0 20 20"><rect x="2" y="2" width="6.4" height="6.4" rx="1.6"/><rect x="11.6" y="2" width="6.4" height="6.4" rx="1.6"/><rect x="2" y="11.6" width="6.4" height="6.4" rx="1.6"/><rect x="11.6" y="11.6" width="6.4" height="6.4" rx="1.6"/></svg>
     </button>
