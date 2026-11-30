@@ -159,10 +159,13 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
     const fillSessions = () => {
       const sessions = groupSessions(latestMessages);
 
-      /* sidebar form (Chat view): NEW SESSION + RECENT list */
+      // sidebar form: NEW SESSION (+ collapse) / RECENT list / TOOLS + SETTINGS footer
       const esc = (t: string) => t.replace(/</g, "&lt;").replace(/&/g, "&amp;");
       historySidebar.innerHTML =
+        '<div class="chat-sidtop">' +
         '<button class="chat-newbtn" id="ph-newchat">+ NEW SESSION</button>' +
+        '<button class="chat-sidcollapse" id="ph-sidhide" title="Hide sidebar">‹</button>' +
+        "</div>" +
         '<span class="chat-sidelabel">RECENT</span>' +
         (sessions.length
           ? sessions
@@ -173,9 +176,26 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
                   )}">${esc(s.title || "Untitled")}</button>`,
               )
               .join("")
-          : '<span class="chat-sidmeta">NO SESSIONS YET</span>');
+          : '<span class="chat-sidmeta">NO SESSIONS YET</span>') +
+        '<div class="chat-sidfoot">' +
+        '<button class="chat-cbtn" id="ph-sidtools">TOOLS</button>' +
+        '<button class="chat-cbtn" id="ph-sidsettings">SETTINGS</button>' +
+        "</div>";
       historySidebar.querySelector("#ph-newchat")?.addEventListener("click", () => {
         window.dispatchEvent(new CustomEvent("phantom-new-session"));
+      });
+      historySidebar.querySelector("#ph-sidhide")?.addEventListener("click", () => {
+        root.querySelector("#view-about")?.classList.add("sidebar-off");
+      });
+      root.querySelector("#ph-sideopen")?.addEventListener("click", () => {
+        root.querySelector("#view-about")?.classList.remove("sidebar-off");
+        fillSessions();
+      });
+      historySidebar.querySelector("#ph-sidtools")?.addEventListener("click", () => {
+        location.hash = "#/work";
+      });
+      historySidebar.querySelector("#ph-sidsettings")?.addEventListener("click", () => {
+        location.href = "/phantom/settings";
       });
       historySidebar.querySelectorAll<HTMLButtonElement>(".chat-sidlink").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -241,9 +261,8 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
     const closeSessions = () => sessionsOverlay.classList.remove("open");
     root.querySelector<HTMLElement>("#gridBtn")?.addEventListener("click", () => sessionsOverlay.classList.toggle("open"));
     root.querySelector<HTMLElement>("#burgerBtn")?.addEventListener("click", () => sessionsOverlay.classList.add("open"));
-    sessionsOverlay.addEventListener("click", (e) => {
-      if (e.target === sessionsOverlay || (e.target as HTMLElement).closest(".projects-head")) closeSessions();
-    });
+    // explicit close only — stray clicks inside the list must not dismiss it
+    root.querySelector<HTMLElement>("#sessionsClose")?.addEventListener("click", closeSessions);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeSessions();
     };

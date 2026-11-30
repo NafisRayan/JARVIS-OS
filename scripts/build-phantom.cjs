@@ -78,6 +78,7 @@ function extractMarkup(html) {
     <h2 class="display">All tools</h2>
     <h2 class="display dim" id="sessionCount">0 tools</h2>
     <input class="tool-search mono" id="toolSearch" placeholder="SEARCH TOOLS" autocomplete="off" />
+    <button class="proj-close" id="sessionsClose" aria-label="Close">✕</button>
   </div>
   <div class="projects-list" id="sessionsList"></div>
 </div>
@@ -228,6 +229,7 @@ function extractMarkup(html) {
     `<section class="view page" id="view-about" style="background:#030303;">
   <div class="chat-shell">
     <aside class="chat-sidebar" id="ph-history-strip"></aside>
+    <button class="chat-sideopen" id="ph-sideopen" hidden aria-label="Show sidebar">›</button>
     <div class="chat-main" id="ph-chat-root"></div>
   </div>
 </section>
@@ -312,6 +314,15 @@ const css = `/* ============================================================
 }
 .ph-root .tool-search:focus{border-color:#fff;}
 .ph-root .tool-search::placeholder{color:#5a5a5a;}
+.ph-root .proj-close{
+  position:absolute;right:44px;top:10px;
+  font-family:var(--mono);font-size:16px;color:#d9d9d9;
+  width:44px;height:44px;border:1px solid var(--hairline);border-radius:999px;
+  transition:color .2s,border-color .2s;
+}
+.ph-root .proj-close:hover{color:#fff;border-color:#fff;}
+/* keep the bottom-left view-toggles above the overlay so it can be toggled from there */
+.ph-root .chrome-bottom{z-index:60;}
 .ph-root .tools-greet{
   text-align:center;font-size:13px;letter-spacing:.06em;color:#d7d7d7;
   margin-bottom:18px;
@@ -411,7 +422,7 @@ const css = `/* ============================================================
   z-index:80;padding:8px;
 }
 .ph-root .chat-modelsearch{
-  width:calc(100% - 20px);margin:6px;background:transparent;
+  width:calc(100% - 44px);margin:6px 22px;background:transparent;
   border:0;border-bottom:1px solid var(--hairline);outline:0;
   color:#fff;font-family:var(--mono);font-size:13px;letter-spacing:.05em;
   padding:10px 6px;
@@ -419,7 +430,7 @@ const css = `/* ============================================================
 .ph-root .chat-modelsearch::placeholder{color:#5a5a5a;}
 .ph-root .chat-modellist{
   max-height:300px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;
-  margin-top:4px;
+  margin-top:4px;padding:0 22px 12px;
 }
 .ph-root .chat-modelitem{
   display:block;width:100%;text-align:left;font-family:var(--mono);font-size:12.5px;
@@ -433,6 +444,25 @@ const css = `/* ============================================================
 
 /* ============ JARVIS chat view — styled with the clone's own idioms ============ */
 .ph-root .chat-shell{display:flex;height:100%;min-height:0;}
+.ph-root .chat-sidtop{display:flex;align-items:center;gap:8px;}
+.ph-root .chat-sidtop .chat-newbtn{flex:1;margin-bottom:0;white-space:nowrap;}
+.ph-root .chat-sidcollapse{
+  font-family:var(--mono);font-size:14px;color:#9a9a9a;flex-shrink:0;
+  width:38px;height:38px;border:1px solid var(--hairline);border-radius:999px;
+  transition:color .2s,border-color .2s;
+}
+.ph-root .chat-sidcollapse:hover{color:#fff;border-color:#fff;}
+.ph-root .chat-sidfoot{margin-top:auto;display:flex;gap:8px;padding-top:14px;}
+.ph-root .chat-sidfoot .chat-cbtn{flex:1;text-align:center;}
+.ph-root .chat-sideopen{
+  display:none;position:fixed;left:18px;top:20px;z-index:50;
+  width:44px;height:44px;border-radius:999px;color:#fff;
+  background:rgba(46,46,46,.72);backdrop-filter:blur(12px);
+  font-family:var(--mono);font-size:18px;
+  align-items:center;justify-content:center;
+}
+.ph-root #view-about.sidebar-off .chat-sidebar{display:none;}
+.ph-root #view-about.sidebar-off .chat-sideopen{display:flex;}
 .ph-root .chat-sidebar{
   width:300px;flex-shrink:0;border-right:1px solid var(--hairline);
   padding:110px 14px 130px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;

@@ -48,6 +48,7 @@ export const PHANTOM_MARKUP = `
 <section class="view page" id="view-about" style="background:#030303;">
   <div class="chat-shell">
     <aside class="chat-sidebar" id="ph-history-strip"></aside>
+    <button class="chat-sideopen" id="ph-sideopen" hidden aria-label="Show sidebar">›</button>
     <div class="chat-main" id="ph-chat-root"></div>
   </div>
 </section>
@@ -126,6 +127,7 @@ export const PHANTOM_MARKUP = `
     <h2 class="display">All tools</h2>
     <h2 class="display dim" id="sessionCount">0 tools</h2>
     <input class="tool-search mono" id="toolSearch" placeholder="SEARCH TOOLS" autocomplete="off" />
+    <button class="proj-close" id="sessionsClose" aria-label="Close">✕</button>
   </div>
   <div class="projects-list" id="sessionsList"></div>
 </div>
