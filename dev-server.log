@@ -1,0 +1,39 @@
+
+> jarvis-tmp@0.1.0 dev
+> next dev --port 3001
+
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3001
+- Network:       http://172.27.160.1:3001
+- Environments: .env.local
+✓ Ready in 821ms
+✓ Running next.config.ts took 67ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+ GET /phantom 200 in 2.6s (next.js: 1573ms, proxy.ts: 67ms, application-code: 995ms)
+ GET /login 200 in 69ms (next.js: 9ms, application-code: 60ms)
+ POST /api/followups 200 in 1064ms (next.js: 155ms, proxy.ts: 9ms, application-code: 900ms)
+ GET /phantom 200 in 302ms (next.js: 46ms, proxy.ts: 7ms, application-code: 250ms)
+ GET /login 200 in 30ms (next.js: 1.4ms, application-code: 29ms)
+ GET /login 200 in 35ms (next.js: 1.5ms, application-code: 33ms)
+ GET /login 200 in 58ms (next.js: 2ms, application-code: 56ms)
+ GET /phantom 200 in 336ms (next.js: 19ms, proxy.ts: 5ms, application-code: 312ms)
+ POST /api/followups 200 in 466ms (next.js: 10ms, proxy.ts: 7ms, application-code: 448ms)
+ POST /api/followups 200 in 500ms (next.js: 5ms, proxy.ts: 7ms, application-code: 488ms)
+✓ Compiled in 170ms
+ GET /login 200 in 28ms (next.js: 1.2ms, application-code: 27ms)
+ GET /login 200 in 56ms (next.js: 2ms, application-code: 54ms)
+ GET /login 200 in 58ms (next.js: 1.5ms, application-code: 57ms)
+ POST /api/stt 200 in 515ms (next.js: 64ms, proxy.ts: 5ms, application-code: 446ms)
+ POST /api/chat 200 in 2.9s (next.js: 817ms, proxy.ts: 5ms, application-code: 2.1s)
+ POST /api/auth 200 in 31ms (next.js: 17ms, application-code: 14ms)
+ POST /api/followups 200 in 602ms (next.js: 12ms, proxy.ts: 6ms, application-code: 584ms)
+ GET / 200 in 565ms (next.js: 143ms, proxy.ts: 8ms, application-code: 415ms)
+ GET / 200 in 375ms (next.js: 6ms, proxy.ts: 7ms, application-code: 363ms)
+ GET /login 200 in 76ms (next.js: 2ms, application-code: 74ms)
+ POST /api/followups 200 in 683ms (next.js: 6ms, proxy.ts: 5ms, application-code: 673ms)
+ GET /phantom 200 in 293ms (next.js: 21ms, proxy.ts: 13ms, application-code: 259ms)
+ GET /login 200 in 37ms (next.js: 1.2ms, application-code: 35ms)
+ GET /login 200 in 32ms (next.js: 1.5ms, application-code: 31ms)
+ POST /api/followups 200 in 655ms (next.js: 5ms, proxy.ts: 7ms, application-code: 643ms)

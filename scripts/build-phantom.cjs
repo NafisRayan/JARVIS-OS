@@ -82,11 +82,13 @@ function extractMarkup(html) {
 </div>
 `;
 
-  // careers pill → settings (user mapping: Work=tools, About=chat, 3rd=settings)
+  // careers pill → settings (user mapping: Tools, Chat, Settings)
   body = body.replace(
     '<a href="#/careers" data-nav="careers">Careers</a>',
     '<a href="/settings" data-nav="careers">Settings</a>',
   );
+  body = body.replace('<a href="#/work" data-nav="work" class="active">Work</a>', '<a href="#/work" data-nav="work" class="active">Tools</a>');
+  body = body.replace('<a href="#/about" data-nav="about">About</a>', '<a href="#/about" data-nav="about">Chat</a>');
 
   // sessions overlay (chat history, list form) goes before bottom chrome
   body = body.replace('<!-- ============ BOTTOM CHROME ============ -->', sessionsOverlay + '\n<!-- ============ BOTTOM CHROME ============ -->');
