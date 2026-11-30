@@ -125,6 +125,7 @@ export const PHANTOM_MARKUP = `
   <div class="projects-head">
     <h2 class="display">All tools</h2>
     <h2 class="display dim" id="sessionCount">0 tools</h2>
+    <input class="tool-search mono" id="toolSearch" placeholder="SEARCH TOOLS" autocomplete="off" />
   </div>
   <div class="projects-list" id="sessionsList"></div>
 </div>

@@ -77,6 +77,7 @@ function extractMarkup(html) {
   <div class="projects-head">
     <h2 class="display">All tools</h2>
     <h2 class="display dim" id="sessionCount">0 tools</h2>
+    <input class="tool-search mono" id="toolSearch" placeholder="SEARCH TOOLS" autocomplete="off" />
   </div>
   <div class="projects-list" id="sessionsList"></div>
 </div>
@@ -303,6 +304,14 @@ const css = `/* ============================================================
 
 /* ============ JARVIS tools landing (Work pill) ============ */
 .ph-root .tools-inner{max-width:1180px;margin:0 auto;padding:150px 44px 160px;}
+.ph-root .tool-search{
+  position:absolute;right:44px;top:6px;width:280px;
+  background:transparent;border:0;border-bottom:1px solid var(--hairline);
+  color:#fff;font-size:13px;letter-spacing:.08em;padding:10px 4px;outline:0;
+  transition:border-color .25s var(--ease);
+}
+.ph-root .tool-search:focus{border-color:#fff;}
+.ph-root .tool-search::placeholder{color:#5a5a5a;}
 .ph-root .tools-greet{
   text-align:center;font-size:13px;letter-spacing:.06em;color:#d7d7d7;
   margin-bottom:18px;

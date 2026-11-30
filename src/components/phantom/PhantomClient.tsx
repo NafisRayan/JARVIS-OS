@@ -187,39 +187,50 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
     };
     fillSessions();
 
-    /* ---- tools list overlay: the same tools as the grid, in list view ---- */
+    /* ---- tools list overlay: the same tools as the grid, in list view (+ search) ---- */
     const fillTools = () => {
       const count = root.querySelector<HTMLElement>("#sessionCount")!;
-      count.textContent = `${toolList().length} tools`;
+      const search = root.querySelector<HTMLInputElement>("#toolSearch")!;
       const list = root.querySelector<HTMLElement>("#sessionsList")!;
-      const byCat = new Map<string, ToolRow[]>();
-      for (const t of toolList()) {
-        if (!byCat.has(t.cat)) byCat.set(t.cat, []);
-        byCat.get(t.cat)!.push(t);
-      }
-      list.innerHTML = [...byCat.entries()]
-        .map(
-          ([cat, catTools]) =>
-            `<div class="proj-year">${cat}</div>` +
-            catTools
+      const render = () => {
+        const q = search.value.trim().toLowerCase();
+        const all = toolList().filter(
+          (t) => !q || t.title.toLowerCase().includes(q) || t.cat.toLowerCase().includes(q) || t.tags.some((tag) => tag.toLowerCase().includes(q)),
+        );
+        count.textContent = `${all.length} tool${all.length === 1 ? "" : "s"}`;
+        const byCat = new Map<string, ToolRow[]>();
+        for (const t of all) {
+          if (!byCat.has(t.cat)) byCat.set(t.cat, []);
+          byCat.get(t.cat)!.push(t);
+        }
+        list.innerHTML = all.length
+          ? [...byCat.entries()]
               .map(
-                (t) =>
-                  `<div class="proj-row tool-row" data-seed="${t.seed.replace(/"/g, "&quot;")}">
-                    <span class="p-title">${t.title}</span>
-                    <span class="p-tags">${t.tags.map((tag) => `<i class="tag">${tag}</i>`).join("")}</span>
-                    <span class="p-client">JARVIS</span>
-                  </div>`,
+                ([cat, catTools]) =>
+                  `<div class="proj-year">${cat}</div>` +
+                  catTools
+                    .map(
+                      (t) =>
+                        `<div class="proj-row tool-row" data-seed="${t.seed.replace(/"/g, "&quot;")}">
+                          <span class="p-title">${t.title}</span>
+                          <span class="p-tags">${t.tags.map((tag) => `<i class="tag">${tag}</i>`).join("")}</span>
+                          <span class="p-client">JARVIS</span>
+                        </div>`,
+                    )
+                    .join(""),
               )
-              .join(""),
-        )
-        .join("");
-      list.querySelectorAll<HTMLElement>(".tool-row").forEach((row) => {
-        row.addEventListener("click", () => {
-          window.dispatchEvent(new CustomEvent("phantom-seed", { detail: row.dataset.seed ?? "" }));
-          closeSessions();
-          location.hash = "#/about";
+              .join("")
+          : '<div class="proj-row"><span class="p-title">No tools match.</span></div>';
+        list.querySelectorAll<HTMLElement>(".tool-row").forEach((row) => {
+          row.addEventListener("click", () => {
+            window.dispatchEvent(new CustomEvent("phantom-seed", { detail: row.dataset.seed ?? "" }));
+            closeSessions();
+            location.hash = "#/about";
+          });
         });
-      });
+      };
+      render();
+      search.oninput = () => render();
     };
     fillTools();
     const openSessions = () => {

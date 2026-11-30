@@ -214,33 +214,39 @@ const TOOLS: Tool[] = [
   { cat: "SYSTEM", title: "BACKUP & USAGE", tags: ["JSON", "30-DAY"], seed: "Show my usage for the last 30 days.", icon: "backup" },
 ];
 
-/* image per tool — real vivid assets from the clone, phantom.land style */
+/* image per tool — high-quality Unsplash photography (hotlinked CDN, no key) */
 const TOOL_IMAGES: Record<string, string> = {
-  "NEWS HEADLINES": "w_newsphone",
-  "WEB SEARCH": "w_data",
-  "DEEP RESEARCH": "w_letters",
-  "READ ANY PAGE": "w_tablet",
-  "IMAGE GENERATION": "w_magic",
-  "VIDEO GENERATION": "w_youtube",
-  "QUIZ ME": "w_arcade",
-  "LONG-TERM MEMORY": "w_remarkable2",
-  "DOCUMENTS RAG": "w_screens",
-  SKILLS: "w_discover",
-  "TODOS & NOTES": "w_pin",
-  REMINDERS: "w_sleepy",
-  "SCHEDULED AGENTS": "w_captain",
-  AUTOMATIONS: "w_opportunities",
-  GMAIL: "w_monitor",
-  CALENDAR: "w_crest",
-  TASKS: "w_pack15",
-  WEATHER: "w_sky",
-  "RUN CODE": "w_hacker",
-  "BACKUP & USAGE": "w_pack15b",
+  "NEWS HEADLINES": "photo-1504711434969-e33886168f5c",
+  "WEB SEARCH": "photo-1553484771-371a605b060b",
+  "DEEP RESEARCH": "photo-1481627834876-b7833e8f5570",
+  "READ ANY PAGE": "photo-1544716278-ca5e3f4abd8c",
+  "IMAGE GENERATION": "photo-1541701494587-cb58502866ab",
+  "VIDEO GENERATION": "photo-1492691527719-9d1e07e534b4",
+  "QUIZ ME": "photo-1517048676732-d65bc937f952",
+  "LONG-TERM MEMORY": "photo-1543286386-713bdd548da4",
+  "DOCUMENTS RAG": "photo-1455390582262-044cdead277a",
+  SKILLS: "photo-1522202176988-66273c2fd55f",
+  "TODOS & NOTES": "photo-1499750310107-5fef28a66643",
+  REMINDERS: "photo-1454165804606-c3d57bc86b40",
+  "SCHEDULED AGENTS": "photo-1519389950473-47ba0277781c",
+  AUTOMATIONS: "photo-1550745165-9bc0b252726f",
+  GMAIL: "photo-1563986768609-322da13575f3",
+  CALENDAR: "photo-1434626881859-194d67b2b86f",
+  TASKS: "photo-1531482615713-2afd69097998",
+  WEATHER: "photo-1506905925346-21bda4d32df4",
+  "RUN CODE": "photo-1555949963-aa79dcee981c",
+  "BACKUP & USAGE": "photo-1451188502541-13943edb6acb",
 };
+
+function toolImageUrl(title: string): string {
+  const id = TOOL_IMAGES[title] ?? "photo-1541701494587-cb58502866ab";
+  return `https://images.unsplash.com/${id}?w=800&h=800&fit=crop&q=80`;
+}
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   const { promise, resolve, reject } = Promise.withResolvers<HTMLImageElement>();
   const img = new Image();
+  img.crossOrigin = "anonymous"; // Unsplash CDN allows it — keeps the canvas untainted
   img.onload = () => resolve(img);
   img.onerror = reject;
   img.src = src;
@@ -256,7 +262,7 @@ async function renderToolTile(tool: Tool, idx: number): Promise<string> {
   c.height = S;
   const x = c.getContext("2d")!;
 
-  const img = await loadImage(`/phantom/assets/${TOOL_IMAGES[tool.title] ?? "w_data"}.jpg`).catch(() => null);
+  const img = await loadImage(toolImageUrl(tool.title)).catch(() => null);
   if (img) {
     // cover-crop into the square
     const s = Math.max(S / img.naturalWidth, S / img.naturalHeight);
@@ -268,17 +274,17 @@ async function renderToolTile(tool: Tool, idx: number): Promise<string> {
     x.fillRect(0, 0, S, S);
   }
 
-  // dark scrims top + bottom so overlay text pops (the real tiles do this)
-  const fadeTop = x.createLinearGradient(0, 0, 0, S * 0.32);
-  fadeTop.addColorStop(0, "rgba(3,3,3,.72)");
+  // light scrims top + bottom so overlay text pops (much lighter than before)
+  const fadeTop = x.createLinearGradient(0, 0, 0, S * 0.26);
+  fadeTop.addColorStop(0, "rgba(3,3,3,.4)");
   fadeTop.addColorStop(1, "rgba(3,3,3,0)");
   x.fillStyle = fadeTop;
-  x.fillRect(0, 0, S, S * 0.32);
-  const fade = x.createLinearGradient(0, S * 0.45, 0, S);
+  x.fillRect(0, 0, S, S * 0.26);
+  const fade = x.createLinearGradient(0, S * 0.62, 0, S);
   fade.addColorStop(0, "rgba(3,3,3,0)");
-  fade.addColorStop(1, "rgba(3,3,3,.88)");
+  fade.addColorStop(1, "rgba(3,3,3,.7)");
   x.fillStyle = fade;
-  x.fillRect(0, S * 0.45, S, S * 0.55);
+  x.fillRect(0, S * 0.62, S, S * 0.38);
 
   // client slot (top-left): category
   x.fillStyle = "rgba(255,255,255,.92)";
@@ -364,6 +370,6 @@ export function computeGridOptions() {
     baseCameraZ: 11 * Math.min(2.1, Math.max(1, 1.78 / aspect)),
     driftSpeed: 0.34,
     fov: 45,
-    postProcessParams: { distortionIntensity: -0.22, vignetteDarkness: 0.42 },
+    postProcessParams: { distortionIntensity: -0.22, vignetteDarkness: 0.15 },
   };
 }
