@@ -333,7 +333,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const send = useCallback(
     (text: string, image?: string | null) => {
       const trimmed = text.trim();
-      if (!trimmed || streaming) return;
+      if ((!trimmed && !image) || streaming) return;
       stopSpeech(); // never let an old reply keep talking over a new input
       setError("");
       clearError();
@@ -545,7 +545,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     return steps;
   }, [streaming, messages]);
 
-  const canSend = input.trim().length > 0 && !streaming;
+  const canSend = (input.trim().length > 0 || imageB64) && !streaming;
 
   // Suggested follow-ups: fetched once a reply finishes, cleared on new input.
   useEffect(() => {
