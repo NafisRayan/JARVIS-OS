@@ -257,3 +257,9 @@ npm run build           # production build
 - Vision: image attach button only when "vision capable" toggle on; image sent as data URL `image_url` part.
 - `email_cache` table exists but is unused so far (was for listing without hitting Gmail every time) — optional.
 - agent-browser UI test incomplete: login screenshot verified; chat interaction not yet (was interrupted by `click @e3` arg quoting issue — use `agent-browser click "button"` or re-snapshot refs).
+
+**Update 2026-11-30b — SQA pass 2 fixes.**
+- **F2:** Next.js upgraded 16.4.3 → 16.4.6 (fixes GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8 cache-leak advisories; `next dev`/`build` no longer halt on the security interstitial).
+- **F3:** `phantom-clone/` (31MB design-experiment binaries, commit `b0505c6`) removed from the checkout in a follow-up commit; still recoverable from history.
+- **F5:** QA-6 (mobile toast overlap) closed as obsolete — rebrand removed the disclaimer footer, errors render inline; re-verified at 390×844 (`qa-evidence/flows/responsive/02-mobile-chat-rebrand.png`).
+- **Gates on 16.4.6:** tsc clean, 31 files / 158 tests green, `npm run build` green on first attempt (no security interstitial).
