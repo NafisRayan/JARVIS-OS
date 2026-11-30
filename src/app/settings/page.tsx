@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { VOICE_OPTIONS } from "@/lib/voices";
+import { VOICE_OPTIONS, DEFAULT_VOICE } from "@/lib/voices";
 
 type SettingsShape = {
   baseUrl: string;
@@ -15,6 +15,10 @@ type SettingsShape = {
   sttApiKey: string;
   location: string;
   embeddingsModel: string;
+  imageMode: "programmatic" | "model";
+  imageModel: string;
+  videoModel: string;
+  hookSecret: string;
   disabledSkills: string;
   rssFeeds: string[];
 };
@@ -61,11 +65,16 @@ export default function SettingsPage() {
   const [pushPublicKey, setPushPublicKey] = useState("");
   const [pushMessage, setPushMessage] = useState("");
   const [usage, setUsage] = useState<UsageShape | null>(null);
+  const [telegramConfigured, setTelegramConfigured] = useState(false);
+  const [backupMessage, setBackupMessage] = useState("");
 
   useEffect(() => {
     fetch("/api/settings")
       .then((r) => (r.ok ? r.json() : null))
-      .then(setS)
+      .then((body: (SettingsShape & { telegramConfigured?: boolean }) | null) => {
+        setS(body);
+        setTelegramConfigured(!!body?.telegramConfigured);
+      })
       .catch(() => setMessage("Failed to load settings"));
     fetch("/api/tasks")
       .then(async (r) => (await r.json().catch(() => null)) as { tasks?: ScheduledTaskShape[] } | null)
@@ -208,15 +217,19 @@ export default function SettingsPage() {
       return;
     }
     setDocMessage(`Indexing ${file.name}…`);
-    const text = await file.text();
-    const res = await fetch("/api/documents", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: file.name, mime: file.type || "text/plain", text }),
-    });
-    const body = (await res.json().catch(() => null)) as { chunks?: number; error?: string } | null;
-    setDocMessage(res.ok ? `Indexed ${file.name} (${body?.chunks} chunks)` : body?.error ?? "Upload failed");
-    if (res.ok) await refreshDocs();
+    try {
+      const text = await file.text();
+      const res = await fetch("/api/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, mime: file.type || "text/plain", text }),
+      });
+      const body = (await res.json().catch(() => null)) as { chunks?: number; error?: string } | null;
+      setDocMessage(res.ok ? `Indexed ${file.name} (${body?.chunks} chunks)` : body?.error ?? "Upload failed");
+      if (res.ok) await refreshDocs();
+    } catch (err) {
+      setDocMessage(`Could not read or upload ${file.name}: ${err instanceof Error ? err.message : "unknown error"}`);
+    }
   }
 
   async function deleteDoc(id: number) {
@@ -473,20 +486,64 @@ export default function SettingsPage() {
             className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
           />
         </label>
+        <div className="space-y-2 rounded-xl border border-border p-3">
+          <div className="text-xs font-medium text-muted">Image generation</div>
+          <label className="flex items-center gap-4 text-xs text-foreground">
+            <input
+              type="radio"
+              checked={s.imageMode === "programmatic"}
+              onChange={() => patch({ imageMode: "programmatic" })}
+            />
+            Programmatic (built-in generative art — free, no model needed)
+          </label>
+          <label className="flex items-center gap-4 text-xs text-foreground">
+            <input
+              type="radio"
+              checked={s.imageMode === "model"}
+              onChange={() => patch({ imageMode: "model" })}
+            />
+            Model (your provider&apos;s image endpoint)
+          </label>
+          {s.imageMode === "model" && (
+            <label className="block text-xs text-muted">
+              Image model (must exist on your provider)
+              <input
+                value={s.imageModel}
+                onChange={(e) => patch({ imageModel: e.target.value })}
+                placeholder="e.g. openai/gpt-image-1"
+                className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
+              />
+            </label>
+          )}
+        </div>
+        <div className="space-y-2 rounded-xl border border-border p-3">
+          <div className="text-xs font-medium text-muted">
+            Video generation (agent tool — uses your provider&apos;s OpenAI-compatible /videos endpoint, e.g. sora-2)
+          </div>
+          <label className="block text-xs text-muted">
+            Video model (blank = video generation disabled)
+            <input
+              value={s.videoModel}
+              onChange={(e) => patch({ videoModel: e.target.value })}
+              placeholder="e.g. sora-2"
+              className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
+            />
+          </label>
+        </div>
       </section>
 
       <section className="space-y-4 rounded-2xl border border-border bg-surface p-6">
         <h2 className="text-sm font-medium text-foreground">Voice</h2>
         <label className="block text-xs text-muted">
-          TTS voice (Edge neural voices, free)
+          TTS voice (Kokoro neural voices, free)
           <select
-            value={s.ttsVoice}
+            value={VOICE_OPTIONS.some((v) => v.value === s.ttsVoice) ? s.ttsVoice : DEFAULT_VOICE}
             onChange={(e) => patch({ ttsVoice: e.target.value })}
             className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 text-sm outline-none focus:border-foreground"
           >
             {VOICE_OPTIONS.map((v) => (
               <option key={v.value} value={v.value}>
-                {v.label}
+                {`${v.name} (${v.desc})`}
               </option>
             ))}
           </select>
@@ -527,7 +584,7 @@ export default function SettingsPage() {
         {gmailStatus !== "connected" && gmailStatus !== "unconfigured" && (
           <button
             onClick={connectGmail}
-            className="rounded-full bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover"
+            className="rounded-full grad-brand px-4 py-2 text-xs font-medium text-white hover:opacity-90"
           >
             Connect Gmail
           </button>
@@ -606,7 +663,7 @@ export default function SettingsPage() {
                   </label>
                   <button
                     onClick={() => saveTaskEdit(t)}
-                    className="rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-white hover:bg-accent-hover"
+                    className="rounded-full grad-brand px-4 py-1.5 text-xs font-medium text-white hover:opacity-90"
                   >
                     Save changes
                   </button>
@@ -718,12 +775,14 @@ export default function SettingsPage() {
           multiple
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []);
-            e.target.value = "";
+            // Clear the input only after the files are fully read — resetting
+            // first invalidates the File handles in some Chromium builds (QA-2).
             void (async () => {
               for (const f of files) await uploadDoc(f);
+              e.target.value = "";
             })();
           }}
-          className="w-full rounded-xl border border-border bg-input px-3 py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-accent file:px-3 file:py-1 file:text-xs file:text-white"
+          className="w-full rounded-xl border border-border bg-input px-3 py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:grad-brand file:px-3 file:py-1 file:text-xs file:text-white"
         />
         {docs.length === 0 && <p className="text-xs text-muted">No documents uploaded.</p>}
         <div className="space-y-2">
@@ -754,7 +813,7 @@ export default function SettingsPage() {
         <div className="flex gap-2">
           <button
             onClick={enablePush}
-            className="rounded-full bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover"
+            className="rounded-full grad-brand px-4 py-2 text-xs font-medium text-white hover:opacity-90"
           >
             Enable on this device
           </button>
@@ -778,11 +837,91 @@ export default function SettingsPage() {
         </section>
       )}
 
+      <section className="space-y-3 rounded-2xl border border-border bg-surface p-6">
+        <h2 className="text-sm font-medium text-foreground">Telegram bridge</h2>
+        <p className="text-xs text-muted">
+          Chat with JARVIS from Telegram. Free: create a bot with @BotFather, set
+          TELEGRAM_BOT_TOKEN + TELEGRAM_WEBHOOK_SECRET env vars, then run{" "}
+          <code className="font-mono">node scripts/telegram-set-webhook.mjs</code>. Conversations are
+          stateless per message (long-term memories still apply).
+        </p>
+        <p className="text-xs text-muted">
+          Status: {telegramConfigured ? "configured ✓" : "not configured (env vars missing)"}
+        </p>
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-border bg-surface p-6">
+        <h2 className="text-sm font-medium text-foreground">Backup &amp; restore</h2>
+        <p className="text-xs text-muted">
+          Download your todos, notes, memories, events and display settings as JSON. Restoring
+          replaces the current data — secrets (API keys, tokens) are never included.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <a href="/api/backup" download className="rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover">
+            Download backup
+          </a>
+          <label className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover">
+            Restore from file…
+            <input
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                void (async () => {
+                  setBackupMessage("Restoring…");
+                  try {
+                    const text = await file.text();
+                    const res = await fetch("/api/backup", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: text,
+                    });
+                    const body = (await res.json().catch(() => null)) as
+                      | { restored?: Record<string, number> }
+                      | { error?: string }
+                      | null;
+                    if (res.ok && body && "restored" in body && body.restored) {
+                      const r = body.restored;
+                      setBackupMessage(
+                        `Restored: ${r.todos ?? 0} todos, ${r.notes ?? 0} notes, ${r.memories ?? 0} memories, ${r.events ?? 0} events`,
+                      );
+                      setTimeout(() => window.location.reload(), 1200);
+                    } else if (body && "error" in body) {
+                      setBackupMessage(body.error ?? "Restore failed");
+                    } else {
+                      setBackupMessage("Restore failed");
+                    }
+                  } catch {
+                    setBackupMessage("Restore failed");
+                  }
+                })();
+              }}
+            />
+          </label>
+        </div>
+        {backupMessage && <p className="text-xs text-muted">{backupMessage}</p>}
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-border bg-surface p-6">
+        <h2 className="text-sm font-medium text-foreground">Hook secret</h2>
+        <p className="text-xs text-muted">
+          External systems POST to <code className="font-mono">/api/hooks/&lt;source&gt;</code> with
+          header <code className="font-mono">x-hook-secret</code> to inject events into JARVIS&apos;s
+          context (referenced by automation rules).
+        </p>
+        <p className="break-all rounded-xl border border-border bg-input px-3 py-2 font-mono text-xs text-muted">
+          {s.hookSecret || "(empty — generated on first webhook call)"}
+        </p>
+      </section>
+
       <div className="flex items-center gap-3 pb-2">
         <button
           onClick={save}
           disabled={saving}
-          className="rounded-full bg-accent px-6 py-2.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+          className="rounded-full grad-brand px-6 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
         >
           {saving ? "Saving…" : "Save settings"}
         </button>

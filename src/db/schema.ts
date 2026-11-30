@@ -7,7 +7,7 @@ export const settings = pgTable("settings", {
   model: text("model").notNull().default(""),
   visionCapable: boolean("vision_capable").notNull().default(false),
   toolCapable: boolean("tool_capable").notNull().default(true),
-  ttsVoice: text("tts_voice").notNull().default("en-GB-RyanNeural"),
+  ttsVoice: text("tts_voice").notNull().default("bm_daniel"),
   sttApiKey: text("stt_api_key").notNull().default(""),
   codeExecution: boolean("code_execution").notNull().default(false),
   rssFeeds: text("rss_feeds")
@@ -22,6 +22,10 @@ export const settings = pgTable("settings", {
     ),
   location: text("location").notNull().default(""),
   embeddingsModel: text("embeddings_model").notNull().default(""),
+  imageMode: text("image_mode", { enum: ["programmatic", "model"] }).notNull().default("programmatic"),
+  imageModel: text("image_model").notNull().default(""),
+  videoModel: text("video_model").notNull().default(""),
+  hookSecret: text("hook_secret").notNull().default(""),
   vapidPublicKey: text("vapid_public_key").notNull().default(""),
   vapidPrivateKey: text("vapid_private_key").notNull().default(""),
   disabledSkills: text("disabled_skills").notNull().default("[]"),
@@ -153,7 +157,77 @@ export const scheduledTasks = pgTable("scheduled_tasks", {
   enabled: boolean("enabled").notNull().default(true),
   lastRunAt: timestamp("last_run_at", { withTimezone: true }),
   lastResult: text("last_result").notNull().default(""),
-  lastAudio: text("last_audio"), // base64 MP3 of the spoken digest (audio briefings)
+  lastAudio: text("last_audio"), // base64 WAV of the spoken digest (audio briefings)
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const reminders = pgTable("reminders", {
+  id: serial("id").primaryKey(),
+  text: text("text").notNull(),
+  dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+  fired: boolean("fired").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const automationRules = pgTable("automation_rules", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  whenText: text("when_text").notNull(), // natural-language trigger condition
+  thenText: text("then_text").notNull(), // natural-language action for the agent
+  enabled: boolean("enabled").notNull().default(true),
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+  lastResult: text("last_result").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const hookEvents = pgTable("hook_events", {
+  id: serial("id").primaryKey(),
+  source: text("source").notNull().default("generic"),
+  payload: jsonb("payload").notNull(),
+  processed: boolean("processed").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const generatedImages = pgTable("generated_images", {
+  id: serial("id").primaryKey(),
+  prompt: text("prompt").notNull(),
+  mode: text("mode", { enum: ["programmatic", "model"] }).notNull(),
+  mime: text("mime").notNull(), // image/svg+xml or image/png
+  data: text("data").notNull(), // svg markup or base64
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const generatedVideos = pgTable("generated_videos", {
+  id: serial("id").primaryKey(),
+  prompt: text("prompt").notNull(),
+  model: text("model").notNull(), // provider model used, e.g. sora-2
+  seconds: text("seconds").notNull().default(""), // provider duration label, e.g. "4"
+  mime: text("mime").notNull(), // video/mp4
+  data: text("data").notNull(), // base64
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+/** Video jobs still running on the provider after the tool gave up waiting.
+ * check_video resumes these and promotes finished clips into generated_videos. */
+export const videoJobs = pgTable("video_jobs", {
+  id: serial("id").primaryKey(),
+  jobId: text("job_id").notNull(), // provider job id
+  prompt: text("prompt").notNull(),
+  model: text("model").notNull(),
+  seconds: text("seconds").notNull().default(""),
+  size: text("size").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),

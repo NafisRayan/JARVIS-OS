@@ -6,6 +6,7 @@ A JARVIS-style voice assistant: greeting + news, notes/todos/schedule, Gmail rea
 
 ```bash
 npm install
+npx drizzle-kit push   # create/update DB tables (required after pulling schema changes)
 npm run dev
 ```
 
@@ -23,11 +24,47 @@ Open http://localhost:3000 and log in with the passphrase (default `jarvis`, set
 
 ## Features
 
-- **Voice in/out**: mic input via Web Speech API in browsers, native `@capacitor-community/speech-recognition` in the Android app; edge-tts `en-GB-RyanNeural` (JARVIS-style) with browser `speechSynthesis` fallback. Mute toggle in the UI.
-- **Greeting**: time-of-day greeting + live headlines (RSS) on first load.
-- **Personal data**: notes, todos, calendar events — stored in Postgres (Neon in prod; embedded PGlite locally).
-- **Web**: DuckDuckGo search + page reader.
-- **Gmail**: read recent emails, read a message, create drafts. The app **never sends** email — drafts land in your Gmail Drafts folder.
+**Core AI**
+- Chat with any OpenAI-compatible API (base URL + key + model picker via `/models` fetch)
+- Time-of-day greeting with live headlines on first load
+- Agent loop with tool calling — Chat mode (6 steps) and **Deep Research** mode (multi-hop search, cited sources, 12 steps)
+- Quiz generator with interactive in-chat widget
+- Code execution tool (`run_code` — real Node subprocess, 10s timeout, opt-in in Settings)
+- Usage tracking: tokens/calls per model, 30-day aggregate in Settings
+
+**Voice**
+- Voice input: Web Speech API in browsers, native `@capacitor-community/speech-recognition` in the Android app; optional Groq cloud STT fallback
+- Voice output: free Edge neural TTS (Ryan/JARVIS default, 6 voices) with browser fallback; per-message read-aloud; auto-speak replies; mute
+
+**Tools (13+)**
+- Notes, to-dos, calendar events
+- DuckDuckGo web search + page reader
+- RSS news headlines (configurable feeds)
+- Gmail: read inbox, read a message, create drafts (never sends)
+- Google Calendar (list/search/create) + Google Tasks (list/add)
+- Weather (Open-Meteo, location-based)
+- Document search over uploaded files
+- **Image generation**: programmatic generative art (free, offline) or your provider's OpenAI-compatible `/images/generations` endpoint (set an image model in Settings); gallery in the chat, clips served from `/api/images`
+- **Video generation**: any provider exposing the OpenAI-compatible `/videos` endpoint (e.g. OpenAI `sora-2`) — set a video model in Settings; the agent creates + polls the job (5 min cap) and clips play inline in the chat, served from `/api/videos`
+
+**Memory**
+- Long-term memory: JARVIS remembers facts about you and injects them into every reply
+- Semantic search with an embeddings model; keyword fallback otherwise
+- Manage everything in **My data** (`/data`): view/add/complete/delete todos and notes, view/add/**forget** memories
+
+**Skills**
+- `SKILL.md` playbooks exposed as agent tools; install from any GitHub repo; per-skill enable/disable; bundled examples included
+
+**Scheduled agents**
+- Cron-scheduled **digests** (news/todos/events/notes/email briefing) and **monitors** (report only changes)
+- Reports post into chat history as spoken-style messages with a playable **MP3 audio briefing**
+- Web Push notification when a report lands; Vercel Cron or any external scheduler via `/api/cron`
+
+**Security & platform**
+- Single-passphrase auth gate with rotatable session cookies
+- Drizzle ORM: Neon Postgres in prod, embedded PGlite locally (zero-setup dev)
+- Capacitor Android shell with native speech recognition; installable PWA with offline shell
+- Free-tier-only external services (TTS, search, news, weather, push, cron)
 
 ## Skills
 
@@ -118,3 +155,47 @@ npm run build        # production build
 ```
 
 Stack: Next.js 16 (App Router, Turbopack), TypeScript, Tailwind, Drizzle ORM + Postgres (Neon in prod, embedded PGlite locally), edge-tts, vitest.
+
+## Telegram bridge (optional, free)
+
+Chat with JARVIS from Telegram through a webhook route (`src/app/api/telegram/route.ts`).
+
+### Setup
+
+1. Create a bot: open Telegram, talk to [@BotFather](https://t.me/BotFather), send `/newbot`, follow the prompts, and copy the bot token (`123456:ABC-...`).
+2. Add env vars (locally in `.env`, or in your host's dashboard):
+   - `TELEGRAM_BOT_TOKEN` — the token from BotFather.
+   - `TELEGRAM_WEBHOOK_SECRET` — any random string you pick; Telegram echoes it back in the `x-telegram-bot-api-secret-token` header and the route verifies it.
+   - `TELEGRAM_ALLOWED_CHAT_ID` — optional, comma-separated numeric chat IDs. When set, only those chats get replies; when empty, every chat is allowed.
+3. Register the webhook (needs the app to be publicly reachable):
+   ```bash
+   TELEGRAM_BOT_TOKEN=<token> APP_URL=<public app url> \
+   TELEGRAM_WEBHOOK_SECRET=<random string> node scripts/telegram-set-webhook.mjs
+   ```
+4. Message your bot on Telegram — replies come from the same JARVIS agent (tools, long-term memories) as the web UI.
+
+### Security notes
+
+- The route rejects requests whose `x-telegram-bot-api-secret-token` does not match `TELEGRAM_WEBHOOK_SECRET` (401) and returns 503 when unconfigured.
+- Use `TELEGRAM_ALLOWED_CHAT_ID` in production to restrict who can talk to your bot.
+- Message contents are never logged; only chat IDs appear in error logs.
+- Conversations are stateless per message: each Telegram text is an independent request. Long-term memories still apply (the chat agent injects recent memories automatically), but there is no per-chat conversation history. Replies longer than 4000 characters are truncated (Telegram's message limit).
+
+## Incoming webhooks (hooks)
+
+External systems (GitHub, Home Assistant, scripts) can push events into JARVIS's context.
+
+Get your secret from Settings (or the API): `GET /api/hooks` (session-authenticated) returns `{ secret, events }` where `secret` is the webhook secret. If none exists yet, one is generated automatically.
+
+Push events with the `x-hook-secret` header:
+
+```bash
+curl -X POST https://<your-app>/api/hooks/github \
+  -H "Content-Type: application/json" \
+  -H "x-hook-secret: <your-secret>" \
+  -d '{"action": "opened", "repo": "me/repo"}'
+```
+
+The body may be a single JSON object or an array (one event per item); responses return `{"accepted": n}`. Payloads over 100 KB are rejected with 413, non-JSON bodies with 400.
+
+Recent hook events are visible in **My data → Automations** context and can be referenced by automation rules.

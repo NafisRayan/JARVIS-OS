@@ -42,3 +42,7 @@ next-env.d.ts
 
 # local sqlite data
 /data/
+
+# QA evidence package (kept local; heavy screenshots)
+# /qa-evidence/
+.tmp-*

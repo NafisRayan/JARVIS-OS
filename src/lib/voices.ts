@@ -1,12 +1,12 @@
-export const DEFAULT_VOICE = "en-GB-RyanNeural";
+export const DEFAULT_VOICE = "bm_daniel";
 
 export const VOICE_OPTIONS = [
-  { value: "en-GB-RyanNeural", label: "Ryan (British male — JARVIS style)" },
-  { value: "en-GB-SoniaNeural", label: "Sonia (British female)" },
-  { value: "en-US-GuyNeural", label: "Guy (American male)" },
-  { value: "en-US-AriaNeural", label: "Aria (American female)" },
-  { value: "en-IN-PrabhatNeural", label: "Prabhat (Indian male)" },
-  { value: "en-AU-NatashaNeural", label: "Natasha (Australian female)" },
+  { value: "bm_daniel", name: "Daniel", desc: "British male — JARVIS style" },
+  { value: "bm_george", name: "George", desc: "British male" },
+  { value: "bf_emma", name: "Emma", desc: "British female" },
+  { value: "am_michael", name: "Michael", desc: "American male" },
+  { value: "af_heart", name: "Heart", desc: "American female" },
+  { value: "am_adam", name: "Adam", desc: "American male" },
 ];
 
 export const KNOWN_VOICES = new Set(VOICE_OPTIONS.map((v) => v.value));

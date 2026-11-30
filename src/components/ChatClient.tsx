@@ -10,6 +10,7 @@ import remarkGfm from "remark-gfm";
 import type { UIMessage } from "ai";
 import type { AgentMode } from "@/lib/jarvis-agent";
 import QuizPlayer, { type QuizData } from "@/components/QuizPlayer";
+import { VOICE_OPTIONS } from "@/lib/voices";
 
 type Msg = UIMessage;
 
@@ -37,6 +38,8 @@ export type ChatBootstrap = {
   visionCapable: boolean;
   nextEvent: { title: string; startAt: string } | null;
   cloudStt: boolean;
+  /** True when history could not be read (dead/corrupted storage). */
+  storageError?: boolean;
 };
 
 
@@ -77,6 +80,7 @@ const Icon = {
   Refresh: (p: IconProps) => Sym("refresh", p),
   Volume: (p: IconProps) => Sym(p.muted ? "volume_off" : "volume_up", p),
   Settings: (p: IconProps) => Sym("settings", p),
+  Database: (p: IconProps) => Sym("database", p),
   Quiz: (p: IconProps) => Sym("quiz", p),
   Calendar: (p: IconProps) => Sym("calendar_month", p),
   Mail: (p: IconProps) => Sym("mail", p),
@@ -85,6 +89,10 @@ const Icon = {
   Idea: (p: IconProps) => Sym("lightbulb", p),
   Panel: (p: IconProps) => Sym("left_panel_close", p),
   ChevronDown: (p: IconProps) => Sym("arrow_drop_down", p),
+  ChevronRight: (p: IconProps) => Sym("chevron_right", p),
+  ArrowUpRight: (p: IconProps) => Sym("north_east", p),
+  Image: (p: IconProps) => Sym("image", p),
+  Chat: (p: IconProps) => Sym("chat_bubble", p),
   Share: (p: IconProps) => Sym("share", p),
   Upload: (p: IconProps) => Sym("add_photo_alternate", p),
   /* Brand spark stays a generic mark — the reference's logo itself is proprietary. */
@@ -97,7 +105,7 @@ const Icon = {
 
 /* Spark mark — brand and assistant avatar. */
 function LogoTile({ className }: { className?: string }) {
-  return <Icon.Spark className={`shrink-0 text-link ${className ?? "h-6 w-6"}`} />;
+  return <Icon.Spark className={`shrink-0 text-accent ${className ?? "h-6 w-6"}`} />;
 }
 
 /* Searchable model picker, mirroring the reference's model dropdown. */
@@ -186,6 +194,20 @@ const STATUS_LABELS: Record<string, string> = {
   list_recent_emails: "Checking email",
   read_email: "Reading email",
   create_email_draft: "Drafting email",
+  get_weather: "Checking weather",
+  search_documents: "Searching your documents",
+  list_calendar_events: "Checking calendar",
+  search_calendar_events: "Searching calendar",
+  create_calendar_event: "Creating event",
+  list_tasks: "Checking tasks",
+  add_task: "Adding task",
+  remember: "Saving to memory",
+  search_memory: "Recalling memories",
+  set_reminder: "Setting reminder",
+  create_schedule: "Creating schedule",
+  generate_image: "Generating image",
+  search_history: "Searching conversations",
+  run_code: "Running code",
 };
 
 function statusLabel(tool: string): string {
@@ -201,14 +223,36 @@ const TEMPLATES = [
   { icon: Icon.Idea, title: "Explore a topic", subtitle: "dive deep into anything", prompt: "JARVIS, dive deep into how commercial aviation works" },
 ];
 
-const VOICES = [
-  { value: "en-GB-RyanNeural", name: "Ryan", desc: "British male — JARVIS style" },
-  { value: "en-GB-SoniaNeural", name: "Sonia", desc: "British female" },
-  { value: "en-US-GuyNeural", name: "Guy", desc: "American male" },
-  { value: "en-US-AriaNeural", name: "Aria", desc: "American female" },
-  { value: "en-IN-PrabhatNeural", name: "Prabhat", desc: "Indian male" },
-  { value: "en-AU-NatashaNeural", name: "Natasha", desc: "Australian female" },
+/* Home tool cards: entry points into capabilities JARVIS already has. */
+const TOOLS: ReadonlyArray<
+  | { kind: "prefill"; icon: typeof Icon.Image; title: string; subtitle: string; prefill: string }
+  | { kind: "mode"; icon: typeof Icon.Idea; title: string; subtitle: string; mode: AgentMode }
+  | { kind: "prompt"; icon: typeof Icon.News; title: string; subtitle: string; prompt: string }
+> = [
+  {
+    kind: "prefill",
+    icon: Icon.Image,
+    title: "Image studio",
+    subtitle: "pictures from a description",
+    prefill: "Generate an image of ",
+  },
+  {
+    kind: "mode",
+    icon: Icon.Idea,
+    title: "Deep Research",
+    subtitle: "multi-hop, cited answers",
+    mode: "research",
+  },
+  {
+    kind: "prompt",
+    icon: Icon.News,
+    title: "News briefing",
+    subtitle: "headlines from your feeds",
+    prompt: TEMPLATES[0].prompt,
+  },
 ];
+
+const VOICES = VOICE_OPTIONS;
 
 function timeGreeting() {
   const h = new Date().getHours();
@@ -224,6 +268,7 @@ const MODES: ReadonlyArray<{ value: AgentMode; label: string; title: string }> =
 ];
 
 export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) {
+  const storageOffline = !!bootstrap.storageError;
   const [greeting, setGreeting] = useState("");
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
@@ -247,6 +292,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [followups, setFollowups] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<string | null>(null);
   const [speakingIdx, setSpeakingIdx] = useState<string | null>(null);
   const [ratings, setRatings] = useState<Record<string, "up" | "down">>({});
@@ -477,22 +523,26 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   }, [voiceMode, voiceStage, sttError, micPaused, streaming, phase, speaking, start]);
 
   const sessions = useMemo(() => groupSessions(bootstrap.messages), [bootstrap.messages]);
-  const busy = streaming || listening;
   const empty = messages.length === 0;
-  // Running tool, derived from the AI SDK's streamed tool parts (input
-  // streaming/available = tool executing; output-available = finished).
-  const runningTool = useMemo(() => {
-    if (!streaming) return "";
+  // Live activity steps, derived from the AI SDK's streamed tool parts
+  // (input-streaming/available = tool executing; output-available = finished).
+  // Finished tools stay listed dimmed; the running one pulses at the bottom.
+  const toolSteps = useMemo(() => {
+    if (!streaming) return [] as { label: string; running: boolean }[];
     const last = messages[messages.length - 1];
-    if (!last || last.role !== "assistant") return "";
-    const part = last.parts.find(
-      (p) =>
-        typeof p.type === "string" &&
-        p.type.startsWith("tool-") &&
-        ((p as { state?: string }).state === "input-streaming" ||
-          (p as { state?: string }).state === "input-available"),
-    );
-    return part ? statusLabel(part.type.replace("tool-", "")) : "";
+    if (!last || last.role !== "assistant") return [];
+    const steps: { label: string; running: boolean }[] = [];
+    for (const p of last.parts) {
+      if (typeof p.type !== "string" || !p.type.startsWith("tool-")) continue;
+      if (!("state" in p)) continue;
+      const state = p.state;
+      if (state !== "input-streaming" && state !== "input-available" && state !== "output-available") continue;
+      steps.push({
+        label: STATUS_LABELS[p.type.replace("tool-", "")] ?? "Analyzing",
+        running: state !== "output-available",
+      });
+    }
+    return steps;
   }, [streaming, messages]);
 
   const canSend = input.trim().length > 0 && !streaming;
@@ -542,8 +592,27 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     }
   }, [messages]);
 
+  // Attachment preview: small rounded thumbnail with an × remove button,
+  // pinned above the composer input (matches the elle-style chat design).
   const imageAttached = imageB64 ? (
-    <p className="mb-2 text-sm font-medium text-muted">Image attached ✓</p>
+    <div className="mb-2 flex">
+      <div className="relative">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={imageB64}
+          alt="Attached image"
+          className="h-16 w-16 rounded-2xl border border-border object-cover"
+        />
+        <button
+          onClick={() => setImageB64(null)}
+          title="Remove image"
+          aria-label="Remove image"
+          className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background shadow-md transition-transform hover:scale-110"
+        >
+          <Icon.Close className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
   ) : null;
 
   const modePicker = (
@@ -561,7 +630,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             title={m.title}
             className={`flex h-8 items-center rounded-full px-3.5 text-[13px] font-medium transition-colors ${
               mode === m.value
-                ? "bg-accent text-white"
+                ? "grad-brand text-white"
                 : "text-muted hover:bg-surface-hover hover:text-foreground"
             }`}
           >
@@ -631,6 +700,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             send(input, imageB64);
           }
         }}
+        ref={composerRef}
         rows={1}
         placeholder={listening ? "Listening…" : "Type @ for connectors, skills and more"}
         className="max-h-40 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base font-normal leading-6 outline-none caret-accent placeholder:text-muted"
@@ -639,7 +709,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         onClick={() => (voiceMode ? endVoiceMode() : startVoiceMode())}
         title="Voice conversation"
         aria-label="Voice conversation"
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white ${
+        className={`grad-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${
           listening ? "animate-pulse" : "opacity-90 hover:opacity-100"
         }`}
       >
@@ -658,8 +728,8 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           onClick={() => send(input, imageB64)}
           disabled={!canSend}
           title="Send"
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-colors ${
-            canSend ? "bg-accent hover:bg-accent-hover" : "bg-accent/40"
+          className={`grad-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-opacity ${
+            canSend ? "hover:opacity-90" : "opacity-40"
           }`}
         >
           <Icon.ArrowUp className="h-5 w-5" />
@@ -684,7 +754,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         </button>
         {!railCollapsed && (
           <span className="flex items-center gap-2 pl-1 text-lg font-medium text-foreground">
-            <Icon.Spark className="h-6 w-6 text-link" />
+            <Icon.Spark className="h-6 w-6 text-accent" />
             JARVIS
           </span>
         )}
@@ -696,7 +766,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           setSidebarOpen(false);
         }}
         title="New chat"
-        className={`mx-3 mt-2 flex h-10 items-center gap-3 rounded-full bg-surface px-4 text-sm font-medium text-foreground hover:bg-surface-hover ${
+        className={`mx-3 mt-2 flex h-10 items-center gap-3 rounded-full border border-border px-4 text-sm font-medium text-foreground hover:bg-surface-hover ${
           railCollapsed ? "md:mx-auto md:w-10 md:justify-center md:px-0" : ""
         }`}
       >
@@ -727,6 +797,16 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       </div>
       <div className={`border-t border-border p-3 ${railCollapsed ? "md:px-2" : ""}`}>
         <Link
+          href="/data"
+          className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
+            railCollapsed ? "md:justify-center" : ""
+          }`}
+          onClick={() => setSidebarOpen(false)}
+        >
+          <Icon.Database className="h-5 w-5 shrink-0 text-muted" />
+          {!railCollapsed && "My data"}
+        </Link>
+        <Link
           href="/settings"
           className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
             railCollapsed ? "md:justify-center" : ""
@@ -736,12 +816,26 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <Icon.Settings className="h-5 w-5 shrink-0 text-muted" />
           {!railCollapsed && "Settings & help"}
         </Link>
+        <button
+          onClick={() => {
+            void fetch("/api/auth/logout", { method: "POST" }).then(() => {
+              window.location.href = "/login";
+            });
+          }}
+          className={`flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm text-muted hover:bg-surface-hover hover:text-foreground ${
+            railCollapsed ? "md:justify-center" : ""
+          }`}
+        >
+          <Icon.Close className="h-5 w-5 shrink-0 text-muted" />
+          {!railCollapsed && "Logout"}
+        </button>
       </div>
     </nav>
   );
 
   return (
     <div className="flex h-screen w-full overflow-hidden">
+      <h1 className="sr-only">JARVIS chat</h1>
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/40 md:hidden"
@@ -750,7 +844,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       )}
       {sidebar}
 
-      <div className="relative flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top bar: hamburger, model, compose — per mockups */}
         <header className="flex items-center justify-between px-4 py-3 md:px-6">
           <div className="flex items-center gap-2">
@@ -798,7 +892,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             </button>
             <Link
               href="/settings"
-              className="ml-1 flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-sm font-medium text-on-accent-soft"
+              className="grad-brand ml-1 flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white"
               title="Settings & help"
             >
               J
@@ -807,37 +901,82 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         </header>
 
         {empty ? (
-          <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pb-6 text-center">
-            <p className="text-base text-muted">{greeting}, sir</p>
-            <h2 className="text-greeting mb-8 mt-2 text-foreground">
-              Hi, I&apos;m JARVIS. Where should we start?
-            </h2>
-            <div className="w-full">
+          <main className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pb-6 md:px-6">
+            <div aria-hidden className="hero-aurora pointer-events-none absolute -top-24 left-1/2 h-80 w-[min(80rem,150vw)] -translate-x-1/2 blur-3xl md:-top-28 md:h-[26rem]" />
+            <section className="relative pt-10 md:pt-20 md:text-center">
+              <p className="text-base font-medium text-muted">{greeting}, sir</p>
+              <h2 className="mt-2 max-w-sm text-[34px] font-extrabold leading-[1.15] tracking-tight text-foreground md:mx-auto md:text-[44px]">
+                Create, explore, be&nbsp;inspired
+              </h2>
+            </section>
+            <div className="relative mt-8 md:mt-10">
               {imageAttached}
               {modePicker}
               {composerPill}
             </div>
-            <p className="mt-4 text-[13px] text-muted">
-              JARVIS can make mistakes. Draft-only email — it never sends.
-            </p>
-            {/* suggestion chips */}
-            <div className="mt-8 flex max-w-2xl flex-wrap items-center justify-center gap-3">
-              {TEMPLATES.map((s) => (
+            {/* Tool cards — entry points into real capabilities */}
+            <div className="no-scrollbar relative mt-6 flex gap-3 overflow-x-auto pb-2 md:mt-8 md:justify-center md:gap-4">
+              {TOOLS.map((t) => (
                 <button
-                  key={s.title}
-                  onClick={() => send(s.prompt)}
+                  key={t.title}
+                  onClick={() => {
+                    if (t.kind === "prefill") {
+                      setInput(t.prefill);
+                      composerRef.current?.focus();
+                    } else if (t.kind === "mode") {
+                      setMode(t.mode);
+                      composerRef.current?.focus();
+                    } else {
+                      send(t.prompt);
+                    }
+                  }}
                   disabled={streaming}
-                  title={s.subtitle}
-                  className="flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm text-foreground hover:bg-surface-hover disabled:opacity-50"
+                  title={t.subtitle}
+                  className="group flex h-36 w-40 shrink-0 flex-col justify-between rounded-3xl border border-border bg-surface p-4 text-left hover:bg-surface-hover disabled:opacity-50 md:h-44 md:w-56 md:p-5"
                 >
-                  <s.icon className="h-4 w-4 text-link" />
-                  {s.title}
+                  <span className="block text-lg font-bold leading-6 text-foreground md:text-xl md:leading-7">{t.title}</span>
+                  <span className="flex items-end justify-between gap-2">
+                    <span className="text-[13px] leading-4 text-muted md:text-sm md:leading-5">{t.subtitle}</span>
+                    <Icon.ArrowUpRight className="h-5 w-5 shrink-0 text-muted group-hover:text-foreground" />
+                  </span>
                 </button>
               ))}
             </div>
+            {sessions.length > 0 && (
+              <section className="relative mt-8">
+                <h3 className="mb-1 text-lg font-bold text-foreground">History</h3>
+                <ul>
+                  {sessions.slice(0, 5).map((s, i) => (
+                    <li key={i}>
+                      <button
+                        onClick={() => {
+                          setMessages(s.messages);
+                          setError("");
+                          setSidebarOpen(false);
+                        }}
+                        className="flex w-full items-center gap-3 rounded-2xl px-1 py-3 text-left hover:bg-surface-hover"
+                        title={s.title}
+                      >
+                        <span
+                          className="grad-brand flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white"
+                          style={{ filter: `hue-rotate(${(i * 67) % 360}deg)` }}
+                        >
+                          <Icon.Chat className="h-5 w-5" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-base font-medium text-foreground">{s.title}</span>
+                          <span className="block text-[13px] text-muted">{s.messages.length} messages</span>
+                        </span>
+                        <Icon.ChevronRight className="h-5 w-5 shrink-0 text-muted" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </main>
         ) : (
-          <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-y-auto px-4 pb-44 pt-2 md:px-6">
+          <main className="no-scrollbar mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-y-auto px-4 pb-44 pt-2 md:px-6">
             {messages.map((m) => {
               const text = firstText(m);
               const quizPart =
@@ -891,19 +1030,24 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     </div>
                   ) : (
                     <>
-                      <div className="max-w-[85%] whitespace-pre-wrap rounded-[24px] bg-bubble px-5 py-4 text-base leading-6 text-foreground">
-                        {m.parts
-                          .filter((p): p is { type: "file"; mediaType: string; url: string } => p.type === "file")
-                          .map((p, fi) => (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img key={fi} src={p.url} alt="Attached" className="mb-3 max-h-72 w-auto rounded-xl" />
-                          ))}
-                        {text}
-                      </div>
+                      {/* Attachments render as their own rounded cards above the text bubble */}
+                      {m.parts
+                        .filter((p): p is { type: "file"; mediaType: string; url: string } => p.type === "file")
+                        .map((p, fi) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={fi} src={p.url} alt="Attached" className="max-h-72 max-w-[85%] rounded-2xl object-contain" />
+                        ))}
+                      {text.trim() && (
+                        <div className="grad-brand max-w-[85%] whitespace-pre-wrap rounded-[24px] px-5 py-4 text-base leading-6 text-white">
+                          {text}
+                        </div>
+                      )}
                       <div className={`flex items-center gap-1 ${showUserActions ? "" : "invisible"}`}>
                         <button
                           onClick={() => copy(m.id, text)}
-                          className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
+                          // Nothing to copy on an image-only message; keep the
+                          // button in-flow (like the actions row) but untinted.
+                          className={`flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface-hover ${text.trim() ? "" : "invisible"}`}
                           title="Copy message"
                         >
                           {copiedIdx === m.id ? <Icon.Check className="h-3.5 w-3.5" /> : <Icon.Copy className="h-3.5 w-3.5" />}
@@ -922,12 +1066,39 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 </div>
               ) : (
                 <div key={m.id} className="min-w-0">
+                  {text || sources.length > 0 || quiz ? (
+                    <div className="rounded-3xl border border-border bg-surface px-5 py-4">
                   {text ? (
                     <div className="text-body text-foreground [&_a]:font-medium [&_a]:text-muted [&_a]:underline [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:font-semibold [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-6">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        components={{
+                          // Generated video clips render inline instead of as plain links.
+                          a: ({ href, children }) => {
+                            if (href && /^\/api\/videos\/\d+\/?(?:[?#].*)?$/.test(href)) {
+                              const label =
+                                typeof children === "string"
+                                  ? children
+                                  : Array.isArray(children)
+                                    ? children.filter((c): c is string => typeof c === "string").join(" ")
+                                    : "";
+                              return (
+                                <video
+                                  src={href}
+                                  controls
+                                  preload="metadata"
+                                  aria-label={label || "Generated video clip"}
+                                  className="my-2 max-h-72 w-auto rounded-xl"
+                                />
+                              );
+                            }
+                            return <a href={href}>{children}</a>;
+                          },
+                        }}
+                      >
+                        {text}
+                      </ReactMarkdown>
                     </div>
-                  ) : isLastAssistant && streaming ? (
-                    <LogoTile className="h-6 w-6 animate-pulse" />
                   ) : null}
                   {sources.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -952,7 +1123,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     </div>
                   )}
                   {text && !(isLastAssistant && streaming) && (
-                    <div className="mt-2 flex items-center gap-1">
+                    <div className="mt-3 flex items-center gap-1 border-t border-border pt-3">
                       <button
                         onClick={() => copy(m.id, text)}
                         className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
@@ -991,6 +1162,13 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                       </button>
                     </div>
                   )}
+                    </div>
+                  ) : isLastAssistant && streaming && toolSteps.length === 0 ? (
+                    <div className="flex items-center gap-3">
+                      <LogoTile className="h-6 w-6 animate-pulse" />
+                      <span className="text-lg font-medium text-accent">Thinking...</span>
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
@@ -1012,16 +1190,32 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             )}
             {interim && (
               <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-[24px] bg-bubble px-5 py-4 text-base italic leading-6 text-muted">
+                <div className="grad-brand max-w-[85%] rounded-[24px] px-5 py-4 text-base italic leading-6 text-white/90">
                   {interim}
                 </div>
               </div>
             )}
-            {runningTool && (
-              <div className="flex items-center gap-3 px-1">
-                <LogoTile className="h-6 w-6 animate-pulse" />
-<span className="text-lg font-medium text-accent">{statusLabel(runningTool)}...</span>
+            {toolSteps.length > 0 && (
+              <div className="space-y-2 px-1">
+                {toolSteps.map((s, i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <LogoTile className={`h-5 w-5 ${s.running ? "animate-pulse" : "opacity-40"}`} />
+                    <span className={`text-base font-medium ${s.running ? "text-accent" : "text-muted"}`}>
+                      {s.label}
+                      {s.running ? "..." : ""}
+                    </span>
+                  </div>
+                ))}
               </div>
+            )}
+            {storageOffline && (
+              <p
+                role="alert"
+                className="rounded-xl border border-warning/50 bg-warning/10 px-4 py-2 text-sm font-medium text-foreground"
+              >
+                Storage is offline — chat history is unavailable right now. Check the server or reset
+                the local database.
+              </p>
             )}
             {error && (
               <p className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground">
@@ -1039,9 +1233,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               {imageAttached}
               {modePicker}
               {composerPill}
-              <p className="mt-2 text-center text-[13px] text-muted">
-                JARVIS can make mistakes. Draft-only email — it never sends.
-              </p>
             </div>
           </div>
         )}
@@ -1052,7 +1243,21 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         <div className="fixed inset-0 z-50 flex flex-col bg-black">
           <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-6 pb-10">
-            {imageB64 && <p className="rounded-full bg-black/70 px-4 py-2 text-sm text-white">Frame captured ✓</p>}
+            {imageB64 && (
+              <div className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imageB64}
+                  alt="Captured frame"
+                  className="h-16 w-16 rounded-2xl border-2 border-white/60 object-cover shadow-lg"
+                />
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-white text-black shadow-md">
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3">
+                    <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              </div>
+            )}
             <div className="pointer-events-auto flex items-center gap-5">
               <button
                 onClick={captureAndAttach}
@@ -1084,7 +1289,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               ["Pick a voice", "Ryan, Sonia, Guy, Aria and more — change it any time."],
             ].map(([title, desc]) => (
               <div key={title} className="flex items-start gap-4">
-                <div className="mt-1.5 h-3 w-3 shrink-0 rounded-lg bg-accent" />
+                <div className="grad-brand mt-1.5 h-3 w-3 shrink-0 rounded-full" />
                 <div>
                   <p className="text-base font-semibold text-foreground">{title}</p>
                   <p className="text-sm leading-5 text-muted">{desc}</p>
@@ -1095,7 +1300,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <div className="mx-auto mt-auto w-full max-w-sm space-y-3">
             <button
               onClick={() => setVoiceStage("picker")}
-              className="w-full rounded-2xl bg-accent py-4 text-base font-medium text-white hover:bg-accent-hover"
+              className="grad-brand w-full rounded-full py-4 text-base font-medium text-white hover:opacity-90"
             >
               Choose a voice
             </button>
@@ -1115,14 +1320,13 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             <p className="text-xl text-foreground">Choose a voice</p>
             <p className="text-sm text-muted">You can change this later.</p>
           </div>
-          <div className="mt-10 flex h-20 items-center gap-3">
-            {[0, 1, 2, 3].map((n) => (
-              <div
-                key={n}
-                className={`w-4 rounded-full bg-foreground ${listening || speaking ? "eq-bar" : ""}`}
-                style={{ height: n === 1 || n === 2 ? "5rem" : "3.5rem", animationDelay: `${n * 0.15}s` }}
-              />
-            ))}
+          <div className="relative mt-10 flex h-20 w-20 items-center justify-center">
+            <div className="orb-halo" />
+            <div
+              className={`orb absolute inset-1 rounded-full ${listening || speaking ? "orb-live" : "orb-idle"}`}
+              role="img"
+              aria-label="Voice preview"
+            />
           </div>
           <div className="mt-10 w-full max-w-sm space-y-2 overflow-y-auto">
             {VOICES.map((v) => (
@@ -1145,7 +1349,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           </div>
           <button
             onClick={beginVoiceSession}
-            className="mt-auto w-full max-w-sm rounded-2xl bg-accent py-4 text-base font-semibold text-white hover:bg-accent-hover"
+            className="grad-brand mt-auto w-full max-w-sm rounded-full py-4 text-base font-semibold text-white hover:opacity-90"
           >
             Confirm
           </button>
@@ -1173,18 +1377,13 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           </div>
 
           <div className="flex flex-col items-center gap-10" onClick={(e) => e.stopPropagation()}>
-            <div className="flex h-28 items-center gap-3">
-              {[0, 1, 2, 3].map((n) => (
-                <div
-                  key={n}
-                  className="eq-bar w-4 rounded-full bg-foreground"
-                  style={{
-                    height: n === 1 || n === 2 ? "7rem" : "5rem",
-                    animationDelay: `${n * 0.15}s`,
-                    animationDuration: listening || speaking ? "0.9s" : "2.6s",
-                  }}
-                />
-              ))}
+            <div className="relative flex h-44 w-44 items-center justify-center">
+              <div className="orb-halo" />
+              <div
+                className={`orb absolute inset-4 rounded-full ${listening || speaking ? "orb-live" : "orb-idle"}`}
+                role="img"
+                aria-label={listening ? "Listening" : speaking ? "Speaking" : "Voice idle"}
+              />
             </div>
             <p
               className={`h-16 max-w-sm text-center text-base leading-6 ${
@@ -1213,25 +1412,36 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             <button
               onClick={(e) => {
                 e.stopPropagation();
+                setMuted(!muted);
+              }}
+              className={`flex h-14 w-14 items-center justify-center rounded-full border ${
+                muted
+                  ? "grad-brand border-transparent text-white"
+                  : "border-border bg-surface text-foreground hover:bg-surface-hover"
+              }`}
+              title={muted ? "Unmute spoken replies" : "Mute spoken replies"}
+            >
+              <Icon.Volume className="h-6 w-6" muted={muted} />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
                 toggleMicPaused();
               }}
-              className={`flex h-20 w-20 items-center justify-center rounded-full hover:bg-surface-hover ${
-                micPaused ? "bg-accent-soft text-on-accent-soft hover:bg-accent-soft" : "border border-border bg-surface text-foreground"
-              }`}
+              className={`grad-brand flex h-20 w-20 items-center justify-center rounded-full text-white ${micPaused ? "opacity-40" : ""}`}
               title={micPaused ? "Resume microphone" : "Mute microphone"}
             >
-              <Icon.Mic className="h-6 w-6" />
+              <Icon.Mic className="h-8 w-8" />
             </button>
-            <span className="text-base font-normal text-muted">Tap anywhere to end</span>
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 endVoiceMode();
               }}
-              className="flex h-20 w-20 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover"
+              className="flex h-14 w-14 items-center justify-center rounded-full border border-border bg-surface text-foreground hover:bg-surface-hover"
               title="End conversation"
             >
-              <Icon.Square className="h-6 w-6" />
+              <Icon.Close className="h-6 w-6" />
             </button>
           </div>
         </div>

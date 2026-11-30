@@ -8,6 +8,12 @@ export type SearchResult = {
 
 const RETRY_DELAYS_MS = [1_500, 4_000];
 
+function delay(ms: number): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  setTimeout(resolve, ms);
+  return promise;
+}
+
 export async function webSearch(query: string, limit = 8): Promise<SearchResult[]> {
   const trimmed = query.trim();
   if (!trimmed) throw new Error("web_search requires a non-empty query");
@@ -16,10 +22,13 @@ export async function webSearch(query: string, limit = 8): Promise<SearchResult[
   // with backoff before giving up.
   let lastError: unknown;
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
-    if (attempt > 0) await new Promise<void>((r) => setTimeout(r, RETRY_DELAYS_MS[attempt - 1]));
+    if (attempt > 0) await delay(RETRY_DELAYS_MS[attempt - 1]);
     try {
       const res = await search(trimmed, { safeSearch: SafeSearchType.OFF });
-      if (res.noResults || !res.results?.length) return [];
+      // An anomaly block frequently parses as an empty result set rather than a
+      // thrown error — an empty scrape must not short-circuit: fall through to
+      // the direct HTML endpoints, which sit in separate rate-limit pools.
+      if (res.noResults || !res.results?.length) break;
       return res.results.slice(0, limit).map((r) => ({
         title: r.title,
         url: r.url,
@@ -30,11 +39,16 @@ export async function webSearch(query: string, limit = 8): Promise<SearchResult[
     }
   }
 
-  // Fallback: the lightweight HTML endpoint, parsed directly.
+  // Fallbacks: the lightweight HTML and lite endpoints, parsed directly.
   try {
     return await htmlSearch(trimmed, limit);
-  } catch {
-    // fall through to the combined error
+  } catch (err) {
+    lastError = err;
+  }
+  try {
+    return await liteSearch(trimmed, limit);
+  } catch (err) {
+    lastError = err;
   }
 
   throw new Error(
@@ -75,6 +89,39 @@ async function htmlSearch(query: string, limit: number): Promise<SearchResult[]>
     });
   }
   if (!results.length) throw new Error("html endpoint returned no results");
+  return results;
+}
+
+async function liteSearch(query: string, limit: number): Promise<SearchResult[]> {
+  const res = await fetch(`https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`, {
+    headers: {
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`lite endpoint returned ${res.status}`);
+  const html = await res.text();
+
+  const results: SearchResult[] = [];
+  const linkRe = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
+  const snippetRe = /<td[^>]*class="result-snippet"[^>]*>([\s\S]*?)<\/td>/g;
+  const snippets: string[] = [];
+  let s: RegExpExecArray | null;
+  while ((s = snippetRe.exec(html))) snippets.push(stripTags(s[1]));
+  let m: RegExpExecArray | null;
+  while ((m = linkRe.exec(html)) && results.length < limit) {
+    // Result anchors are wrapped redirects; page chrome (menus, pagination) links elsewhere.
+    if (!m[1].includes("uddg=")) continue;
+    const url = decodeDdgHref(m[1]);
+    if (!url) continue;
+    results.push({
+      title: stripTags(m[2]),
+      url,
+      description: snippets[results.length] ?? "",
+    });
+  }
+  if (!results.length) throw new Error("lite endpoint returned no results");
   return results;
 }
 

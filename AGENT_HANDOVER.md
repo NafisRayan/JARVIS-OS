@@ -1,5 +1,26 @@
 # AGENT HANDOVER — JARVIS Assistant
 
+**Update 2026-11-04b — Wave 3: reminders, schedules-by-chat, image gen, Telegram, hooks, history search/export, backup, automations, My data, QA polish (branch `wip/feature-wave`, ~30 commits, NOT PUSHED).**
+- **Reminders:** `reminders` table; `set_reminder` tool (chat natural language works — verified live); `/api/data/reminders` + Reminders panel in My data; `/api/cron` fires due reminders (push + chat-history row). Precision needs a per-minute scheduler locally — Vercel free cron is daily (documented).
+- **Agent-created schedules:** `create_schedule` tool + `createScheduledTask()` helper in scheduler.ts (cron-validated). Model can now create its own recurring agents from chat.
+- **Image generation — two modes (user-selectable in Settings):** `programmatic` = deterministic seeded procedural SVG (free, no model — `generateProgrammaticSvg`); `model` = provider `/images/generations` endpoint with `settings.imageModel`. `generate_image` tool stores to `generated_images`, serves via `/api/images/[id]` (session-auth; SVG raw, raster base64). Chat renders via markdown.
+- **Telegram bridge:** `/api/telegram` webhook (self-auth via `x-telegram-bot-api-secret-token`; MUST stay in proxy matcher exclusion list); stateless per-message agent replies; `TELEGRAM_ALLOWED_CHAT_ID` allow-list; setup script `scripts/telegram-set-webhook.mjs`. User-gated: BotFather token + env vars + webhook registration.
+- **Incoming hooks:** `/api/hooks/<source>` (self-auth `x-hook-secret`, stored `hook_events`, proxy-excluded) so external systems can push context; visible via `/api/hooks` GET; referenced by automation rules.
+- **Chat history:** `search_history` tool + `/api/history/search`; export `.md`/`.json` via `/api/history/export`; UI in My data → Chat history.
+- **Backup/restore:** `/api/backup` GET (JSON download, secrets excluded) / POST (restore); Settings section. Restore never touches API keys.
+- **Automations:** `automation_rules` (WHEN/THEN natural language); agent-with-tools evaluates on cron ticks (rate-limited hourly per rule; Run now forces); UI in My data → Automations. Verified live: real model checked todos via tools and reported.
+- **QA polish:** tool-status labels now cover ALL tools; Logout button + `/api/auth/logout`; login error has `role="alert"`; chat has sr-only `h1`; dead-storage guard renders a banner instead of 500ing the chat page.
+- **New bug found+fixed during verify:** Telegram agent had used `export const dynamic = "force-dynamic"` — forbidden under cacheComponents (build error); removed + proxy exclusion added.
+- **Suite:** 28 files / 146 tests green; build green; live E2E (real glm-4.7-flash): reminder via chat + cron firing, image gen end-to-end (SVG served), automation rule evaluated with tools, backup roundtrip, settings persistence.
+- **User-gated:** Telegram bot token/env/webhook registration; an image-capable provider model for `model` mode; per-minute scheduler host for precise reminders.
+
+**Update 2026-11-04b — "My data" UI (`/data`).** User-facing management for todos, notes and JARVIS's memories:
+- New page `src/app/data/page.tsx` (design-system consistent): To-dos (add / complete / delete), Notes (add / delete), Memory (list with source + timestamp / add / Forget). Sidebar link "My data" (Database icon) + back-links on the page.
+- Clean typed data layer `src/lib/data.ts` (the model-facing tools return JSON strings; UI needed structured rows).
+- Session-authed routes: `/api/data/todos` (GET/POST/PATCH/DELETE), `/api/data/notes` (GET/POST/DELETE), `/api/data/memories` (GET/POST/DELETE). GETs use `await connection()` (cacheComponents) — so they are NOT unit-testable outside Next runtime; logic lives in `src/lib/data.ts`, covered by `tests/data.test.ts`.
+- Verified live: chat-added todo appears and completes; note add via API + UI listing; memory Forget removes it and the model immediately stops recalling; re-add via UI input → model recalls again (screenshots in `qa-evidence/features/data/`).
+- Suite: 26 files / 130 tests green; tsc clean. Branch `wip/feature-wave`, commits local, **NOT PUSHED**.
+
 **Update 2026-11-03d — feature wave + full test suite on `wip/feature-wave` (24 commits, NOT PUSHED).**
 
 ## Branch state (read this first)

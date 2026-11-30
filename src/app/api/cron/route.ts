@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
 import { runDueTasks } from "@/lib/scheduler";
+import { runDueReminders } from "@/lib/reminders";
+import { runEnabledRules } from "@/lib/automations";
 
 async function handle(request: Request) {
   await connection(); // request-time: external cron must never hit a prerender
@@ -15,10 +17,15 @@ async function handle(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const results = await runDueTasks();
+  const reminderResults = await runDueReminders();
+  // Automation rules are condition-based — evaluated on every cron tick.
+  const ruleResults = await runEnabledRules();
   return NextResponse.json({
     ranAt: new Date().toISOString(),
     ran: results.length,
     results,
+    reminders: reminderResults,
+    automations: ruleResults,
   });
 }
 

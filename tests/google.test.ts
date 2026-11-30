@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 process.env.DATABASE_URL = "pglite:";
 
@@ -53,6 +53,14 @@ let googleTools: typeof import("@/lib/tools/google");
 
 beforeAll(async () => {
   googleTools = await import("@/lib/tools/google");
+});
+
+beforeEach(() => {
+  calendarApi.events.list.mockClear();
+  calendarApi.events.insert.mockClear();
+  tasksApi.tasklists.list.mockClear();
+  tasksApi.tasks.list.mockClear();
+  tasksApi.tasks.insert.mockClear();
 });
 
 describe("google calendar + tasks tools", () => {

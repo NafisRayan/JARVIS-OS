@@ -21,7 +21,7 @@
     "duck-duck-scrape": "^2.2.7",
     "fast-xml-parser": "^5.11.2",
     "googleapis": "^188.0.0",
-    "msedge-tts": "^2.1.1",
+    "kokoro-js": "^1.2.1",
     "next": "16.4.3",
     "postgres": "^4.0.0",
     "react": "19.3.0",
@@ -44,6 +44,10 @@
     "eslint-config-next": "16.4.3",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^5.0.5"
+    "vitest": "^3.2.7"
+  },
+  "overrides": {},
+  "engines": {
+    "node": ">=22.12"
   }
 }

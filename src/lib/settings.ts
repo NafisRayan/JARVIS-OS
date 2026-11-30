@@ -13,6 +13,10 @@ export type Settings = {
   codeExecution: boolean;
   location: string;
   embeddingsModel: string;
+  imageMode: "programmatic" | "model";
+  imageModel: string;
+  videoModel: string;
+  hookSecret: string;
   vapidPublicKey: string;
   vapidPrivateKey: string;
   disabledSkills: string;
@@ -43,11 +47,15 @@ export async function getSettings(): Promise<Settings> {
         model: "",
         visionCapable: false,
         toolCapable: true,
-        ttsVoice: "en-GB-RyanNeural",
+        ttsVoice: "bm_daniel",
         sttApiKey: "",
         codeExecution: false,
         location: "",
         embeddingsModel: "",
+        imageMode: "programmatic",
+        imageModel: "",
+        videoModel: "",
+        hookSecret: "",
         vapidPublicKey: "",
         vapidPrivateKey: "",
         disabledSkills: "[]",
@@ -71,6 +79,10 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   if (patch.codeExecution !== undefined) values.codeExecution = patch.codeExecution;
   if (patch.location !== undefined) values.location = patch.location;
   if (patch.embeddingsModel !== undefined) values.embeddingsModel = patch.embeddingsModel;
+  if (patch.imageMode === "programmatic" || patch.imageMode === "model") values.imageMode = patch.imageMode;
+  if (patch.imageModel !== undefined) values.imageModel = patch.imageModel;
+  if (patch.videoModel !== undefined) values.videoModel = patch.videoModel;
+  if (patch.hookSecret !== undefined) values.hookSecret = patch.hookSecret;
   if (patch.vapidPublicKey !== undefined) values.vapidPublicKey = patch.vapidPublicKey;
   if (patch.vapidPrivateKey !== undefined) values.vapidPrivateKey = patch.vapidPrivateKey;
   if (patch.disabledSkills !== undefined) values.disabledSkills = patch.disabledSkills;
@@ -90,6 +102,10 @@ type SettingsRowLike = {
   codeExecution: boolean;
   location: string;
   embeddingsModel: string;
+  imageMode: string;
+  imageModel: string;
+  videoModel: string;
+  hookSecret: string;
   vapidPublicKey: string;
   vapidPrivateKey: string;
   disabledSkills: string;
@@ -115,6 +131,10 @@ function toSettings(row: SettingsRowLike): Settings {
     codeExecution: row.codeExecution,
     location: row.location,
     embeddingsModel: row.embeddingsModel,
+    imageMode: row.imageMode === "model" ? "model" : "programmatic",
+    imageModel: row.imageModel,
+    videoModel: row.videoModel,
+    hookSecret: row.hookSecret,
     vapidPublicKey: row.vapidPublicKey,
     vapidPrivateKey: row.vapidPrivateKey,
     disabledSkills: row.disabledSkills,

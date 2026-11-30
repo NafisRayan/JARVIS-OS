@@ -1,58 +1,51 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/settings", () => ({
-  getSettings: vi.fn(async () => ({ ttsVoice: "en-GB-RyanNeural" })),
+  getSettings: vi.fn(async () => ({ ttsVoice: "bm_daniel" })),
 }));
 
-const ttsInstances: Array<{ setMetadata: ReturnType<typeof vi.fn>; toStream: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> }> = [];
-let streamError: Error | null = null;
+const workerMock = vi.fn(async (text: string, voice: string) => Buffer.alloc(8));
+let workerError: Error | null = null;
 
-vi.mock("msedge-tts", () => ({
-  MsEdgeTTS: class {
-    setMetadata = vi.fn(async () => undefined);
-    toStream = vi.fn(() => {
-      if (streamError) throw streamError;
-      return { audioStream: [Buffer.from("MP3PART1"), Buffer.from("MP3PART2")] };
-    });
-    close = vi.fn();
-    constructor() {
-      ttsInstances.push(this as never);
-    }
+vi.mock("@/lib/ttsWorker", () => ({
+  synthesizeInWorker: (text: string, voice: string) => {
+    if (workerError) throw workerError;
+    return workerMock(text, voice);
   },
-  OUTPUT_FORMAT: { AUDIO_24KHZ_48KBITRATE_MONO_MP3: "audio-24khz-48kbitrate-mono-mp3" },
 }));
 
 import { synthesizeSpeech } from "@/lib/tts";
 
 beforeEach(() => {
-  ttsInstances.length = 0;
-  streamError = null;
+  workerMock.mockClear().mockImplementation(async () => Buffer.alloc(8));
+  workerError = null;
 });
 
 describe("tts synthesizer", () => {
-  it("concatenates stream chunks into one MP3 buffer", async () => {
+  it("returns a WAV buffer from the worker", async () => {
     const buf = await synthesizeSpeech("Good morning, sir.");
-    expect(buf.toString()).toBe("MP3PART1MP3PART2");
+    expect(buf).toBeInstanceOf(Buffer);
+    expect(buf.byteLength).toBe(8);
   });
 
   it("uses the requested voice when it is a known one", async () => {
-    await synthesizeSpeech("hello", "en-GB-SoniaNeural");
-    expect(ttsInstances[0].setMetadata).toHaveBeenCalledWith("en-GB-SoniaNeural", expect.anything());
+    await synthesizeSpeech("hello", "bf_emma");
+    expect(workerMock).toHaveBeenCalledWith("hello", "bf_emma");
   });
 
   it("falls back to the JARVIS default voice for unknown voices", async () => {
     await synthesizeSpeech("hello", "voice-that-does-not-exist");
-    expect(ttsInstances[0].setMetadata).toHaveBeenCalledWith("en-GB-RyanNeural", expect.anything());
+    expect(workerMock).toHaveBeenCalledWith("hello", "bm_daniel");
   });
 
   it("truncates very long text before synthesis", async () => {
     await synthesizeSpeech("word ".repeat(2000));
-    const text = ttsInstances[0].toStream.mock.calls[0][0] as string;
-    expect(text.length).toBeLessThanOrEqual(4000);
+    const text = workerMock.mock.calls[0][0] as string;
+    expect(text.length).toBeLessThanOrEqual(1000);
   });
 
   it("propagates synthesis failures", async () => {
-    streamError = new Error("network down");
-    await expect(synthesizeSpeech("hello")).rejects.toThrow("network down");
+    workerError = new Error("model load failed");
+    await expect(synthesizeSpeech("hello")).rejects.toThrow("model load failed");
   });
 });
