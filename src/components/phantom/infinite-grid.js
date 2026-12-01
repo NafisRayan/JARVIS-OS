@@ -399,7 +399,7 @@ class InfiniteGrid extends EventTarget {
     this.par.y += (this.par.ty - this.par.y) * Math.min(1, dt * 2.2);
     /* line reveal intensity: quick fade-in near cursor, slower fade-out */
     this.lineI += (this.lineT - this.lineI) * Math.min(1, dt * (this.lineT > this.lineI ? 9 : 3.2));
-    const bobX = Math.sin(t * 0.31) * 0.1, bobY = Math.cos(t * 0.23) * 0.07;
+    const bobX = Math.sin(t * 0.31) * (this.o.bobX ?? 0.22), bobY = Math.cos(t * 0.23) * (this.o.bobY ?? 0.16);
     const cx = this.cam.x + bobX + this.par.x * 0.55;
     const cy = this.cam.y + bobY + this.par.y * 0.4;
 

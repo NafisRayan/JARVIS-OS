@@ -405,7 +405,8 @@ export function computeGridOptions() {
     gridRows: portrait ? 5 : 4,
     tileSize: 2,
     baseCameraZ: 11 * Math.min(2.1, Math.max(1, 1.78 / aspect)),
-    driftSpeed: 0.34,
+    driftSpeed: 0, // no auto-drift: the grid moves only when dragged
+    bobX: 0, bobY: 0,
     fov: 45,
     postProcessParams: { distortionIntensity: -0.22, vignetteDarkness: 0.15 },
   };
