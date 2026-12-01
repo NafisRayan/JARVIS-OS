@@ -175,6 +175,7 @@ class InfiniteGrid extends EventTarget {
       camZ: gl.getUniformLocation(this.lineProg, "u_camZ"),
       alpha: gl.getUniformLocation(this.lineProg, "u_alpha"),
     };
+    this.lineI = 0; this.lineT = 0; this._px = 0; this._py = 0;
     this.lineBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
@@ -456,14 +457,15 @@ class InfiniteGrid extends EventTarget {
       }
     }
 
-    /* ruled-grid separating lines — ALWAYS visible thin white lines running
-       through every gap (vertical + horizontal), drawn from the same lattice
-       loop and transform as the tiles, so they move 1:1 with the grid.
-       Segments are centered on the GAP centers (half-pitch offsets) and span
-       corner to corner (full pitch) so they connect into continuous lines. */
-    {
+    /* ruled-grid separating lines — thin white lines through every gap,
+       revealed near the cursor and fading with distance. Segments are
+       centered on the GAP centers (half-pitch offsets) and span corner to
+       corner (full pitch) so they connect into continuous lines. */
+    if (this.lineI > 0.003) {
       const Sx = tw * 1.3, Sy = th * 1.3;
       const lw = 0.0125; // 50% thinner than the clone default
+      const mvx = (this._px / Math.max(this.canvas.clientWidth, 1) - 0.5) * 2 * halfW;
+      const mvy = -(this._py / Math.max(this.canvas.clientHeight, 1) - 0.5) * 2 * halfH;
       gl.useProgram(this.lineProg);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -473,7 +475,7 @@ class InfiniteGrid extends EventTarget {
       const lloc = gl.getAttribLocation(this.lineProg, "a_pos");
       gl.enableVertexAttribArray(lloc);
       gl.vertexAttribPointer(lloc, 2, gl.FLOAT, false, 0, 0);
-      const A = 0.35; // constant opacity — always-on ruled grid
+      const R = 5.2; /* reveal radius around the cursor, world units */
       const n0 = Math.floor((cx - halfW) / Sx) - 1, n1 = Math.ceil((cx + halfW) / Sx) + 1;
       const m0 = Math.floor((cy - halfH) / Sy) - 1, m1 = Math.ceil((cy + halfH) / Sy) + 1;
       for (let m = m0; m <= m1; m++) {
@@ -481,18 +483,26 @@ class InfiniteGrid extends EventTarget {
           const gx = n * Sx + Sx * 0.5, gy = m * Sy + Sy * 0.5; // gap center
           const vx = gx - cx, vy = gy - cy;
           if (Math.abs(vx) < halfW + lw && Math.abs(vy) < halfH + Sy) {
-            gl.uniform2f(this.lineU.offset, vx, vy);
-            gl.uniform2f(this.lineU.size, lw, Sy); // corner to corner
-            gl.uniform1f(this.lineU.alpha, A);
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            const dist = Math.abs(vx - mvx) + Math.abs(vy - mvy);
+            if (dist < R) {
+              const a = (1 - dist / R) * this.lineI * 0.85;
+              gl.uniform2f(this.lineU.offset, vx, vy);
+              gl.uniform2f(this.lineU.size, lw, Sy); // corner to corner
+              gl.uniform1f(this.lineU.alpha, a);
+              gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            }
           }
           const hx = n * Sx + Sx * 0.5, hy = m * Sy + Sy * 0.5; // gap center
           const hx2 = hx - cx, hy2 = hy - cy;
           if (Math.abs(hx2) < halfW + Sx && Math.abs(hy2) < halfH + lw) {
-            gl.uniform2f(this.lineU.offset, hx2, hy2);
-            gl.uniform2f(this.lineU.size, Sx, lw); // corner to corner
-            gl.uniform1f(this.lineU.alpha, A);
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            const dist = Math.abs(hx2 - mvx) + Math.abs(hy2 - mvy);
+            if (dist < R) {
+              const a = (1 - dist / R) * this.lineI * 0.85;
+              gl.uniform2f(this.lineU.offset, hx2, hy2);
+              gl.uniform2f(this.lineU.size, Sx, lw); // corner to corner
+              gl.uniform1f(this.lineU.alpha, a);
+              gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            }
           }
         }
       }
