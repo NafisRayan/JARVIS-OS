@@ -556,24 +556,15 @@ const css = `/* ============================================================
   color:#fff;transition:color .3s;white-space:nowrap;
 }
 .ph-root .chat-modebtn.active{color:#0d0d0d;}
-/* View switches MOVE toward the top-right: outgoing content drifts up-right
-   while fading; incoming settles from the same diagonal. (view rises from below, gliding up-right) Clone .view transition
-   (opacity/transform .45s) drives it. */
-.ph-root .view{transform:translate(60px,120px);will-change:transform,opacity;}
+/* View switches: opacity-led fade with a subtle diagonal drift (smooth, no jank) */
+.ph-root .view{transform:translate(40px,-30px);will-change:transform,opacity;}
 .ph-root .view.active{transform:none;}
-/* smoother, longer glide for Tools<->Chat<->Settings switches */
-.ph-root .view{
-  transition:opacity .55s var(--ease),transform .55s var(--ease),visibility 0s .55s;
-}
-/* Settings page entrance motion (full route change — animate the landing) */
-@keyframes pset-in{
-  from{opacity:0;transform:translate(70px,-55px);}
-  to{opacity:1;transform:none;}
-}
-/* entrance animation lives on #view-settings (NOT .pset) — a transform
-   animation on .pset makes it the containing block, hijacking the fixed
-   save button's viewport anchoring */
-.ph-root #view-settings{animation:pset-in .5s var(--ease) both;}
+/* Settings view: enters FROM the top-right — subtle offset only (opacity-led) */
+.ph-root #view-settings:not(.active){transform:translate(30px,-24px);}
+/* Settings content fades in (opacity only — no transform, so the fixed save
+   button stays viewport-anchored and nothing competes with the view fade) */
+@keyframes pset-fade{from{opacity:0;}to{opacity:1;}}
+.ph-root .pset{animation:pset-fade .35s ease-out both;}
 /* Chat view: pill nav glides from bottom-center into the sidebar footer slot,
    replacing the TOOLS/SETTINGS buttons there (smooth, clone ease) */
 .ph-root:has(#view-about.active) .chat-sidfoot{display:none;}
