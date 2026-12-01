@@ -82,12 +82,17 @@ function extractMarkup(html) {
   </div>
   <div class="projects-list" id="sessionsList"></div>
 </div>
+
+<!-- ============ SETTINGS VIEW (JARVIS) ============ -->
+<section class="view page" id="view-settings" style="background:#030303;">
+  <div class="pset" id="ph-settings-root"></div>
+</section>
 `;
 
-  // careers pill → phantom settings (user mapping: Tools, Chat, Settings)
+  // careers pill → in-app settings view (user mapping: Tools, Chat, Settings)
   body = body.replace(
     '<a href="#/careers" data-nav="careers">Careers</a>',
-    '<a href="/phantom/settings" data-nav="careers">Settings</a>',
+    '<a href="#/settings" data-nav="settings">Settings</a>',
   );
   body = body.replace('<a href="#/work" data-nav="work" class="active">Work</a>', '<a href="#/work" data-nav="work" class="active">Tools</a>');
   body = body.replace('<a href="#/about" data-nav="about">About</a>', '<a href="#/about" data-nav="about">Chat</a>');
@@ -530,8 +535,12 @@ const css = `/* ============================================================
 /* View switches MOVE toward the top-right: outgoing content drifts up-right
    while fading; incoming settles from the same diagonal. Clone .view transition
    (opacity/transform .45s) drives it. */
-.ph-root .view{transform:translate(120px,-90px);}
+.ph-root .view{transform:translate(120px,-90px);will-change:transform,opacity;}
 .ph-root .view.active{transform:none;}
+/* smoother, longer glide for Tools<->Chat<->Settings switches */
+.ph-root .view{
+  transition:opacity .55s var(--ease),transform .55s var(--ease),visibility 0s .55s;
+}
 /* Settings page entrance motion (full route change — animate the landing) */
 @keyframes pset-in{
   from{opacity:0;transform:translate(70px,-55px);}

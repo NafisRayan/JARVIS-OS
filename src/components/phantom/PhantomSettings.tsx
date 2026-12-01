@@ -20,14 +20,53 @@ type SettingsShape = {
   videoModel: string;
 };
 
-export default function PhantomSettings({ initial }: { initial: SettingsShape }) {
-  const [form, setForm] = useState<SettingsShape>(initial);
+export default function PhantomSettings({ portalTarget }: { portalTarget?: HTMLElement | null }) {
+  const [form, setForm] = useState<SettingsShape | null>(null);
   const [models, setModels] = useState<string[] | null>(null);
   const [modelQuery, setModelQuery] = useState("");
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
   const [fetching, setFetching] = useState(false);
+  const [loading, setLoading] = useState(true);
   const pillIndRef = useRef<HTMLSpanElement>(null);
+
+  // load current settings from the API (self-contained: no server props needed)
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/settings")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((s) => {
+        if (cancelled) return;
+        setForm({
+          baseUrl: s.baseUrl ?? "",
+          apiKey: s.apiKey ?? "",
+          model: s.model ?? "",
+          visionCapable: !!s.visionCapable,
+          toolCapable: s.toolCapable !== false,
+          codeExecution: !!s.codeExecution,
+          ttsVoice: s.ttsVoice ?? "",
+          sttApiKey: s.sttApiKey ?? "",
+          location: s.location ?? "",
+          embeddingsModel: s.embeddingsModel ?? "",
+          imageMode: s.imageMode === "model" ? "model" : "programmatic",
+          imageModel: s.imageModel ?? "",
+          videoModel: s.videoModel ?? "",
+        });
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setStatus("Failed to load settings");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const set = <K extends keyof SettingsShape>(k: K, v: SettingsShape[K]) =>
+    setForm((f) => (f ? { ...f, [k]: v } : f));
 
   // slide the white indicator under the active pill on mount (fonts settle → re-measure)
   useEffect(() => {
@@ -45,10 +84,8 @@ export default function PhantomSettings({ initial }: { initial: SettingsShape })
     return () => clearTimeout(t);
   }, []);
 
-  const set = <K extends keyof SettingsShape>(k: K, v: SettingsShape[K]) =>
-    setForm((f) => ({ ...f, [k]: v }));
-
   async function save() {
+    if (!form) return;
     setSaving(true);
     setStatus("");
     try {
@@ -65,6 +102,7 @@ export default function PhantomSettings({ initial }: { initial: SettingsShape })
   }
 
   async function fetchModels() {
+    if (!form) return;
     setFetching(true);
     setStatus("");
     try {
@@ -94,6 +132,16 @@ export default function PhantomSettings({ initial }: { initial: SettingsShape })
       set("model", m);
       setStatus(`Model set: ${m}`);
     }
+  }
+
+  if (!form) {
+    return (
+      <div className="pset">
+        <span className="mono" style={{ padding: "130px 44px", color: "#9a9a9a" }}>
+          {loading ? "LOADING SETTINGS…" : "FAILED TO LOAD SETTINGS"}
+        </span>
+      </div>
+    );
   }
 
   return (

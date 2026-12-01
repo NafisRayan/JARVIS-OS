@@ -693,8 +693,12 @@
 /* View switches MOVE toward the top-right: outgoing content drifts up-right
    while fading; incoming settles from the same diagonal. Clone .view transition
    (opacity/transform .45s) drives it. */
-.ph-root .view{transform:translate(120px,-90px);}
+.ph-root .view{transform:translate(120px,-90px);will-change:transform,opacity;}
 .ph-root .view.active{transform:none;}
+/* smoother, longer glide for Tools<->Chat<->Settings switches */
+.ph-root .view{
+  transition:opacity .55s var(--ease),transform .55s var(--ease),visibility 0s .55s;
+}
 /* Settings page entrance motion (full route change — animate the landing) */
 @keyframes pset-in{
   from{opacity:0;transform:translate(70px,-55px);}

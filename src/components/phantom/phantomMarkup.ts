@@ -132,6 +132,11 @@ export const PHANTOM_MARKUP = `
   <div class="projects-list" id="sessionsList"></div>
 </div>
 
+<!-- ============ SETTINGS VIEW (JARVIS) ============ -->
+<section class="view page" id="view-settings" style="background:#030303;">
+  <div class="pset" id="ph-settings-root"></div>
+</section>
+
 <!-- ============ BOTTOM CHROME ============ -->
 <div class="chrome-bottom">
   <div class="view-toggles">
@@ -148,7 +153,7 @@ export const PHANTOM_MARKUP = `
     <span class="nav-indicator"></span>
     <a href="#/work" data-nav="work" class="active">Tools</a>
     <a href="#/about" data-nav="about">Chat</a>
-    <a href="/phantom/settings" data-nav="careers">Settings</a>
+    <a href="#/settings" data-nav="settings">Settings</a>
   </nav>
 </div>
 

@@ -6,6 +6,7 @@ import InfiniteGrid from "./infinite-grid";
 import { toolCardData, toolSeed, toolList, type ToolRow, computeGridOptions } from "./gridData";
 import { groupSessions, type Msg } from "./phantomHelpers";
 import PhantomChat from "./PhantomChat";
+import PhantomSettings from "./PhantomSettings";
 import { PHANTOM_MARKUP } from "./phantomMarkup";
 
 type Bootstrap = {
@@ -24,11 +25,13 @@ const VIEWS: Record<string, string> = {
   work: "view-work",
   about: "view-about",
   careers: "view-careers",
+  settings: "view-settings",
 };
 
 export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [chatRoot, setChatRoot] = useState<HTMLElement | null>(null);
+  const [settingsRoot, setSettingsRoot] = useState<HTMLElement | null>(null);
   const [soundOn, setSoundOn] = useState(false);
 
   /* ---------- inject clone DOM + port app.js behaviors 1:1 ---------- */
@@ -196,7 +199,7 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
         location.hash = "#/work";
       });
       historySidebar.querySelector("#ph-sidsettings")?.addEventListener("click", () => {
-        location.href = "/phantom/settings";
+        location.hash = "#/settings";
       });
       historySidebar.querySelectorAll<HTMLButtonElement>(".chat-sidlink").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -330,6 +333,7 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
     }, 100);
 
     setChatRoot(root.querySelector<HTMLElement>("#ph-chat-root"));
+    setSettingsRoot(root.querySelector<HTMLElement>("#ph-settings-root"));
 
     return () => {
       removeEventListener("keydown", onKey);
@@ -348,6 +352,7 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
       <div ref={rootRef} />
       {/* JARVIS chat, portaled into the About view */}
       {chatRoot && <PhantomChat bootstrap={bootstrap} soundOn={soundOn} portalTarget={chatRoot} />}
+      {settingsRoot && createPortal(<PhantomSettings />, settingsRoot)}
     </>
   );
 }
