@@ -563,12 +563,22 @@ const css = `/* ============================================================
 /* Chat view: pill nav glides from bottom-center into the sidebar footer slot,
    replacing the TOOLS/SETTINGS buttons there (smooth, clone ease) */
 .ph-root:has(#view-about.active) .chat-sidfoot{display:none;}
-.ph-root .pill-nav{transition:left .5s var(--ease),transform .5s var(--ease);}
+.ph-root .pill-nav{
+  left:calc(50% - 152px); /* center: half of the ~305px capsule */
+  bottom:38px;transform:none;
+  transition:left .5s var(--ease),bottom .5s var(--ease);
+}
 .ph-root:has(#view-about.active) .pill-nav{
-  left:18px;transform:none;height:60px;padding:3px;
+  left:18px;
 }
 .ph-root:has(#view-about.active) .pill-nav a{padding:0 22px;line-height:54px;font-size:15px;}
 .ph-root:has(#view-about.active) .chat-sidfoot{display:none;}
+/* Settings view: capsule flies DIAGONALLY up-right to the top-right spot */
+.ph-root:has(#view-settings.active) .pill-nav{
+  left:calc(100vw - 349px);
+  bottom:calc(100vh - 98px);
+  transform:none;
+}
 .ph-root .chat-shell{display:flex;height:100%;min-height:0;}
 .ph-root .chat-sidtop{display:flex;align-items:center;gap:8px;}
 .ph-root .chat-sidtop .chat-newbtn{flex:1;margin-bottom:0;white-space:nowrap;}
