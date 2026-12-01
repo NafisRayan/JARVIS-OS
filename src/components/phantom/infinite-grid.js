@@ -100,8 +100,13 @@ const LINE_VS = `
 const LINE_FS = `
   precision mediump float;
   uniform float u_alpha;
+  varying vec2 v_uv;
   void main(){
-    gl_FragColor = vec4(vec3(1.0), u_alpha);
+    /* soft edges: alpha falls off toward both quad axes (antialiases the
+       thin lines, killing subpixel edge flicker as the grid drifts) */
+    float e = min(min(v_uv.x, 1.0 - v_uv.x), min(v_uv.y, 1.0 - v_uv.y));
+    float aa = smoothstep(0.0, 0.25, e);
+    gl_FragColor = vec4(vec3(1.0), u_alpha * aa);
   }`;
 
 function compile(gl, type, src) {
@@ -383,6 +388,14 @@ class InfiniteGrid extends EventTarget {
       const decay = Math.exp(-2.4 * dt);
       this.vel.x *= decay; this.vel.y *= decay;
     }
+    /* wrap the camera into one lattice period — unbounded drift makes float32
+       vertex math lose precision at large magnitudes (visible tile/line shake) */
+    {
+      const pitch = this.o.tileSize * 1.3;
+      const periodX = pitch * this.o.gridCols, periodY = pitch * this.o.gridRows;
+      this.cam.x -= Math.floor(this.cam.x / periodX) * periodX;
+      this.cam.y -= Math.floor(this.cam.y / periodY) * periodY;
+    }
     this.cam.z += (this.cam.zTarget - this.cam.z) * Math.min(1, dt * 5);
     this.par.x += (this.par.tx - this.par.x) * Math.min(1, dt * 2.2);
     this.par.y += (this.par.ty - this.par.y) * Math.min(1, dt * 2.2);
@@ -458,6 +471,8 @@ class InfiniteGrid extends EventTarget {
       const mvx = (this._px / Math.max(this.canvas.clientWidth, 1) - 0.5) * 2 * halfW;
       const mvy = -(this._py / Math.max(this.canvas.clientHeight, 1) - 0.5) * 2 * halfH;
       gl.useProgram(this.lineProg);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniformMatrix4fv(this.lineU.proj, false, perspective((this.o.fov * Math.PI) / 180, aspect, 0.1, 100));
       gl.uniform1f(this.lineU.camZ, this.cam.z);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf);
