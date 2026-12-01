@@ -86,9 +86,11 @@ export default function PhantomSettings({ initial }: { initial: SettingsShape })
           <span className="mono pset-kicker">SYSTEM</span>
           <h1 className="pset-title">Settings</h1>
         </div>
-        <Link className="cta-pill mono" href="/phantom">
-          ← BACK TO JARVIS
-        </Link>
+        <nav className="pset-pillnav mono" aria-label="Views">
+          <Link href="/phantom#/work" className="pset-pillnav-a">Tools</Link>
+          <Link href="/phantom#/about" className="pset-pillnav-a">Chat</Link>
+          <Link href="/phantom/settings" className="pset-pillnav-a active">Settings</Link>
+        </nav>
       </header>
 
       <section className="pset-card">
