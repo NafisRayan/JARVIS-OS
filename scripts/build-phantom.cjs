@@ -348,6 +348,18 @@ const css = `/* ============================================================
 .ph-root:has(#sessionsOverlay.open) .burger-btn i{background:#0d0d0d;}
 /* the pill nav is redundant while the tools list is open */
 .ph-root:has(#sessionsOverlay.open) .pill-nav{display:none;}
+/* Settings view: chrome goes away, pill nav moves to the top-right */
+.ph-root:has(#view-settings.active) .chrome-top .logo,
+.ph-root:has(#view-settings.active) .chrome-top .sound-toggle,
+.ph-root:has(#view-settings.active) .chrome-top .tagline,
+.ph-root:has(#view-settings.active) .chrome-top .clocks,
+.ph-root:has(#view-settings.active) .chrome-top .talk-btn,
+.ph-root:has(#view-settings.active) .view-toggles{display:none;}
+.ph-root:has(#view-settings.active) .pill-nav{
+  position:fixed;top:30px;right:44px;left:auto;bottom:auto;
+  height:60px;padding:4px;
+}
+.ph-root:has(#view-settings.active) .pill-nav a{padding:0 28px;line-height:52px;font-size:16px;}
 .ph-root .tools-greet{
   text-align:center;font-size:13px;letter-spacing:.06em;color:#d7d7d7;
   margin-bottom:18px;
