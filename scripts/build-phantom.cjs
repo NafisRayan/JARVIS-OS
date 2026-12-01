@@ -558,12 +558,22 @@ const css = `/* ============================================================
 .ph-root .pset{animation:pset-in .5s var(--ease) both;}
 /* Chat view: pill nav glides from bottom-center into the sidebar footer slot,
    replacing the TOOLS/SETTINGS buttons there (smooth, clone ease) */
+.ph-root:has(#view-about.active) .chat-sidfoot{display:none;}
 .ph-root .pill-nav{transition:left .5s var(--ease),transform .5s var(--ease);}
 .ph-root:has(#view-about.active) .pill-nav{
   left:18px;transform:none;height:60px;padding:3px;
 }
 .ph-root:has(#view-about.active) .pill-nav a{padding:0 22px;line-height:54px;font-size:15px;}
 .ph-root:has(#view-about.active) .chat-sidfoot{display:none;}
+/* Settings view: the header capsule (beside the SETTINGS title) is the only nav —
+   chrome nav and view-toggles are hidden there */
+.ph-root:has(#view-settings.active) .chrome-top .logo,
+.ph-root:has(#view-settings.active) .chrome-top .sound-toggle,
+.ph-root:has(#view-settings.active) .chrome-top .tagline,
+.ph-root:has(#view-settings.active) .chrome-top .clocks,
+.ph-root:has(#view-settings.active) .chrome-top .talk-btn,
+.ph-root:has(#view-settings.active) .view-toggles,
+.ph-root:has(#view-settings.active) .pill-nav{display:none;}
 .ph-root .chat-shell{display:flex;height:100%;min-height:0;}
 .ph-root .chat-sidtop{display:flex;align-items:center;gap:8px;}
 .ph-root .chat-sidtop .chat-newbtn{flex:1;margin-bottom:0;white-space:nowrap;}
