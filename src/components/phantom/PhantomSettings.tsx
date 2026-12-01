@@ -135,6 +135,7 @@ export default function PhantomSettings({ portalTarget }: { portalTarget?: HTMLE
         </div>
       </header>
 
+      <div className="pset-grid">
       <section className="pset-card">
         <h2 className="pset-h2">AI provider (any OpenAI-compatible API)</h2>
 
@@ -225,6 +226,7 @@ export default function PhantomSettings({ portalTarget }: { portalTarget?: HTMLE
         <label className="pset-label">Speech-to-text API key (Groq — enables cloud STT where native speech is blocked)</label>
         <input className="pset-input" type="password" value={form.sttApiKey} onChange={(e) => set("sttApiKey", e.target.value)} placeholder="gsk_…" />
       </section>
+      </div>
 
       <div className="pset-save">
         <button className="pset-savebtn" onClick={save} disabled={saving}>

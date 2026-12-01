@@ -419,6 +419,14 @@ const css = `/* ============================================================
 /* ============ JARVIS settings page — clone idioms ============ */
 .ph-root .pset{height:100%;overflow-y:auto;max-width:none;width:100%;margin:0 auto;padding:40px 44px 64px;scrollbar-width:none;}
 .ph-root .pset::-webkit-scrollbar{display:none;}
+/* Settings view: enters FROM the top-right, gliding down-left into place */
+.ph-root #view-settings:not(.active){transform:translate(120px,-90px);}
+.ph-root .pset-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-items:start;
+}
+@media (max-width:1100px){
+  .ph-root .pset-grid{grid-template-columns:1fr;}
+}
 .ph-root .pset-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:44px;}
 .ph-root .pset-pillnav{position:relative;display:flex;background:var(--pill-bg);border-radius:999px;padding:4px;width:max-content;}
 .ph-root .pset-pillnav-ind{
