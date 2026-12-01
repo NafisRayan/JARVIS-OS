@@ -348,15 +348,19 @@ const css = `/* ============================================================
 .ph-root:has(#sessionsOverlay.open) .burger-btn i{background:#0d0d0d;}
 /* the pill nav is redundant while the tools list is open */
 .ph-root:has(#sessionsOverlay.open) .pill-nav{display:none;}
-/* Settings view: all chrome hidden — the header pill nav (beside the title)
-   is the only toggle capsule, active pill gets the white highlight */
+/* Settings view: chrome hidden except the pill nav — which FLIES to the top-right */
 .ph-root:has(#view-settings.active) .chrome-top .logo,
 .ph-root:has(#view-settings.active) .chrome-top .sound-toggle,
 .ph-root:has(#view-settings.active) .chrome-top .tagline,
 .ph-root:has(#view-settings.active) .chrome-top .clocks,
 .ph-root:has(#view-settings.active) .chrome-top .talk-btn,
-.ph-root:has(#view-settings.active) .view-toggles,
-.ph-root:has(#view-settings.active) .pill-nav{display:none;}
+.ph-root:has(#view-settings.active) .view-toggles{display:none;}
+.ph-root:has(#view-settings.active) .pill-nav{
+  left:calc(100vw - 44px);
+  bottom:calc(100vh - 92px);
+  transform:translateX(-100%);
+}
+.ph-root:has(#view-settings.active) .pill-nav a{padding:0 26px;line-height:52px;font-size:15px;}
 .ph-root .tools-greet{
   text-align:center;font-size:13px;letter-spacing:.06em;color:#d7d7d7;
   margin-bottom:18px;
@@ -565,15 +569,6 @@ const css = `/* ============================================================
 }
 .ph-root:has(#view-about.active) .pill-nav a{padding:0 22px;line-height:54px;font-size:15px;}
 .ph-root:has(#view-about.active) .chat-sidfoot{display:none;}
-/* Settings view: the header capsule (beside the SETTINGS title) is the only nav —
-   chrome nav and view-toggles are hidden there */
-.ph-root:has(#view-settings.active) .chrome-top .logo,
-.ph-root:has(#view-settings.active) .chrome-top .sound-toggle,
-.ph-root:has(#view-settings.active) .chrome-top .tagline,
-.ph-root:has(#view-settings.active) .chrome-top .clocks,
-.ph-root:has(#view-settings.active) .chrome-top .talk-btn,
-.ph-root:has(#view-settings.active) .view-toggles,
-.ph-root:has(#view-settings.active) .pill-nav{display:none;}
 .ph-root .chat-shell{display:flex;height:100%;min-height:0;}
 .ph-root .chat-sidtop{display:flex;align-items:center;gap:8px;}
 .ph-root .chat-sidtop .chat-newbtn{flex:1;margin-bottom:0;white-space:nowrap;}

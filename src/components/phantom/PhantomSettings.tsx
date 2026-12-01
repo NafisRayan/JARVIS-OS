@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { VOICE_OPTIONS } from "@/lib/voices";
 
@@ -28,8 +28,6 @@ export default function PhantomSettings({ portalTarget }: { portalTarget?: HTMLE
   const [saving, setSaving] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [loading, setLoading] = useState(true);
-  const pillIndRef = useRef<HTMLSpanElement>(null);
-
   // load current settings from the API (self-contained: no server props needed)
   useEffect(() => {
     let cancelled = false;
@@ -67,22 +65,6 @@ export default function PhantomSettings({ portalTarget }: { portalTarget?: HTMLE
 
   const set = <K extends keyof SettingsShape>(k: K, v: SettingsShape[K]) =>
     setForm((f) => (f ? { ...f, [k]: v } : f));
-
-  // slide the white indicator under the active pill on mount (fonts settle → re-measure)
-  useEffect(() => {
-    const move = () => {
-      const wrap = pillIndRef.current?.parentElement;
-      const active = wrap?.querySelector("a.active") as HTMLElement | undefined;
-      const ind = pillIndRef.current;
-      if (wrap && active && ind) {
-        ind.style.left = `${active.offsetLeft}px`;
-        ind.style.width = `${active.offsetWidth}px`;
-      }
-    };
-    move();
-    const t = setTimeout(move, 120);
-    return () => clearTimeout(t);
-  }, []);
 
   async function save() {
     if (!form) return;
@@ -151,13 +133,6 @@ export default function PhantomSettings({ portalTarget }: { portalTarget?: HTMLE
           <span className="mono pset-kicker">SYSTEM</span>
           <h1 className="pset-title">Settings</h1>
         </div>
-        <nav className="pset-pillnav mono" aria-label="Views">
-          <span className="pset-pillnav-ind" ref={pillIndRef} aria-hidden />
-          {/* plain hash anchors — in-page view switch, same document */}
-          <a href="#/work" className="pset-pillnav-a">Tools</a>
-          <a href="#/about" className="pset-pillnav-a">Chat</a>
-          <a href="#/settings" className="pset-pillnav-a active">Settings</a>
-        </nav>
       </header>
 
       <section className="pset-card">
