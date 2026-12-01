@@ -467,7 +467,7 @@ class InfiniteGrid extends EventTarget {
        corner (full pitch) so they connect into continuous lines. */
     if (this.lineI > 0.003) {
       const Sx = tw * 1.3, Sy = th * 1.3;
-      const lw = 0.0225; // a little thicker than the 0.0125 experiment
+      const lw = 0.01125; // 2x thinner than the previous 0.0225
       const mvx = (this._px / Math.max(this.canvas.clientWidth, 1) - 0.5) * 2 * halfW;
       const mvy = -(this._py / Math.max(this.canvas.clientHeight, 1) - 0.5) * 2 * halfH;
       gl.useProgram(this.lineProg);
