@@ -428,6 +428,7 @@ const css = `/* ============================================================
   .ph-root .pset-grid{grid-template-columns:1fr;}
 }
 .ph-root .pset-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:44px;}
+.ph-root .clock{font-variant-numeric:tabular-nums;}
 .ph-root .pset-pillnav{position:relative;display:flex;background:var(--pill-bg);border-radius:999px;padding:4px;width:max-content;}
 .ph-root .pset-pillnav-ind{
   position:absolute;top:4px;bottom:4px;left:4px;width:0;

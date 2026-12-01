@@ -91,7 +91,8 @@ const LINE_VS = `
   uniform float u_camZ;
   varying vec2 v_uv;
   void main(){
-    vec3 p = vec3(a_pos * u_size + u_offset, -u_camZ);
+    /* 0.02 world behind the tiles: no coplanar z-fighting (the shimmer) */
+    vec3 p = vec3(a_pos * u_size + u_offset, -u_camZ - 0.02);
     gl_Position = u_proj * vec4(p, 1.0);
     v_uv = a_pos + 0.5;
   }`;

@@ -123,9 +123,11 @@ export default function PhantomClient({ bootstrap }: { bootstrap: Bootstrap }) {
       const now = new Date();
       const f = (tz: string) =>
         new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(now);
+      // write only when changed — rewriting identical text forces reflow
+      // (subpixel jitter of the clock row every second)
       const set = (id: string, v: string) => {
         const el = root.querySelector(id);
-        if (el) el.textContent = v;
+        if (el && el.textContent !== v) el.textContent = v;
       };
       set("#ldnTime", f("Europe/London"));
       set("#aukTime", f("Pacific/Auckland"));
