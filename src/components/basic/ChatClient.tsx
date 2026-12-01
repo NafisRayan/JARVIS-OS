@@ -967,6 +967,14 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       {sidebar}
 
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Hero glow lives on the full-width column (not the scrolling, max-width
+            <main>) so it isn't clipped into a box; it stays put while content scrolls. */}
+        {empty && (
+          <div
+            aria-hidden
+            className="hero-aurora pointer-events-none absolute -top-8 left-1/2 h-80 w-[min(80rem,150vw)] -translate-x-1/2 blur-3xl md:-top-12 md:h-[26rem]"
+          />
+        )}
         {/* Top bar: hamburger, model, compose — per mockups */}
         <header className="flex items-center justify-between px-4 py-3 md:px-6">
           <div className="flex items-center gap-2">
@@ -1023,8 +1031,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         </header>
 
         {empty ? (
-          <main className="no-scrollbar relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pb-6 md:px-6">
-            <div aria-hidden className="hero-aurora pointer-events-none absolute -top-24 left-1/2 h-80 w-[min(80rem,150vw)] -translate-x-1/2 blur-3xl md:-top-28 md:h-[26rem]" />
+          <main className="no-scrollbar relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pb-6 md:px-6 [&>*]:shrink-0">
             <section className="relative pt-10 md:pt-20 md:text-center">
               <p className="text-base font-medium text-muted">{greeting}, sir</p>
               <h2 className="mt-2 max-w-sm text-[34px] font-extrabold leading-[1.15] tracking-tight text-foreground md:mx-auto md:text-[44px]">
