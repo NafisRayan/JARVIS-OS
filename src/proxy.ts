@@ -19,5 +19,5 @@ export const config = {
   // /api/hooks authenticates itself (x-hook-secret) for the same reason.
   // /api/telegram authenticates itself (x-telegram-bot-api-secret-token) —
   // Telegram's servers can't hold a session cookie either.
-  matcher: ["/((?!login|_next/static|_next/image|favicon.ico|api/auth|api/cron|api/hooks|api/telegram).*)"],
+  matcher: ["/((?!login|_next/static|_next/image|favicon.ico|manifest.json|api/auth|api/cron|api/hooks|api/telegram).*)"],
 };
