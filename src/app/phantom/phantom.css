@@ -575,7 +575,7 @@
 }
 
 /* ============ JARVIS settings page — clone idioms ============ */
-.ph-root .pset{height:100%;overflow-y:auto;max-width:none;width:100%;margin:0 auto;padding:40px 44px 64px;scrollbar-width:none;}
+.ph-root .pset{height:100%;overflow-y:auto;max-width:none;width:100%;margin:0 auto;padding:40px 44px 140px;scrollbar-width:none;}
 .ph-root .pset::-webkit-scrollbar{display:none;}
 /* Settings view: enters FROM the top-right, gliding down-left into place */
 .ph-root #view-settings:not(.active){transform:translate(120px,-90px);}
@@ -635,7 +635,10 @@
 }
 .ph-root .pset-checks input,.ph-root .pset-radios input{accent-color:#fff;width:16px;height:16px;}
 .ph-root .pset-radios{display:flex;flex-direction:column;gap:12px;margin:8px 0 6px;}
-.ph-root .pset-save{display:flex;align-items:center;justify-content:flex-end;gap:26px;margin-top:10px;}
+.ph-root .pset-save{
+  position:fixed;right:44px;bottom:24px;z-index:40;
+  display:flex;align-items:center;justify-content:flex-end;gap:26px;margin:0;
+}
 .ph-root .pset-savebtn{
   background:#fff;color:#0a0a0a;border-radius:999px;padding:20px 44px;
   font-size:17px;font-weight:500;transition:transform .25s var(--ease);
@@ -725,7 +728,10 @@
   from{opacity:0;transform:translate(70px,-55px);}
   to{opacity:1;transform:none;}
 }
-.ph-root .pset{animation:pset-in .5s var(--ease) both;}
+/* entrance animation lives on #view-settings (NOT .pset) — a transform
+   animation on .pset makes it the containing block, hijacking the fixed
+   save button's viewport anchoring */
+.ph-root #view-settings{animation:pset-in .5s var(--ease) both;}
 /* Chat view: pill nav glides from bottom-center into the sidebar footer slot,
    replacing the TOOLS/SETTINGS buttons there (smooth, clone ease) */
 .ph-root:has(#view-about.active) .chat-sidfoot{display:none;}

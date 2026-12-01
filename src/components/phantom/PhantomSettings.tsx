@@ -127,6 +127,7 @@ export default function PhantomSettings({ portalTarget }: { portalTarget?: HTMLE
   }
 
   return (
+    <>
     <div className="pset">
       <header className="pset-head">
         <div>
@@ -234,6 +235,7 @@ export default function PhantomSettings({ portalTarget }: { portalTarget?: HTMLE
         </button>
         {status && <span className="mono pset-status" role="status">{status}</span>}
       </div>
-    </div>
+      </div>
+    </>
   );
 }
