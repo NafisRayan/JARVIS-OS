@@ -153,9 +153,10 @@ export default function PhantomSettings({ portalTarget }: { portalTarget?: HTMLE
         </div>
         <nav className="pset-pillnav mono" aria-label="Views">
           <span className="pset-pillnav-ind" ref={pillIndRef} aria-hidden />
-          <Link href="/phantom#/work" className="pset-pillnav-a">Tools</Link>
-          <Link href="/phantom#/about" className="pset-pillnav-a">Chat</Link>
-          <Link href="/phantom/settings" className="pset-pillnav-a active">Settings</Link>
+          {/* plain hash anchors — in-page view switch, same document */}
+          <a href="#/work" className="pset-pillnav-a">Tools</a>
+          <a href="#/about" className="pset-pillnav-a">Chat</a>
+          <a href="#/settings" className="pset-pillnav-a active">Settings</a>
         </nav>
       </header>
 

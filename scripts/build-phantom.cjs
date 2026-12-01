@@ -413,7 +413,7 @@ const css = `/* ============================================================
 }
 
 /* ============ JARVIS settings page — clone idioms ============ */
-.ph-root .pset{height:100%;overflow-y:auto;max-width:880px;margin:0 auto;padding:130px 44px 160px;scrollbar-width:none;}
+.ph-root .pset{height:100%;overflow-y:auto;max-width:none;width:100%;margin:0 auto;padding:130px 44px 160px;scrollbar-width:none;}
 .ph-root .pset::-webkit-scrollbar{display:none;}
 .ph-root .pset-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:44px;}
 .ph-root .pset-pillnav{position:relative;display:flex;background:var(--pill-bg);border-radius:999px;padding:4px;width:max-content;}
