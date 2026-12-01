@@ -85,7 +85,7 @@ function extractMarkup(html) {
 
 <!-- ============ SETTINGS VIEW (JARVIS) ============ -->
 <section class="view page" id="view-settings" style="background:#030303;">
-  <div class="pset" id="ph-settings-root"></div>
+  <div id="ph-settings-root"></div>
 </section>
 `;
 
@@ -417,7 +417,7 @@ const css = `/* ============================================================
 }
 
 /* ============ JARVIS settings page — clone idioms ============ */
-.ph-root .pset{height:100%;overflow-y:auto;max-width:none;width:100%;margin:0 auto;padding:40px 44px 140px;scrollbar-width:none;}
+.ph-root .pset{height:100%;overflow-y:auto;max-width:none;width:100%;margin:0 auto;padding:40px 44px 110px;scrollbar-width:none;}
 .ph-root .pset::-webkit-scrollbar{display:none;}
 /* Settings view: enters FROM the top-right, gliding down-left into place */
 .ph-root #view-settings:not(.active){transform:translate(120px,-90px);}

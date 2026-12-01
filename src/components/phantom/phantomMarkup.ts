@@ -134,7 +134,7 @@ export const PHANTOM_MARKUP = `
 
 <!-- ============ SETTINGS VIEW (JARVIS) ============ -->
 <section class="view page" id="view-settings" style="background:#030303;">
-  <div class="pset" id="ph-settings-root"></div>
+  <div id="ph-settings-root"></div>
 </section>
 
 <!-- ============ BOTTOM CHROME ============ -->
