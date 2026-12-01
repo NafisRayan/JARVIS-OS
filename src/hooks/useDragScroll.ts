@@ -11,6 +11,10 @@ const DRAG_SLOP = 4;
  * pen keep native scrolling. */
 export function useDragScroll<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);
+  /** Callback ref for the scroller element. */
+  const attach = useCallback((el: T | null) => {
+    ref.current = el;
+  }, []);
   const pointer = useRef<number | null>(null);
   const startX = useRef(0);
   const startScroll = useRef(0);
@@ -64,5 +68,5 @@ export function useDragScroll<T extends HTMLElement>() {
     e.stopPropagation();
   }, []);
 
-  return { ref, onPointerDown, onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag, onClickCapture };
+  return { attach, onPointerDown, onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag, onClickCapture };
 }

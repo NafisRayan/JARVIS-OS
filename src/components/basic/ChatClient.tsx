@@ -362,19 +362,19 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const router = useRouter();
   const toolRowRef = useHorizontalWheel<HTMLDivElement>();
   const toolDrag = useDragScroll<HTMLDivElement>();
-  const toolDragRef = toolDrag.ref;
+  const attachToolDrag = toolDrag.attach;
   // Stable merged ref: an inline arrow would re-run every render and stack
   // another wheel listener each time.
   const toolRowRefs = useCallback(
     (el: HTMLDivElement | null) => {
-      toolDragRef.current = el;
+      attachToolDrag(el);
       const detachWheel = toolRowRef(el);
       return () => {
         detachWheel?.();
-        toolDragRef.current = null;
+        attachToolDrag(null);
       };
     },
-    [toolRowRef, toolDragRef],
+    [toolRowRef, attachToolDrag],
   );
   const storageOffline = !!bootstrap.storageError;
   const [greeting, setGreeting] = useState("");
