@@ -322,7 +322,8 @@ class InfiniteGrid extends EventTarget {
     const halfH = Math.tan((this.o.fov * Math.PI) / 360) * this.cam.z;
     const halfW = halfH * (r.width / r.height);
     let found = null, bestD = Infinity;
-    for (const t of this._visible) {
+    const visible = this._visible || [];
+    for (const t of visible) {
       const sx = r.width / 2 + (t.vx / halfW) * (r.width / 2);
       const sy = r.height / 2 - (t.vy / halfH) * (r.height / 2);
       const hw = (t.w / 2 / halfW) * (r.width / 2), hh = (t.h / 2 / halfH) * (r.height / 2);
