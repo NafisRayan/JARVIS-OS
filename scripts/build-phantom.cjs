@@ -527,11 +527,17 @@ const css = `/* ============================================================
   color:#fff;transition:color .3s;white-space:nowrap;
 }
 .ph-root .chat-modebtn.active{color:#0d0d0d;}
-/* View switches MOVE: incoming view glides in from the bottom-left toward its
-   place (matching the reference arrows), outgoing view fades while drifting
-   the same diagonal. Clone .view transition (opacity/transform .45s) drives it. */
-.ph-root .view{transform:translate(-40px,40px);}
+/* View switches MOVE toward the top-right: outgoing content drifts up-right
+   while fading; incoming settles from the same diagonal. Clone .view transition
+   (opacity/transform .45s) drives it. */
+.ph-root .view{transform:translate(120px,-90px);}
 .ph-root .view.active{transform:none;}
+/* Settings page entrance motion (full route change — animate the landing) */
+@keyframes pset-in{
+  from{opacity:0;transform:translate(70px,-55px);}
+  to{opacity:1;transform:none;}
+}
+.ph-root .pset{animation:pset-in .5s var(--ease) both;}
 /* Chat view: pill nav glides from bottom-center into the sidebar footer slot,
    replacing the TOOLS/SETTINGS buttons there (smooth, clone ease) */
 .ph-root .pill-nav{transition:left .5s var(--ease),transform .5s var(--ease);}
