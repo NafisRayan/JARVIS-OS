@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { VOICE_OPTIONS } from "@/lib/voices";
 
@@ -27,6 +27,23 @@ export default function PhantomSettings({ initial }: { initial: SettingsShape })
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
   const [fetching, setFetching] = useState(false);
+  const pillIndRef = useRef<HTMLSpanElement>(null);
+
+  // slide the white indicator under the active pill on mount (fonts settle → re-measure)
+  useEffect(() => {
+    const move = () => {
+      const wrap = pillIndRef.current?.parentElement;
+      const active = wrap?.querySelector("a.active") as HTMLElement | undefined;
+      const ind = pillIndRef.current;
+      if (wrap && active && ind) {
+        ind.style.left = `${active.offsetLeft}px`;
+        ind.style.width = `${active.offsetWidth}px`;
+      }
+    };
+    move();
+    const t = setTimeout(move, 120);
+    return () => clearTimeout(t);
+  }, []);
 
   const set = <K extends keyof SettingsShape>(k: K, v: SettingsShape[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
@@ -87,6 +104,7 @@ export default function PhantomSettings({ initial }: { initial: SettingsShape })
           <h1 className="pset-title">Settings</h1>
         </div>
         <nav className="pset-pillnav mono" aria-label="Views">
+          <span className="pset-pillnav-ind" ref={pillIndRef} aria-hidden />
           <Link href="/phantom#/work" className="pset-pillnav-a">Tools</Link>
           <Link href="/phantom#/about" className="pset-pillnav-a">Chat</Link>
           <Link href="/phantom/settings" className="pset-pillnav-a active">Settings</Link>

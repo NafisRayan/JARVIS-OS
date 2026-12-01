@@ -565,13 +565,19 @@
 .ph-root .pset{height:100%;overflow-y:auto;max-width:880px;margin:0 auto;padding:130px 44px 160px;scrollbar-width:none;}
 .ph-root .pset::-webkit-scrollbar{display:none;}
 .ph-root .pset-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:44px;}
-.ph-root .pset-pillnav{display:flex;background:var(--pill-bg);border-radius:999px;padding:4px;width:max-content;}
+.ph-root .pset-pillnav{position:relative;display:flex;background:var(--pill-bg);border-radius:999px;padding:4px;width:max-content;}
+.ph-root .pset-pillnav-ind{
+  position:absolute;top:4px;bottom:4px;left:4px;width:0;
+  background:#fff;border-radius:999px;z-index:1;
+  transition:left .35s var(--ease),width .35s var(--ease);
+}
 .ph-root .pset-pillnav-a{
+  position:relative;z-index:2;
   padding:12px 24px;border-radius:999px;font-size:15px;font-weight:500;
   color:#e6e6e6;transition:color .3s,background .3s;
 }
 .ph-root .pset-pillnav-a:hover{color:#fff;}
-.ph-root .pset-pillnav-a.active{background:#fff;color:#0d0d0d;}
+.ph-root .pset-pillnav-a.active{color:#0d0d0d;}
 .ph-root .pset-kicker{font-size:11px;letter-spacing:.1em;color:#cfcfcf;display:block;margin-bottom:14px;}
 .ph-root .pset-title{font-size:clamp(36px,5vw,72px);font-weight:500;letter-spacing:-.028em;line-height:.94;text-transform:uppercase;}
 .ph-root .pset-card{
