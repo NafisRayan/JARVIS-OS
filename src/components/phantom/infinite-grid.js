@@ -169,11 +169,12 @@ class InfiniteGrid extends EventTarget {
       camZ: gl.getUniformLocation(this.lineProg, "u_camZ"),
       alpha: gl.getUniformLocation(this.lineProg, "u_alpha"),
     };
-    /* unit quad (-0.5..0.5) — matches the tile quad contract; the original
-       clone overwrote this buffer with a fullscreen quad (2x-size line bug) */
     this.lineBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
+    this.lineBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     this.postU = {
       tex: gl.getUniformLocation(this.postProg, "u_tex"),
       dist: gl.getUniformLocation(this.postProg, "u_dist"),
@@ -194,7 +195,6 @@ class InfiniteGrid extends EventTarget {
     this.dragging = false;
     this.running = true;
     this.hoverTile = null;
-    this._visible = [];
     this.mouseW = { x: 0, y: 0 };
     this.lineI = 0; this.lineT = 0;
 
@@ -473,7 +473,7 @@ class InfiniteGrid extends EventTarget {
           if (Math.abs(vx) < halfW + lw && Math.abs(vy) < halfH + th) {
             const dist = Math.abs(vx - mvx) + Math.abs(vy - mvy);
             if (dist < R) {
-              const a = (1 - dist / R) * this.lineI * 0.4; // 50%+ fainter than the clone default
+              const a = (1 - dist / R) * this.lineI * 0.425; // 50% fainter than the clone default
               gl.uniform2f(this.lineU.offset, vx, vy);
               gl.uniform2f(this.lineU.size, lw, Sy * 0.96);
               gl.uniform1f(this.lineU.alpha, a);
@@ -485,7 +485,7 @@ class InfiniteGrid extends EventTarget {
           if (Math.abs(hx2) < halfW + tw && Math.abs(hy2) < halfH + lw) {
             const dist = Math.abs(hx2 - mvx) + Math.abs(hy2 - mvy);
             if (dist < R) {
-              const a = (1 - dist / R) * this.lineI * 0.4; // 50%+ fainter than the clone default
+              const a = (1 - dist / R) * this.lineI * 0.425; // 50% fainter than the clone default
               gl.uniform2f(this.lineU.offset, hx2, hy2);
               gl.uniform2f(this.lineU.size, Sx * 0.96, lw);
               gl.uniform1f(this.lineU.alpha, a);
