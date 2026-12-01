@@ -477,7 +477,7 @@ const css = `/* ============================================================
 }
 .ph-root .pset-checks input,.ph-root .pset-radios input{accent-color:#fff;width:16px;height:16px;}
 .ph-root .pset-radios{display:flex;flex-direction:column;gap:12px;margin:8px 0 6px;}
-.ph-root .pset-save{display:flex;align-items:center;gap:26px;margin-top:10px;}
+.ph-root .pset-save{display:flex;align-items:center;justify-content:flex-end;gap:26px;margin-top:10px;}
 .ph-root .pset-savebtn{
   background:#fff;color:#0a0a0a;border-radius:999px;padding:20px 44px;
   font-size:17px;font-weight:500;transition:transform .25s var(--ease);
