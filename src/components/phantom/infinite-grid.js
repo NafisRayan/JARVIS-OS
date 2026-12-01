@@ -92,7 +92,7 @@ const LINE_VS = `
   varying vec2 v_uv;
   void main(){
     /* 0.02 world behind the tiles: no coplanar z-fighting (the shimmer) */
-    vec3 p = vec3(a_pos * u_size + u_offset, -u_camZ - 0.02);
+    vec3 p = vec3(a_pos * u_size + u_offset, -u_camZ);
     gl_Position = u_proj * vec4(p, 1.0);
     v_uv = a_pos + 0.5;
   }`;
@@ -461,49 +461,45 @@ class InfiniteGrid extends EventTarget {
       }
     }
 
-    /* ruled-grid separating lines — thin white lines through every gap,
-       revealed near the cursor and fading with distance. Segments are
-       centered on the GAP centers (half-pitch offsets) and span corner to
-       corner (full pitch) so they connect into continuous lines. */
+    /* cursor-gated separating lines on the dark gaps — thin quads positioned
+       from the same lattice loop and transform as the tiles, so they move 1:1 */
     if (this.lineI > 0.003) {
       const Sx = tw * 1.3, Sy = th * 1.3;
-      const lw = 0.01125; // 2x thinner than the previous 0.0225
+      const lw = 0.0125; // 50% thinner than the clone default
       const mvx = (this._px / Math.max(this.canvas.clientWidth, 1) - 0.5) * 2 * halfW;
       const mvy = -(this._py / Math.max(this.canvas.clientHeight, 1) - 0.5) * 2 * halfH;
       gl.useProgram(this.lineProg);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniformMatrix4fv(this.lineU.proj, false, perspective((this.o.fov * Math.PI) / 180, aspect, 0.1, 100));
       gl.uniform1f(this.lineU.camZ, this.cam.z);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf);
       const lloc = gl.getAttribLocation(this.lineProg, "a_pos");
       gl.enableVertexAttribArray(lloc);
       gl.vertexAttribPointer(lloc, 2, gl.FLOAT, false, 0, 0);
-      const R = 5.2; /* reveal radius around the cursor, world units */
+      const R = 3.4; /* reveal radius around the cursor, world units */
       const n0 = Math.floor((cx - halfW) / Sx) - 1, n1 = Math.ceil((cx + halfW) / Sx) + 1;
       const m0 = Math.floor((cy - halfH) / Sy) - 1, m1 = Math.ceil((cy + halfH) / Sy) + 1;
       for (let m = m0; m <= m1; m++) {
         for (let n = n0; n <= n1; n++) {
-          const gx = n * Sx + Sx * 0.5, gy = m * Sy + Sy * 0.5; // gap center
+          const gx = n * Sx + Sx * 0.5, gy = m * Sy;         // vertical gap
           const vx = gx - cx, vy = gy - cy;
-          if (Math.abs(vx) < halfW + lw && Math.abs(vy) < halfH + Sy) {
+          if (Math.abs(vx) < halfW + lw && Math.abs(vy) < halfH + th) {
             const dist = Math.abs(vx - mvx) + Math.abs(vy - mvy);
             if (dist < R) {
-              const a = (1 - dist / R) * this.lineI * 0.85;
+              const a = (1 - dist / R) * this.lineI * 0.425; // 50% fainter than the clone default
               gl.uniform2f(this.lineU.offset, vx, vy);
-              gl.uniform2f(this.lineU.size, lw, Sy * 1.04); // overlap corners
+              gl.uniform2f(this.lineU.size, lw, Sy * 0.96);
               gl.uniform1f(this.lineU.alpha, a);
               gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
             }
           }
-          const hx = n * Sx + Sx * 0.5, hy = m * Sy + Sy * 0.5; // gap center
+          const hx = n * Sx, hy = m * Sy + Sy * 0.5;          // horizontal gap
           const hx2 = hx - cx, hy2 = hy - cy;
-          if (Math.abs(hx2) < halfW + Sx && Math.abs(hy2) < halfH + lw) {
+          if (Math.abs(hx2) < halfW + tw && Math.abs(hy2) < halfH + lw) {
             const dist = Math.abs(hx2 - mvx) + Math.abs(hy2 - mvy);
             if (dist < R) {
-              const a = (1 - dist / R) * this.lineI * 0.85;
+              const a = (1 - dist / R) * this.lineI * 0.425; // 50% fainter than the clone default
               gl.uniform2f(this.lineU.offset, hx2, hy2);
-              gl.uniform2f(this.lineU.size, Sx * 1.04, lw); // overlap corners
+              gl.uniform2f(this.lineU.size, Sx * 0.96, lw);
               gl.uniform1f(this.lineU.alpha, a);
               gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
             }
