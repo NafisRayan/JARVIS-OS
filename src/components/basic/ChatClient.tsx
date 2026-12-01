@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useVoiceOut } from "@/hooks/useVoiceOut";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
+import { useDragScroll } from "@/hooks/useDragScroll";
 import { useChat } from "@ai-sdk/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -360,6 +361,21 @@ const MODES: ReadonlyArray<{ value: AgentMode; label: string; title: string }> =
 export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) {
   const router = useRouter();
   const toolRowRef = useHorizontalWheel<HTMLDivElement>();
+  const toolDrag = useDragScroll<HTMLDivElement>();
+  const toolDragRef = toolDrag.ref;
+  // Stable merged ref: an inline arrow would re-run every render and stack
+  // another wheel listener each time.
+  const toolRowRefs = useCallback(
+    (el: HTMLDivElement | null) => {
+      toolDragRef.current = el;
+      const detachWheel = toolRowRef(el);
+      return () => {
+        detachWheel?.();
+        toolDragRef.current = null;
+      };
+    },
+    [toolRowRef, toolDragRef],
+  );
   const storageOffline = !!bootstrap.storageError;
   const [greeting, setGreeting] = useState("");
   const [input, setInput] = useState("");
@@ -1022,8 +1038,13 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             </div>
             {/* Tool cards — entry points into real capabilities */}
             <div
-              ref={toolRowRef}
-              className="no-scrollbar relative -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 md:-mx-6 md:mt-8 md:scroll-px-6 md:justify-center-safe md:gap-4 md:px-6"
+              ref={toolRowRefs}
+              onPointerDown={toolDrag.onPointerDown}
+              onPointerMove={toolDrag.onPointerMove}
+              onPointerUp={toolDrag.onPointerUp}
+              onPointerCancel={toolDrag.onPointerCancel}
+              onClickCapture={toolDrag.onClickCapture}
+              className="no-scrollbar relative -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 cursor-grab select-none active:cursor-grabbing md:-mx-6 md:mt-8 md:scroll-px-6 md:justify-center-safe md:gap-4 md:px-6"
             >
               {TOOLS.map((t) => (
                 <button
