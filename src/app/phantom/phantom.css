@@ -483,14 +483,6 @@
 }
 .ph-root .tool-search:focus{border-color:#fff;}
 .ph-root .tool-search::placeholder{color:#5a5a5a;}
-.ph-root .proj-close{
-  position:absolute;right:44px;top:-42px;
-  font-family:var(--mono);font-size:16px;color:#fff;
-  width:48px;height:48px;border:1px solid #fff;border-radius:999px;
-  background:rgba(255,255,255,.06);
-  transition:background .2s,transform .2s var(--ease);
-}
-.ph-root .proj-close:hover{background:#fff;color:#0d0d0d;transform:scale(1.05);}
 /* keep the bottom-left view-toggles above the overlay so it can be toggled from there */
 .ph-root .chrome-bottom{z-index:60;}
 /* sliding white indicator: under grid icon by default, glides to burger when the list is open */
@@ -501,9 +493,9 @@
 .ph-root:has(#sessionsOverlay.open) .vt-ind{left:calc(100% - 57px);}
 .ph-root .grid-btn,.ph-root .burger-btn{position:relative;z-index:2;background:none;}
 .ph-root .grid-btn svg{fill:#0d0d0d;transition:fill .3s;}
-.ph-root .burger-btn i{background:#c7c7c7;transition:background .3s;}
+.ph-root .burger-btn svg{stroke:#c7c7c7;transition:stroke .3s;}
 .ph-root:has(#sessionsOverlay.open) .grid-btn svg{fill:#c7c7c7;}
-.ph-root:has(#sessionsOverlay.open) .burger-btn i{background:#0d0d0d;}
+.ph-root:has(#sessionsOverlay.open) .burger-btn svg{stroke:#0d0d0d;}
 /* the pill nav is redundant while the tools list is open */
 .ph-root:has(#sessionsOverlay.open) .pill-nav{display:none;}
 /* Settings view: chrome hidden except the pill nav — which FLIES to the top-right */
@@ -543,6 +535,16 @@
   margin:100px 0 30px;
 }
 .ph-root .grid-wrap{border-radius:12px;overflow:hidden;}
+/* All-tools overlay: smooth scrolling list + floating Lucide X close button */
+.ph-root .projects-list{scroll-behavior:smooth;}
+.ph-root .proj-close{
+  position:fixed;top:24px;right:24px;z-index:60;
+  width:52px;height:52px;border-radius:999px;
+  background:rgba(46,46,46,.72);backdrop-filter:blur(12px);
+  display:flex;align-items:center;justify-content:center;color:#fff;
+  transition:background .2s,transform .2s var(--ease);
+}
+.ph-root .proj-close:hover{background:rgba(70,70,70,.85);transform:scale(1.05);}
 
 /* JARVIS: below 1600px the clone's absolute %-positions crowd together —
    switch the top chrome to a flex row (no overlaps at any width) */

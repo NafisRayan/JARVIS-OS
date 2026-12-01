@@ -78,11 +78,15 @@ function extractMarkup(html) {
     <h2 class="display">All tools</h2>
     <h2 class="display dim" id="sessionCount">0 tools</h2>
     <input class="tool-search mono" id="toolSearch" placeholder="SEARCH TOOLS" autocomplete="off" />
-    <button class="proj-close" id="sessionsClose" aria-label="Close">✕</button>
+    <button class="proj-close" id="sessionsClose" aria-label="Close">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
   </div>
   <div class="projects-list" id="sessionsList"></div>
 </div>
+`;
 
+  const settingsView = `
 <!-- ============ SETTINGS VIEW (JARVIS) ============ -->
 <section class="view page" id="view-settings" style="background:#030303;">
   <div id="ph-settings-root"></div>
@@ -123,8 +127,14 @@ function extractMarkup(html) {
     '<div class="view-toggles">\n    <span class="vt-ind" aria-hidden="true"></span>',
   );
 
+  // lucide icons for the chrome buttons (grid + burger)
+  body = body.replace(/<svg viewBox="0 0 20 20">[\s\S]*?<\/svg>/,
+    '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>');
+  body = body.replace(/<button class="burger-btn" id="burgerBtn" aria-label="Menu">\r?\n\s*<i><\/i><i><\/i><i><\/i>\r?\n\s*<\/button>/,
+    '<button class="burger-btn" id="burgerBtn" aria-label="Menu">\r\n      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/><line x1="4" x2="20" y1="6" y2="6"/></svg>\r\n    </button>');
+
   // sessions overlay (chat history, list form) goes before bottom chrome
-  body = body.replace('<!-- ============ BOTTOM CHROME ============ -->', sessionsOverlay + '\n<!-- ============ BOTTOM CHROME ============ -->');
+  body = body.replace('<!-- ============ BOTTOM CHROME ============ -->', sessionsOverlay + settingsView + '\n<!-- ============ BOTTOM CHROME ============ -->');
 
   // JARVIS content swaps — structure/classes untouched, words become JARVIS's.
   const swaps = [
@@ -240,7 +250,7 @@ function extractMarkup(html) {
     `<section class="view page" id="view-about" style="background:#030303;">
   <div class="chat-shell">
     <aside class="chat-sidebar" id="ph-history-strip"></aside>
-    <button class="chat-sideopen" id="ph-sideopen" aria-label="Show sidebar">›</button>
+    <button class="chat-sideopen" id="ph-sideopen" aria-label="Show sidebar"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
     <div class="chat-main" id="ph-chat-root"></div>
   </div>
 </section>
@@ -325,14 +335,6 @@ const css = `/* ============================================================
 }
 .ph-root .tool-search:focus{border-color:#fff;}
 .ph-root .tool-search::placeholder{color:#5a5a5a;}
-.ph-root .proj-close{
-  position:absolute;right:44px;top:-42px;
-  font-family:var(--mono);font-size:16px;color:#fff;
-  width:48px;height:48px;border:1px solid #fff;border-radius:999px;
-  background:rgba(255,255,255,.06);
-  transition:background .2s,transform .2s var(--ease);
-}
-.ph-root .proj-close:hover{background:#fff;color:#0d0d0d;transform:scale(1.05);}
 /* keep the bottom-left view-toggles above the overlay so it can be toggled from there */
 .ph-root .chrome-bottom{z-index:60;}
 /* sliding white indicator: under grid icon by default, glides to burger when the list is open */
@@ -343,9 +345,9 @@ const css = `/* ============================================================
 .ph-root:has(#sessionsOverlay.open) .vt-ind{left:calc(100% - 57px);}
 .ph-root .grid-btn,.ph-root .burger-btn{position:relative;z-index:2;background:none;}
 .ph-root .grid-btn svg{fill:#0d0d0d;transition:fill .3s;}
-.ph-root .burger-btn i{background:#c7c7c7;transition:background .3s;}
+.ph-root .burger-btn svg{stroke:#c7c7c7;transition:stroke .3s;}
 .ph-root:has(#sessionsOverlay.open) .grid-btn svg{fill:#c7c7c7;}
-.ph-root:has(#sessionsOverlay.open) .burger-btn i{background:#0d0d0d;}
+.ph-root:has(#sessionsOverlay.open) .burger-btn svg{stroke:#0d0d0d;}
 /* the pill nav is redundant while the tools list is open */
 .ph-root:has(#sessionsOverlay.open) .pill-nav{display:none;}
 /* Settings view: chrome hidden except the pill nav — which FLIES to the top-right */
@@ -385,6 +387,16 @@ const css = `/* ============================================================
   margin:100px 0 30px;
 }
 .ph-root .grid-wrap{border-radius:12px;overflow:hidden;}
+/* All-tools overlay: smooth scrolling list + floating Lucide X close button */
+.ph-root .projects-list{scroll-behavior:smooth;}
+.ph-root .proj-close{
+  position:fixed;top:24px;right:24px;z-index:60;
+  width:52px;height:52px;border-radius:999px;
+  background:rgba(46,46,46,.72);backdrop-filter:blur(12px);
+  display:flex;align-items:center;justify-content:center;color:#fff;
+  transition:background .2s,transform .2s var(--ease);
+}
+.ph-root .proj-close:hover{background:rgba(70,70,70,.85);transform:scale(1.05);}
 
 /* JARVIS: below 1600px the clone's absolute %-positions crowd together —
    switch the top chrome to a flex row (no overlaps at any width) */

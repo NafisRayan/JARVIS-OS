@@ -48,7 +48,7 @@ export const PHANTOM_MARKUP = `
 <section class="view page" id="view-about" style="background:#030303;">
   <div class="chat-shell">
     <aside class="chat-sidebar" id="ph-history-strip"></aside>
-    <button class="chat-sideopen" id="ph-sideopen" aria-label="Show sidebar">›</button>
+    <button class="chat-sideopen" id="ph-sideopen" aria-label="Show sidebar"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
     <div class="chat-main" id="ph-chat-root"></div>
   </div>
 </section>
@@ -127,7 +127,9 @@ export const PHANTOM_MARKUP = `
     <h2 class="display">All tools</h2>
     <h2 class="display dim" id="sessionCount">0 tools</h2>
     <input class="tool-search mono" id="toolSearch" placeholder="SEARCH TOOLS" autocomplete="off" />
-    <button class="proj-close" id="sessionsClose" aria-label="Close">✕</button>
+    <button class="proj-close" id="sessionsClose" aria-label="Close">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
   </div>
   <div class="projects-list" id="sessionsList"></div>
 </div>
@@ -142,10 +144,10 @@ export const PHANTOM_MARKUP = `
   <div class="view-toggles">
     <span class="vt-ind" aria-hidden="true"></span>
     <button class="grid-btn" id="gridBtn" aria-label="All projects">
-      <svg viewBox="0 0 20 20"><rect x="2" y="2" width="6.4" height="6.4" rx="1.6"/><rect x="11.6" y="2" width="6.4" height="6.4" rx="1.6"/><rect x="2" y="11.6" width="6.4" height="6.4" rx="1.6"/><rect x="11.6" y="11.6" width="6.4" height="6.4" rx="1.6"/></svg>
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
     </button>
     <button class="burger-btn" id="burgerBtn" aria-label="Menu">
-      <i></i><i></i><i></i>
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/><line x1="4" x2="20" y1="6" y2="6"/></svg>
     </button>
   </div>
 

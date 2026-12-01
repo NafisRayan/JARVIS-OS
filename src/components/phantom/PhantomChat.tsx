@@ -7,6 +7,7 @@ import type { AgentMode } from "@/lib/jarvis-agent";
 import { useVoiceOut } from "@/components/VoiceOut";
 import { useVoiceInput } from "@/components/useVoiceInput";
 import { firstText, statusLabel, type Msg, type Session } from "./phantomHelpers";
+import { Mic, Square, ArrowUp, ImagePlus, ChevronDown } from "lucide-react";
 
 type Bootstrap = {
   messages: Msg[];
@@ -252,7 +253,7 @@ export default function PhantomChat({
               }
             }}
           >
-            {model || "NO MODEL"} ▾
+            {model || "NO MODEL"} <ChevronDown size={14} className="inline-block -mt-0.5" />
           </button>
           {modelMenu && (
             <div className="chat-modelmenu">
@@ -425,8 +426,8 @@ export default function PhantomChat({
                 </button>
               ))}
             </div>
-            <button className="chat-cbtn" onClick={() => fileRef.current?.click()}>
-              + IMAGE
+            <button className="chat-cbtn flex items-center gap-1.5" onClick={() => fileRef.current?.click()}>
+              <ImagePlus size={14} /> IMAGE
             </button>
             <input
               ref={fileRef}
@@ -445,12 +446,13 @@ export default function PhantomChat({
                 className={`chat-cbtn chat-mic ${listening ? "listening" : ""}`}
                 onClick={() => (listening ? stopMic() : startVoice())}
               >
-                {listening ? "■ LISTENING" : "● MIC"}
+                {listening ? <Square size={12} className="inline-block -mt-0.5" /> : <Mic size={14} className="inline-block -mt-0.5" />}{" "}
+                {listening ? "LISTENING" : "MIC"}
               </button>
             )}
             {streaming ? (
               <button className="chat-csend" onClick={stop} title="Stop" aria-label="Stop generating">
-                ■
+                <Square size={14} />
               </button>
             ) : (
               <button
@@ -460,7 +462,7 @@ export default function PhantomChat({
                 title="Send"
                 aria-label="Send"
               >
-                ↑
+                <ArrowUp size={18} />
               </button>
             )}
           </div>
