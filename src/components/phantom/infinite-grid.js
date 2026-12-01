@@ -102,11 +102,9 @@ const LINE_FS = `
   uniform float u_alpha;
   varying vec2 v_uv;
   void main(){
-    /* soft edges: mostly solid core with a thin feathered rim (visible AND
-       antialiased — hard 3px edges flicker at subpixel offsets) */
-    float e = min(min(v_uv.x, 1.0 - v_uv.x), min(v_uv.y, 1.0 - v_uv.y));
-    float aa = smoothstep(0.0, 0.06, e);
-    gl_FragColor = vec4(vec3(1.0), u_alpha * aa);
+    /* solid alpha across the quad — uniform thickness at every screen
+       position (an AA feather rendered wider on one axis than the other) */
+    gl_FragColor = vec4(vec3(1.0), u_alpha);
   }`;
 
 function compile(gl, type, src) {
@@ -469,7 +467,7 @@ class InfiniteGrid extends EventTarget {
        corner (full pitch) so they connect into continuous lines. */
     if (this.lineI > 0.003) {
       const Sx = tw * 1.3, Sy = th * 1.3;
-      const lw = 0.0125; // 50% thinner than the clone default
+      const lw = 0.0225; // a little thicker than the 0.0125 experiment
       const mvx = (this._px / Math.max(this.canvas.clientWidth, 1) - 0.5) * 2 * halfW;
       const mvy = -(this._py / Math.max(this.canvas.clientHeight, 1) - 0.5) * 2 * halfH;
       gl.useProgram(this.lineProg);
@@ -493,7 +491,7 @@ class InfiniteGrid extends EventTarget {
             if (dist < R) {
               const a = (1 - dist / R) * this.lineI * 0.85;
               gl.uniform2f(this.lineU.offset, vx, vy);
-              gl.uniform2f(this.lineU.size, lw, Sy); // corner to corner
+              gl.uniform2f(this.lineU.size, lw, Sy * 1.04); // overlap corners
               gl.uniform1f(this.lineU.alpha, a);
               gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
             }
@@ -505,7 +503,7 @@ class InfiniteGrid extends EventTarget {
             if (dist < R) {
               const a = (1 - dist / R) * this.lineI * 0.85;
               gl.uniform2f(this.lineU.offset, hx2, hy2);
-              gl.uniform2f(this.lineU.size, Sx, lw); // corner to corner
+              gl.uniform2f(this.lineU.size, Sx * 1.04, lw); // overlap corners
               gl.uniform1f(this.lineU.alpha, a);
               gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
             }
