@@ -542,9 +542,9 @@ const css = `/* ============================================================
 }
 .ph-root .chat-modebtn.active{color:#0d0d0d;}
 /* View switches MOVE toward the top-right: outgoing content drifts up-right
-   while fading; incoming settles from the same diagonal. Clone .view transition
+   while fading; incoming settles from the same diagonal. (view rises from below, gliding up-right) Clone .view transition
    (opacity/transform .45s) drives it. */
-.ph-root .view{transform:translate(120px,-90px);will-change:transform,opacity;}
+.ph-root .view{transform:translate(60px,120px);will-change:transform,opacity;}
 .ph-root .view.active{transform:none;}
 /* smoother, longer glide for Tools<->Chat<->Settings switches */
 .ph-root .view{
