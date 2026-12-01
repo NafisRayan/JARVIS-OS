@@ -102,10 +102,10 @@ const LINE_FS = `
   uniform float u_alpha;
   varying vec2 v_uv;
   void main(){
-    /* soft edges: alpha falls off toward both quad axes (antialiases the
-       thin lines, killing subpixel edge flicker as the grid drifts) */
+    /* soft edges: mostly solid core with a thin feathered rim (visible AND
+       antialiased — hard 3px edges flicker at subpixel offsets) */
     float e = min(min(v_uv.x, 1.0 - v_uv.x), min(v_uv.y, 1.0 - v_uv.y));
-    float aa = smoothstep(0.0, 0.25, e);
+    float aa = smoothstep(0.0, 0.06, e);
     gl_FragColor = vec4(vec3(1.0), u_alpha * aa);
   }`;
 
@@ -401,7 +401,7 @@ class InfiniteGrid extends EventTarget {
     this.par.y += (this.par.ty - this.par.y) * Math.min(1, dt * 2.2);
     /* line intensity: quick fade-in, slower fade-out */
     this.lineI += (this.lineT - this.lineI) * Math.min(1, dt * (this.lineT > this.lineI ? 9 : 3.2));
-    const bobX = Math.sin(t * 0.31) * 0.22, bobY = Math.cos(t * 0.23) * 0.16;
+    const bobX = Math.sin(t * 0.31) * 0.1, bobY = Math.cos(t * 0.23) * 0.07;
     const cx = this.cam.x + bobX + this.par.x * 0.55;
     const cy = this.cam.y + bobY + this.par.y * 0.4;
 
