@@ -348,18 +348,15 @@ const css = `/* ============================================================
 .ph-root:has(#sessionsOverlay.open) .burger-btn i{background:#0d0d0d;}
 /* the pill nav is redundant while the tools list is open */
 .ph-root:has(#sessionsOverlay.open) .pill-nav{display:none;}
-/* Settings view: chrome goes away, pill nav moves to the top-right */
+/* Settings view: all chrome hidden — the header pill nav (beside the title)
+   is the only toggle capsule, active pill gets the white highlight */
 .ph-root:has(#view-settings.active) .chrome-top .logo,
 .ph-root:has(#view-settings.active) .chrome-top .sound-toggle,
 .ph-root:has(#view-settings.active) .chrome-top .tagline,
 .ph-root:has(#view-settings.active) .chrome-top .clocks,
 .ph-root:has(#view-settings.active) .chrome-top .talk-btn,
-.ph-root:has(#view-settings.active) .view-toggles{display:none;}
-.ph-root:has(#view-settings.active) .pill-nav{
-  position:fixed;top:30px;right:44px;left:auto;bottom:auto;
-  height:60px;padding:4px;
-}
-.ph-root:has(#view-settings.active) .pill-nav a{padding:0 28px;line-height:52px;font-size:16px;}
+.ph-root:has(#view-settings.active) .view-toggles,
+.ph-root:has(#view-settings.active) .pill-nav{display:none;}
 .ph-root .tools-greet{
   text-align:center;font-size:13px;letter-spacing:.06em;color:#d7d7d7;
   margin-bottom:18px;
@@ -431,7 +428,7 @@ const css = `/* ============================================================
   color:#e6e6e6;transition:color .3s,background .3s;
 }
 .ph-root .pset-pillnav-a:hover{color:#fff;}
-.ph-root .pset-pillnav-a.active{color:#0d0d0d;}
+.ph-root .pset-pillnav-a.active{background:#fff;color:#0d0d0d;}
 .ph-root .pset-kicker{font-size:11px;letter-spacing:.1em;color:#cfcfcf;display:block;margin-bottom:14px;}
 .ph-root .pset-title{font-size:clamp(36px,5vw,72px);font-weight:500;letter-spacing:-.028em;line-height:.94;text-transform:uppercase;}
 .ph-root .pset-card{
