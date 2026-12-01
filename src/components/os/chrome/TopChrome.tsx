@@ -48,6 +48,12 @@ export function TopChrome({ visible, soundOn, onToggleSound, onTalk }: Props) {
 
       <Clocks className="ml-auto hidden lg:flex" />
 
+      <a
+        href="#/data"
+        className="shrink-0 rounded-full border border-white/30 px-5 py-3 font-os-mono text-[13px] font-semibold tracking-[0.08em] text-white transition-colors duration-250 ease-os hover:border-white/70 sm:px-6 sm:py-3.5 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[15px]"
+      >
+        DATA
+      </a>
       <button
         type="button"
         onClick={onTalk}

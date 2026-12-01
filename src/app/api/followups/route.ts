@@ -12,14 +12,20 @@ export async function POST(request: Request) {
 
   try {
     const model = await getChatModel();
-    const { text } = await generateText({
-      model,
-      system:
-        "Suggest 3 short, natural follow-up questions the user might ask next about the assistant's latest reply. " +
-        "Reply with ONLY the 3 suggestions, one per line, no numbering, quotes or bullets, at most 6 words each.",
-      prompt: reply.slice(0, 2000),
-      maxOutputTokens: 120,
-    });
+    const build = () =>
+      generateText({
+        model,
+        system:
+          "Suggest 3 short, natural follow-up questions the user might ask next about the assistant's latest reply. " +
+          "Reply with ONLY the 3 suggestions, one per line, no numbering, quotes or bullets, at most 6 words each.",
+        prompt: reply.slice(0, 2000),
+        // reasoning-style models spend these tokens thinking before any visible
+        // text; 120 left nothing for the actual suggestions
+        maxOutputTokens: 600,
+      });
+    // free models occasionally return empty visible text; retry once
+    let text = (await build()).text.trim();
+    if (!text) text = (await build()).text.trim();
     const suggestions = text
       .split("\n")
       .map((l) => l.replace(/^[\s\-*\d.]+/, "").trim())

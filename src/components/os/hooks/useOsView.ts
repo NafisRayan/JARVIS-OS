@@ -7,7 +7,7 @@ export type OsView = "tools" | "chat" | "data" | "settings";
 export const OS_VIEWS: ReadonlyArray<{ id: OsView; label: string }> = [
   { id: "tools", label: "Tools" },
   { id: "chat", label: "Chat" },
-  { id: "data", label: "Data" },
+  // Data is reachable from the tools-view header link, not the pill.
   { id: "settings", label: "Settings" },
 ];
 

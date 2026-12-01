@@ -22,6 +22,11 @@ export function useSlidingIndicator<C extends HTMLElement, I extends HTMLElement
       indicator.style.width = `${active.offsetWidth}px`;
     };
     measure();
+    // Fallback web fonts render wider labels: once the real font swaps in,
+    // re-measure even if no ResizeObserver tick observed the in-between frames.
+    document.fonts?.ready.then(measure).catch(() => {});
+    // One frame later, after any entry/transition layout settles.
+    requestAnimationFrame(measure);
     const ro = new ResizeObserver(measure);
     ro.observe(container);
     for (const child of container.children) ro.observe(child);
