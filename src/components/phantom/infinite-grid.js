@@ -286,6 +286,9 @@ class InfiniteGrid extends EventTarget {
       const r = c.getBoundingClientRect();
       this.par.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
       this.par.ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
+      this._px = e.clientX - r.left;
+      this._py = e.clientY - r.top;
+      this.lineT = 1;
       if (!this.dragging) return;
       const now = performance.now();
       const dt = Math.max((now - lastT) / 1000, 0.008);
@@ -395,6 +398,8 @@ class InfiniteGrid extends EventTarget {
     this.cam.z += (this.cam.zTarget - this.cam.z) * Math.min(1, dt * 5);
     this.par.x += (this.par.tx - this.par.x) * Math.min(1, dt * 2.2);
     this.par.y += (this.par.ty - this.par.y) * Math.min(1, dt * 2.2);
+    /* line reveal intensity: quick fade-in near cursor, slower fade-out */
+    this.lineI += (this.lineT - this.lineI) * Math.min(1, dt * (this.lineT > this.lineI ? 9 : 3.2));
     const bobX = Math.sin(t * 0.31) * 0.1, bobY = Math.cos(t * 0.23) * 0.07;
     const cx = this.cam.x + bobX + this.par.x * 0.55;
     const cy = this.cam.y + bobY + this.par.y * 0.4;
