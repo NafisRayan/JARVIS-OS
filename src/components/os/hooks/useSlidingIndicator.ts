@@ -26,11 +26,14 @@ export function useSlidingIndicator<C extends HTMLElement, I extends HTMLElement
     // re-measure even if no ResizeObserver tick observed the in-between frames.
     document.fonts?.ready.then(measure).catch(() => {});
     // One frame later, after any entry/transition layout settles.
-    requestAnimationFrame(measure);
+    const raf = requestAnimationFrame(measure);
     const ro = new ResizeObserver(measure);
     ro.observe(container);
     for (const child of container.children) ro.observe(child);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [activeKey]);
 
   return { containerRef, indicatorRef };
