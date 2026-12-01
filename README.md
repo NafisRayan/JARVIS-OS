@@ -12,6 +12,13 @@ npm run dev
 
 Open http://localhost:3000 and log in with the passphrase (default `jarvis`, set via `JARVIS_PASSPHRASE` in `.env.local` — **change it in production**).
 
+Two interfaces share the same backend:
+
+| Route | UI |
+| --- | --- |
+| `/os` (default, `/` redirects here) | Full-screen "OS" UI: WebGL tools grid, chat, data, settings (hash views `#/tools`, `#/chat`, `#/data`, `#/settings`) |
+| `/basic` | Classic chat UI, with `/basic/settings` and `/basic/data` |
+
 ## Configure an AI provider
 
 1. Go to **Settings**.
@@ -50,7 +57,7 @@ Open http://localhost:3000 and log in with the passphrase (default `jarvis`, set
 **Memory**
 - Long-term memory: JARVIS remembers facts about you and injects them into every reply
 - Semantic search with an embeddings model; keyword fallback otherwise
-- Manage everything in **My data** (`/data`): view/add/complete/delete todos and notes, view/add/**forget** memories
+- Manage everything in **My data** (`/os#/data` or `/basic/data`): view/add/complete/delete todos and notes, view/add/**forget** memories
 
 **Skills**
 - `SKILL.md` playbooks exposed as agent tools; install from any GitHub repo; per-skill enable/disable; bundled examples included

@@ -1,0 +1,79 @@
+"use client";
+
+import { useState } from "react";
+import { History } from "lucide-react";
+import { cn } from "@/lib/cn";
+import type { OsChat } from "../hooks/useOsChat";
+import { SoundToggle } from "../chrome/SoundToggle";
+import { ChatSidebar } from "./ChatSidebar";
+import { Composer } from "./Composer";
+import { MessageList } from "./MessageList";
+import { ModelMenu } from "./ModelMenu";
+
+type Props = {
+  chat: OsChat;
+  initialModel: string;
+  storageError: boolean;
+  soundOn: boolean;
+  onToggleSound: () => void;
+  desktopSidebar: boolean;
+  onDesktopSidebar: (open: boolean) => void;
+};
+
+export function ChatView({ chat, initialModel, storageError, soundOn, onToggleSound, desktopSidebar, onDesktopSidebar }: Props) {
+  const [model, setModel] = useState(initialModel);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [modelError, setModelError] = useState("");
+
+  return (
+    <div className="flex h-full min-h-0">
+      <ChatSidebar
+        sessions={chat.sessions}
+        activeSessionId={chat.activeSessionId}
+        desktopOpen={desktopSidebar}
+        drawerOpen={drawerOpen}
+        onCloseDesktop={() => onDesktopSidebar(false)}
+        onCloseDrawer={() => setDrawerOpen(false)}
+        onNew={chat.newSession}
+        onOpen={chat.openSession}
+      />
+
+      <div className="flex h-full min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-2.5 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-1 font-os-mono text-xs tracking-[0.08em] text-[#dcdcdc] lg:px-11 lg:pt-[26px] lg:pb-2">
+          <button
+            type="button"
+            onClick={() => {
+              setDrawerOpen(true);
+              onDesktopSidebar(true);
+            }}
+            aria-label="Show chat history"
+            className={cn(
+              "flex size-10 shrink-0 items-center justify-center rounded-full bg-os-chrome text-white backdrop-blur-md transition-colors hover:bg-os-chrome-hover lg:size-11",
+              desktopSidebar && "lg:hidden",
+            )}
+          >
+            <History className="size-[18px]" />
+          </button>
+          <span aria-hidden className="size-[7px] shrink-0 rounded-full bg-white" />
+          <span className="hidden sm:inline">CHAT —</span>
+          <ModelMenu model={model} onChange={setModel} onError={setModelError} />
+          <span className="hidden shrink-0 sm:inline">— {chat.mode.toUpperCase()}</span>
+          <SoundToggle on={soundOn} onToggle={onToggleSound} className="ml-auto shrink-0" />
+        </header>
+
+        <MessageList
+          messages={chat.messages}
+          streaming={chat.streaming}
+          storageError={storageError}
+          error={chat.error || modelError}
+          followups={chat.followups}
+          onFollowup={(f) => chat.send(f)}
+          onRegenerate={() => void chat.regenerate()}
+          onReadAloud={chat.readAloud}
+        />
+
+        <Composer chat={chat} clearNav={!desktopSidebar} />
+      </div>
+    </div>
+  );
+}

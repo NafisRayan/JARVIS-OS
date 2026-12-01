@@ -20,7 +20,7 @@ export default function LoginPage() {
     });
     setBusy(false);
     if (res.ok) {
-      router.push("/");
+      router.push("/os");
       router.refresh();
     } else {
       setError("Wrong passphrase, sir.");

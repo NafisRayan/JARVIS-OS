@@ -4,7 +4,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import postgres from "postgres";
 import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import * as schema from "./schema";
 
 export type Database = PostgresJsDatabase<typeof schema>;
@@ -36,7 +37,7 @@ function createDb(): Database {
   // PGlite's internal mkdir is not recursive, so create the parent first.
   const dir = process.env.LOCAL_DB_PATH
     ? resolve(process.env.LOCAL_DB_PATH)
-    : require("node:os").tmpdir() + "/jarvis-pg";
+    : join(tmpdir(), "jarvis-pg");
   mkdirSync(dirname(dir), { recursive: true });
   return pgliteDb(dir);
 }

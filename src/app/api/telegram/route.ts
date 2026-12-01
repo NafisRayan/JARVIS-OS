@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createJarvisAgent } from "@/lib/jarvis-agent";
+import { safeEqual } from "@/lib/auth";
 
 function telegramSendUrl(): string | null {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
   }
 
   const secretHeader = req.headers.get("x-telegram-bot-api-secret-token");
-  if (secretHeader !== webhookSecret) {
+  if (!(await safeEqual(secretHeader, webhookSecret))) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
@@ -44,18 +45,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ ignored: true });
   }
 
-  // Optional chat allow-list (comma-separated numeric chat ids).
-  const allowedRaw = process.env.TELEGRAM_ALLOWED_CHAT_ID;
-  if (allowedRaw) {
-    const allowed = allowedRaw
-      .split(",")
-      .map((id) => id.trim())
-      .filter((id) => id.length > 0)
-      .map(Number)
-      .filter((id) => Number.isFinite(id));
-    if (allowed.length > 0 && !allowed.includes(chatId)) {
-      return NextResponse.json({ error: "chat not allowed" }, { status: 403 });
-    }
+  // Required chat allow-list (comma-separated numeric chat ids): the bot
+  // drives the full tool agent (email, code), so anyone who finds it must
+  // not get in.
+  const allowed = (process.env.TELEGRAM_ALLOWED_CHAT_ID ?? "")
+    .split(",")
+    .map((id) => Number(id.trim()))
+    .filter((id) => Number.isFinite(id) && id !== 0);
+  if (allowed.length === 0) {
+    return NextResponse.json({ error: "TELEGRAM_ALLOWED_CHAT_ID is required" }, { status: 503 });
+  }
+  if (!allowed.includes(chatId)) {
+    return NextResponse.json({ error: "chat not allowed" }, { status: 403 });
   }
 
   try {

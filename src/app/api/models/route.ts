@@ -1,41 +1,60 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getSettings, updateSettings } from "@/lib/settings";
 
-/* Sets the active model. */
+/** Sets the active model. */
 export async function PATCH(request: Request) {
-  const body = (await request.json().catch(() => null)) as { model?: string } | null;
-  if (typeof body?.model !== "string" || !body.model.trim()) {
+  const parsed = z.object({ model: z.string().trim().min(1).max(512) }).safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
     return NextResponse.json({ error: "model is required" }, { status: 400 });
   }
-  const updated = await updateSettings({ model: body.model.trim() });
+  const updated = await updateSettings({ model: parsed.data.model });
   return NextResponse.json({ model: updated.model });
 }
 
-/* Lists models from the user's OpenAI-compatible provider. */
-export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const settings = await getSettings();
-  const baseUrl = url.searchParams.get("baseUrl") ?? settings.baseUrl;
-  const apiKey = url.searchParams.get("apiKey") ?? settings.apiKey;
+/** Lists models using the saved provider credentials. */
+export async function GET() {
+  const s = await getSettings();
+  return listModels(s.baseUrl, s.apiKey);
+}
+
+/** Lists models for credentials typed in Settings but not saved yet. The key
+ * travels in the body (never the URL); a blank key falls back to the saved one. */
+export async function POST(request: Request) {
+  const parsed = z
+    .object({ baseUrl: z.string().trim().max(2048).optional(), apiKey: z.string().max(4096).optional() })
+    .safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "invalid body" }, { status: 400 });
+  }
+  const s = await getSettings();
+  return listModels(parsed.data.baseUrl || s.baseUrl, parsed.data.apiKey || s.apiKey);
+}
+
+async function listModels(baseUrl: string, apiKey: string) {
   if (!baseUrl || !apiKey) {
     return NextResponse.json({ error: "Set base URL and API key first" }, { status: 400 });
   }
+  let url: URL;
   try {
-    const res = await fetch(`${baseUrl}/models`, {
+    url = new URL(`${baseUrl.replace(/\/+$/, "")}/models`);
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("bad protocol");
+  } catch {
+    return NextResponse.json({ error: "Base URL is not a valid http(s) URL" }, { status: 400 });
+  }
+  try {
+    const res = await fetch(url, {
       headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
-      throw new Error(`Provider /models failed: ${res.status} ${await res.text()}`);
+      // Don't echo the upstream body — it can carry provider internals.
+      return NextResponse.json({ error: `Provider /models failed (${res.status})` }, { status: 502 });
     }
     const json = (await res.json()) as { data?: Array<{ id?: string }> };
-    const models = (json.data ?? [])
-      .map((m) => m.id)
-      .filter((id): id is string => Boolean(id));
+    const models = (json.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
     return NextResponse.json({ models });
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to list models" },
-      { status: 502 },
-    );
+  } catch {
+    return NextResponse.json({ error: "Could not reach the provider" }, { status: 502 });
   }
 }

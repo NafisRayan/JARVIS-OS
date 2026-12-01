@@ -1,7 +1,22 @@
 export const SESSION_COOKIE = "jarvis_session";
 
-function passphrase(): string {
+export function passphrase(): string {
   return process.env.JARVIS_PASSPHRASE || "jarvis";
+}
+
+function constantTimeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Constant-time string comparison for secrets. Both sides are hashed first
+ * so neither content nor length leaks through timing. */
+export async function safeEqual(provided: string | null | undefined, expected: string): Promise<boolean> {
+  if (!provided || !expected) return false;
+  const [a, b] = await Promise.all([sha256Hex(provided), sha256Hex(expected)]);
+  return constantTimeEqualHex(a, b);
 }
 
 async function sha256Hex(input: string): Promise<string> {
@@ -18,11 +33,5 @@ export async function expectedSessionToken(): Promise<string> {
 
 export async function isValidSession(token: string | undefined): Promise<boolean> {
   if (!token) return false;
-  const expected = await expectedSessionToken();
-  if (token.length !== expected.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++) {
-    diff |= token.charCodeAt(i) ^ expected.charCodeAt(i);
-  }
-  return diff === 0;
+  return constantTimeEqualHex(token, await expectedSessionToken());
 }

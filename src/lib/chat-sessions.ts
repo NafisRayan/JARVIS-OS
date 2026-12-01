@@ -1,0 +1,76 @@
+import type { UIMessage } from "ai";
+
+/** A run of messages starting at one user turn — what the history lists show. */
+export type ChatSession = { title: string; messages: UIMessage[] };
+
+/** Joined text of a message's text parts (tool/file parts are skipped). */
+export function firstText(m: UIMessage): string {
+  return m.parts
+    .filter((p): p is { type: "text"; text: string } => p.type === "text")
+    .map((p) => p.text)
+    .join(" ");
+}
+
+/** Splits a flat transcript into sessions, newest first. A session starts at
+ * each user message; anything before the first user message is dropped. */
+export function groupSessions(all: UIMessage[]): ChatSession[] {
+  const sessions: ChatSession[] = [];
+  for (const m of all) {
+    if (m.role === "user") sessions.push({ title: firstText(m).slice(0, 60), messages: [] });
+    if (sessions.length) sessions[sessions.length - 1].messages.push(m);
+  }
+  return sessions.reverse();
+}
+
+/** Tool name → short uppercase chip label. */
+export const TOOL_LABELS: Record<string, string> = {
+  get_news: "NEWS",
+  web_search: "SEARCH",
+  read_web_page: "READ",
+  get_weather: "WEATHER",
+  add_note: "NOTE",
+  search_notes: "NOTES",
+  add_todo: "TODO",
+  complete_todo: "TODO",
+  list_todos: "TODOS",
+  add_event: "EVENT",
+  list_events: "SCHEDULE",
+  list_recent_emails: "INBOX",
+  read_email: "EMAIL",
+  create_email_draft: "DRAFT",
+  make_quiz: "QUIZ",
+  remember: "MEMORY",
+  search_memory: "MEMORY",
+  list_calendar_events: "CALENDAR",
+  search_calendar_events: "CALENDAR",
+  create_calendar_event: "EVENT",
+  list_tasks: "TASKS",
+  add_task: "TASK",
+  search_documents: "DOCS",
+  generate_image: "IMAGE",
+  generate_video: "VIDEO",
+  check_video: "VIDEO",
+  set_reminder: "REMINDER",
+  create_schedule: "SCHEDULE",
+  search_history: "HISTORY",
+  run_code: "CODE",
+};
+
+export function toolLabel(toolName: string): string {
+  return TOOL_LABELS[toolName] ?? "WORKING";
+}
+
+export type ToolChip = { label: string; running: boolean };
+
+/** Visible tool-call chips for one assistant message. */
+export function toolChips(m: UIMessage): ToolChip[] {
+  const chips: ToolChip[] = [];
+  for (const p of m.parts) {
+    if (!p.type.startsWith("tool-") || !("state" in p)) continue;
+    const state = String(p.state);
+    const failed = state === "output-error";
+    if (state !== "input-streaming" && state !== "input-available" && state !== "output-available" && !failed) continue;
+    chips.push({ label: toolLabel(p.type.slice("tool-".length)), running: state !== "output-available" && !failed });
+  }
+  return chips;
+}

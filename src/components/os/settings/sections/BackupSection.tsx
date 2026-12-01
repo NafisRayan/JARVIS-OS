@@ -1,0 +1,68 @@
+"use client";
+
+import { useState } from "react";
+import { Download, Upload } from "lucide-react";
+import { Card, Hint, Status } from "../fields";
+import { JSON_HEADERS, readJson } from "./api";
+
+type RestoreBody = { restored?: Record<string, number>; error?: string };
+
+const pill =
+  "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-os-hairline px-4 font-os-mono text-[11px] tracking-[0.06em] text-os-soft transition-colors duration-250 ease-os hover:border-white hover:text-white";
+
+/** Export / import user data as JSON (secrets never included). */
+export function BackupSection() {
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function restore(file: File) {
+    if (!window.confirm(`Restore from “${file.name}”? This replaces your current todos, notes, memories and events.`)) return;
+    setBusy(true);
+    setStatus("Restoring…");
+    try {
+      const res = await fetch("/api/backup", { method: "POST", headers: JSON_HEADERS, body: await file.text() });
+      const body = await readJson<RestoreBody>(res);
+      if (res.ok && body?.restored) {
+        const r = body.restored;
+        setStatus(
+          `Restored: ${r.todos ?? 0} todos, ${r.notes ?? 0} notes, ${r.memories ?? 0} memories, ${r.events ?? 0} events — reloading…`,
+        );
+        setTimeout(() => window.location.reload(), 1200);
+        return;
+      }
+      setStatus(body?.error ?? `Restore failed (${res.status})`);
+    } catch {
+      setStatus("Restore failed");
+    }
+    setBusy(false);
+  }
+
+  return (
+    <Card title="Backup & restore">
+      <Hint>
+        Download your todos, notes, memories, events and display settings as JSON. Restoring replaces the current data
+        — secrets (API keys, tokens) are never included.
+      </Hint>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <a href="/api/backup" download className={pill}>
+          <Download aria-hidden className="size-3.5" /> DOWNLOAD BACKUP
+        </a>
+        <label className={`${pill} has-[:disabled]:pointer-events-none has-[:disabled]:opacity-40 has-[:focus-visible]:border-white`}>
+          <Upload aria-hidden className="size-3.5" /> {busy ? "RESTORING…" : "RESTORE FROM FILE…"}
+          <input
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              if (file) void restore(file);
+            }}
+          />
+        </label>
+      </div>
+      <Status>{status}</Status>
+    </Card>
+  );
+}

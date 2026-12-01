@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const workerMock = vi.fn(async (_text: string, _voice: string) => Buffer.from([1, 2]));
+const workerMock = vi.fn<(text: string, voice: string) => Promise<Buffer>>(async () => Buffer.from([1, 2]));
 
 vi.mock("@/lib/settings", () => ({
   getSettings: vi.fn(async () => ({ ttsVoice: "bm_daniel" })),

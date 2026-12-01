@@ -151,10 +151,21 @@ export async function readEmail(gmailId: string): Promise<string> {
   ].join("\n");
 }
 
+/** Header values must be a single line — CR/LF would let a value inject
+ * extra headers (e.g. Bcc). Non-ASCII subjects use RFC 2047 encoding. */
+function headerValue(v: string): string {
+  return v.replace(/[\r\n]+/g, " ").trim();
+}
+
+function encodeSubject(subject: string): string {
+  const s = headerValue(subject);
+  return /^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s, "utf8").toString("base64")}?=`;
+}
+
 function mimeMessage(to: string, subject: string, body: string): string {
   const lines = [
-    `To: ${to}`,
-    `Subject: ${subject}`,
+    `To: ${headerValue(to)}`,
+    `Subject: ${encodeSubject(subject)}`,
     "Content-Type: text/plain; charset=UTF-8",
     "",
     body,

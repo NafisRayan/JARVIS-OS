@@ -23,6 +23,28 @@ export type Settings = {
   rssFeeds: string[];
 };
 
+/** Settings as sent to the browser: provider keys are replaced by "is set"
+ * flags and the VAPID private key is omitted. The hook secret stays — the
+ * owner needs it to configure webhook senders. */
+export type PublicSettings = Omit<Settings, "apiKey" | "sttApiKey" | "vapidPrivateKey"> & {
+  apiKey: "";
+  sttApiKey: "";
+  apiKeySet: boolean;
+  sttApiKeySet: boolean;
+};
+
+export function toPublicSettings(s: Settings): PublicSettings {
+  const pub: Partial<Settings> = { ...s };
+  delete pub.vapidPrivateKey;
+  return {
+    ...(pub as Omit<Settings, "vapidPrivateKey">),
+    apiKey: "",
+    sttApiKey: "",
+    apiKeySet: Boolean(s.apiKey),
+    sttApiKeySet: Boolean(s.sttApiKey),
+  };
+}
+
 const DEFAULT_FEEDS = [
   "https://feeds.bbci.co.uk/news/world/rss.xml",
   "https://www.theguardian.com/world/rss",

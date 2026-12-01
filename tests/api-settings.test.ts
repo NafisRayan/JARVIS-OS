@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 
 process.env.DATABASE_URL = "pglite:";
@@ -56,20 +56,23 @@ describe("PUT /api/settings", () => {
     expect(res.status).toBe(200);
     const saved = (await (res as Response).json()) as Record<string, unknown>;
     expect(saved.baseUrl).toBe("https://api.example.com/v1");
-    expect(saved.apiKey).toBe("sk-1");
+    // Keys are write-only: never echoed, only flagged.
+    expect(saved.apiKey).toBe("");
+    expect(saved.apiKeySet).toBe(true);
     expect(saved.model).toBe("m-1");
     expect(saved.visionCapable).toBe(true);
     expect(saved.toolCapable).toBe(false);
     expect(saved.ttsVoice).toBe("en-GB-SoniaNeural");
-    expect(saved.sttApiKey).toBe("gsk_x");
+    expect(saved.sttApiKey).toBe("");
+    expect(saved.sttApiKeySet).toBe(true);
     expect(saved.codeExecution).toBe(true);
     expect(saved.location).toBe("Dhaka");
     expect(saved.embeddingsModel).toBe("text-embedding-3-small");
     expect(saved.imageMode).toBe("model");
     expect(saved.imageModel).toBe("img-1");
     expect(saved.videoModel).toBe("vid-1");
-    expect(saved.vapidPublicKey).toBe("pub-1");
-    expect(saved.vapidPrivateKey).toBe("priv-1");
+    // VAPID keys are server-generated: PUT ignores them, GET hides the private one.
+    expect(saved).not.toHaveProperty("vapidPrivateKey");
     expect(saved.disabledSkills).toBe('["email-triage"]');
     expect(saved.rssFeeds).toEqual(["https://a.example/rss"]);
   });
@@ -93,7 +96,9 @@ describe("PUT /api/settings", () => {
     expect(body.location).toBe("Dhaka");
     expect(body.model).toBe("openrouter/z-ai/glm-4.7-flash");
     expect(body.disabledSkills).toBe("[]");
-    expect(body.vapidPublicKey).toBe("p");
+    expect(body.apiKey).toBe("");
+    expect(body.apiKeySet).toBe(true);
+    expect(body).not.toHaveProperty("vapidPrivateKey");
   });
 
   it("rejects a non-JSON body with 400", async () => {
@@ -105,6 +110,22 @@ describe("PUT /api/settings", () => {
       }),
     );
     expect(res.status).toBe(400);
+  });
+});
+
+describe("PUT /api/settings secrets", () => {
+  afterEach(async () => {
+    const { db } = await import("@/db");
+    await db.execute(sql.raw("DELETE FROM settings"));
+  });
+
+  it("keeps a saved key when the client sends an empty one", async () => {
+    await route.PUT(putRequest({ apiKey: "sk-keep" }));
+    await route.PUT(putRequest({ apiKey: "", model: "m-2" }));
+    const { getSettings } = await import("@/lib/settings");
+    const s = await getSettings();
+    expect(s.apiKey).toBe("sk-keep");
+    expect(s.model).toBe("m-2");
   });
 });
 

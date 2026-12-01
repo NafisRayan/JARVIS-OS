@@ -4,7 +4,7 @@ vi.mock("@/lib/settings", () => ({
   getSettings: vi.fn(async () => ({ ttsVoice: "bm_daniel" })),
 }));
 
-const workerMock = vi.fn(async (text: string, voice: string) => Buffer.alloc(8));
+const workerMock = vi.fn<(text: string, voice: string) => Promise<Buffer>>(async () => Buffer.alloc(8));
 let workerError: Error | null = null;
 
 vi.mock("@/lib/ttsWorker", () => ({

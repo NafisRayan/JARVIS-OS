@@ -1,4 +1,5 @@
 import { search, SafeSearchType } from "duck-duck-scrape";
+import { safeFetchText } from "@/lib/safe-fetch";
 
 export type SearchResult = {
   title: string;
@@ -158,14 +159,14 @@ export function stripTags(html: string): string {
 }
 
 export async function fetchPageText(url: string, maxChars = 8000): Promise<string> {
-  const res = await fetch(url, {
+  // The URL comes from the model (possibly steered by page or email content):
+  // public hosts only, redirects re-checked, body size capped.
+  const { res, text: html } = await safeFetchText(url, {
     headers: { "User-Agent": "Mozilla/5.0 (JARVIS assistant)" },
-    signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(`fetch failed: ${res.status} for ${url}`);
   const contentType = res.headers.get("content-type") ?? "";
   if (!contentType.includes("text/")) throw new Error(`unsupported content-type: ${contentType}`);
-  const html = await res.text();
   const body = html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
