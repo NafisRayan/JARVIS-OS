@@ -611,9 +611,9 @@
 .ph-root .pset-status{font-size:11px;letter-spacing:.05em;color:#d9d9d9;}
 
 /* ============ Chat view: hide clone chrome pieces that collide ============ */
-/* (logo + SOUND toggle stay; tagline/clocks/talk-pill/bottom chrome go) */
+/* (logo + SOUND toggle stay; tagline/clocks/talk-pill/view-toggles go.
+   pill-nav STAYS — it slides to the sidebar footer slot on this view) */
 .ph-root:has(#view-about.active) .view-toggles,
-.ph-root:has(#view-about.active) .pill-nav,
 .ph-root:has(#view-about.active) .tagline,
 .ph-root:has(#view-about.active) .clocks,
 .ph-root:has(#view-about.active) .talk-btn:not(.inline),
@@ -677,6 +677,14 @@
   color:#fff;transition:color .3s;white-space:nowrap;
 }
 .ph-root .chat-modebtn.active{color:#0d0d0d;}
+/* Chat view: pill nav glides from bottom-center into the sidebar footer slot,
+   replacing the TOOLS/SETTINGS buttons there (smooth, clone ease) */
+.ph-root .pill-nav{transition:left .5s var(--ease),transform .5s var(--ease);}
+.ph-root:has(#view-about.active) .pill-nav{
+  left:18px;transform:none;height:60px;padding:3px;
+}
+.ph-root:has(#view-about.active) .pill-nav a{padding:0 22px;line-height:54px;font-size:15px;}
+.ph-root:has(#view-about.active) .chat-sidfoot{display:none;}
 .ph-root .chat-shell{display:flex;height:100%;min-height:0;}
 .ph-root .chat-sidtop{display:flex;align-items:center;gap:8px;}
 .ph-root .chat-sidtop .chat-newbtn{flex:1;margin-bottom:0;white-space:nowrap;}
