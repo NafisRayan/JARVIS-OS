@@ -418,7 +418,7 @@ export function SettingsView({ active }: { active: boolean }) {
             </Field>
           </Card>
 
-                <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 xl:grid-cols-1">
+                <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:col-span-2 xl:col-span-1 xl:grid-cols-1">
                   <Card title="Voice">
             <Field label="TTS voice (Kokoro)">
               <Select value={form.ttsVoice} onChange={(e) => set("ttsVoice", e.target.value)}>
@@ -512,25 +512,20 @@ export function SettingsView({ active }: { active: boolean }) {
       )}
 
       {form && (
-        <div className="fixed inset-x-4 bottom-[calc(92px+env(safe-area-inset-bottom))] z-40 sm:bottom-[calc(112px+env(safe-area-inset-bottom))] md:inset-x-auto md:right-11 md:bottom-6">
-          <div className="flex items-center gap-3 rounded-full border border-os-hairline bg-os-chrome p-2 pl-5 shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop-blur-[10px]">
-            {status && (
-              <span
-                role="status"
-                className="min-w-0 flex-1 truncate font-os-mono text-[11px] tracking-[0.05em] text-os-soft md:flex-none"
-              >
-                {status}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => void save()}
-              disabled={saving}
-              className="ml-auto shrink-0 rounded-full bg-white px-7 py-3 text-[15px] font-medium text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-[1.04] disabled:opacity-50 md:px-9 md:py-3.5 md:text-[16px]"
-            >
-              {saving ? "SAVING…" : "SAVE SETTINGS"}
-            </button>
-          </div>
+        <div className="fixed inset-x-4 bottom-[calc(92px+env(safe-area-inset-bottom))] z-40 flex flex-col-reverse items-stretch gap-2 sm:bottom-[calc(112px+env(safe-area-inset-bottom))] md:inset-x-auto md:right-11 md:bottom-6 md:flex-row md:items-center md:gap-[26px]">
+          {status && (
+            <span role="status" className="text-center font-os-mono text-[11px] tracking-[0.05em] text-os-soft md:text-left">
+              {status}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={saving}
+            className="rounded-full bg-white px-11 py-4 text-base font-medium text-os-ink shadow-[0_12px_40px_rgba(0,0,0,0.5)] transition-transform duration-250 ease-os enabled:hover:scale-[1.04] disabled:opacity-50 md:py-5 md:text-[17px]"
+          >
+            {saving ? "SAVING…" : "SAVE SETTINGS"}
+          </button>
         </div>
       )}
     </div>
