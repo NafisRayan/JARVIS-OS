@@ -1,3 +1,4 @@
+import { safeFetch } from "@/lib/safe-fetch";
 import { getSettings } from "@/lib/settings";
 
 /** Cosine similarity between two equal-length vectors. */
@@ -25,7 +26,8 @@ export async function embed(texts: string[]): Promise<number[][] | null> {
   const settings = await getSettings();
   if (!settings.embeddingsModel || !settings.baseUrl || !settings.apiKey) return null;
   try {
-    const res = await fetch(`${settings.baseUrl}/embeddings`, {
+    // SSRF guard: baseUrl is user-configured; re-checked on every redirect hop.
+    const res = await safeFetch(`${settings.baseUrl}/embeddings`, {
       method: "POST",
       headers: {
         "content-type": "application/json",

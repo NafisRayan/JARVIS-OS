@@ -2,6 +2,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { eq, sql } from "drizzle-orm";
 import type * as modelsRoute from "@/app/api/models/route";
 
+// Must run before the type-only imports pull the module graph (their runtime
+// load happens in beforeAll): @/db reads DATABASE_URL when it first loads.
 process.env.DATABASE_URL = "pglite:";
 
 const DDL = `CREATE TABLE settings (id INTEGER PRIMARY KEY DEFAULT 1, base_url TEXT NOT NULL DEFAULT '', api_key TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', vision_capable BOOLEAN NOT NULL DEFAULT FALSE, tool_capable BOOLEAN NOT NULL DEFAULT TRUE, tts_voice TEXT NOT NULL DEFAULT '', stt_api_key TEXT NOT NULL DEFAULT '', code_execution BOOLEAN NOT NULL DEFAULT FALSE, rss_feeds TEXT NOT NULL DEFAULT '[]', location TEXT NOT NULL DEFAULT '', embeddings_model TEXT NOT NULL DEFAULT '', vapid_public_key TEXT NOT NULL DEFAULT '', vapid_private_key TEXT NOT NULL DEFAULT '', image_mode TEXT NOT NULL DEFAULT 'programmatic', image_model TEXT NOT NULL DEFAULT '', video_model TEXT NOT NULL DEFAULT '', hook_secret TEXT NOT NULL DEFAULT '', disabled_skills TEXT NOT NULL DEFAULT '[]', updated_at TIMESTAMPTZ NOT NULL)`;
@@ -49,6 +51,8 @@ describe("/api/models SSRF guard", () => {
     vi.stubGlobal("fetch", fetchMock);
     const res = await route.GET();
     expect(res.status).toBe(502);
+    // The guard's rejection is surfaced verbatim so a bad Settings base URL is diagnosable.
+    await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/internal host/) });
     expect(fetchMock).not.toHaveBeenCalled();
 
     await db.update(settings).set({ baseUrl: "https://93.184.216.34/v1" }).where(eq(settings.id, 1));

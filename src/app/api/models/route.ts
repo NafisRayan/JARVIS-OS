@@ -50,10 +50,23 @@ async function listModels(baseUrl: string, apiKey: string) {
       // Don't echo the upstream body — it can carry provider internals.
       return NextResponse.json({ error: `Provider /models failed (${res.status})` }, { status: 502 });
     }
-    const json = JSON.parse(text) as { data?: Array<{ id?: string }> };
+    let json: { data?: Array<{ id?: string }> };
+    try {
+      json = JSON.parse(text) as { data?: Array<{ id?: string }> };
+    } catch {
+      return NextResponse.json({ error: "Provider /models returned invalid JSON" }, { status: 502 });
+    }
     const models = (json.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
     return NextResponse.json({ models });
-  } catch {
-    return NextResponse.json({ error: "Could not reach the provider" }, { status: 502 });
+  } catch (err) {
+    // Surface a blocked internal host distinctly (no secrets in that message)
+    // so a misconfigured Settings base URL is diagnosable.
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error && /blocked /.test(err.message) ? err.message : "Could not reach the provider",
+      },
+      { status: 502 },
+    );
   }
 }

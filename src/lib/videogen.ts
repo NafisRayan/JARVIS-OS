@@ -106,12 +106,17 @@ async function downloadContent(
   cfg: { baseUrl: string; apiKey: string },
   jobId: string,
 ): Promise<{ mime: string; data: string }> {
-  const res = await safeFetch(`${cfg.baseUrl}/videos/${jobId}/content`, { headers: authHeaders(cfg.apiKey) });
+  // Provider-returned clip over an untrusted URL; 100MB covers any sane short
+  // generation without an unbounded buffer. Real timeout — the default 15s
+  // would abort mid-download on a ~45MB clip at 25Mbps, after the paid
+  // generation already completed.
+  const res = await safeFetch(`${cfg.baseUrl}/videos/${jobId}/content`, {
+    headers: authHeaders(cfg.apiKey),
+    timeoutMs: 300_000,
+  });
   if (!res.ok) {
     throw new Error(`Video download failed (${res.status})`);
   }
-  // Provider-returned clip; 100MB covers any sane short generation without an
-  // unbounded buffer.
   const buf = await readBodyBytes(res, 100_000_000);
   return { mime: res.headers.get("content-type") ?? "video/mp4", data: buf.toString("base64") };
 }

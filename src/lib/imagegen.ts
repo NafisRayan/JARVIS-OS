@@ -118,7 +118,9 @@ async function generateViaModel(prompt: string, size: string): Promise<{ mime: s
   const first = json.data?.[0];
   if (first?.b64_json) return { mime: "image/png", data: first.b64_json };
   if (first?.url) {
-    const img = await safeFetch(first.url, { timeoutMs: 30_000 });
+    // Provider-returned image over an untrusted URL: generous timeout (media,
+    // not JSON) — the 15s default covers body reads too.
+    const img = await safeFetch(first.url, { timeoutMs: 120_000 });
     if (!img.ok) throw new Error(`Failed to download generated image (${img.status})`);
     const buf = await readBodyBytes(img, 25_000_000);
     return { mime: img.headers.get("content-type") ?? "image/png", data: buf.toString("base64") };
