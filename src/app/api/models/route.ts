@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { safeFetchText } from "@/lib/safe-fetch";
 import { getSettings, updateSettings } from "@/lib/settings";
 
 /** Sets the active model. */
@@ -43,15 +44,13 @@ async function listModels(baseUrl: string, apiKey: string) {
     return NextResponse.json({ error: "Base URL is not a valid http(s) URL" }, { status: 400 });
   }
   try {
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(15_000),
-    });
+    // SSRF guard: user-configured baseUrl, re-checked on every redirect hop.
+    const { res, text } = await safeFetchText(url, { headers: { Authorization: `Bearer ${apiKey}` } });
     if (!res.ok) {
       // Don't echo the upstream body — it can carry provider internals.
       return NextResponse.json({ error: `Provider /models failed (${res.status})` }, { status: 502 });
     }
-    const json = (await res.json()) as { data?: Array<{ id?: string }> };
+    const json = JSON.parse(text) as { data?: Array<{ id?: string }> };
     const models = (json.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
     return NextResponse.json({ models });
   } catch {
