@@ -879,6 +879,16 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       </div>
       <div className={`border-t border-border p-3 ${railCollapsed ? "md:px-2" : ""}`}>
         <Link
+          href="/os"
+          className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
+            railCollapsed ? "md:justify-center" : ""
+          }`}
+          onClick={() => setSidebarOpen(false)}
+        >
+          <Icon.ArrowUpRight className="h-5 w-5 shrink-0 text-muted" />
+          {!railCollapsed && "OS UI ↗"}
+        </Link>
+        <Link
           href="/basic/data"
           className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
             railCollapsed ? "md:justify-center" : ""

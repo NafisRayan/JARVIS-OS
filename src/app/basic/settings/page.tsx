@@ -153,10 +153,11 @@ export default function SettingsPage() {
   );
 
   const noteSaved = useCallback(() => {
-    setSavedFlash("Saved ✓");
+    setSavedFlash("Saved");
     clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setSavedFlash(""), 3000);
   }, []);
+  // "Saved" (no checkmark) matches the /os status chip wording.
 
   const patch = useCallback(
     (p: Partial<SettingsShape>) => {

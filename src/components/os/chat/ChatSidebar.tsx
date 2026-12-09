@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { ChevronLeft, Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { ChatSession } from "@/lib/chat-sessions";
@@ -20,6 +21,7 @@ type Props = {
 /** Session history. A docked column on desktop; a drawer with backdrop on
  * phones and tablets. The bottom padding leaves room for the docked pill nav. */
 export function ChatSidebar(p: Props) {
+  const router = useRouter();
   const pickAndClose = (fn: () => void) => () => {
     fn();
     p.onCloseDrawer();
@@ -98,6 +100,23 @@ export function ChatSidebar(p: Props) {
             );
           })}
         </ul>
+
+        <div className="mt-auto shrink-0 border-t border-os-hairline pt-2">
+          <button
+            type="button"
+            onClick={() => {
+              void fetch("/api/auth/logout", { method: "POST" })
+                .catch(() => {})
+                .then(() => {
+                  router.replace("/login");
+                  router.refresh();
+                });
+            }}
+            className="w-full rounded-lg px-2.5 py-2 text-left font-os-mono text-[11px] tracking-[0.08em] text-os-grey-2 transition-colors duration-250 hover:text-white"
+          >
+            LOG OUT
+          </button>
+        </div>
       </aside>
     </>
   );
