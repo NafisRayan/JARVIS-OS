@@ -38,7 +38,14 @@ function ViewPane({ id, active, children }: { id: OsView; active: boolean; child
 /** /os — Tools (WebGL grid + list), Chat, Data and Settings in one shell. */
 export function OsApp({ bootstrap }: { bootstrap: ChatBootstrap }) {
   const [view, setView] = useOsView();
-  const [soundOn, setSoundOn] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
+  // Sound is a product-wide preference shared with /basic via `jarvis-sound`
+  // (useVoiceOut's mute writes the same key). Restore the last choice; child
+  // hook effects have already run by the time this does, so the read is safe.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- persisted UI state, browser-only
+    setSoundOn(localStorage.getItem("jarvis-sound") !== "off");
+  }, []);
   const [toolsListOpen, setToolsListOpen] = useState(false);
   const [desktopSidebar, setDesktopSidebar] = useState(true);
   const chat = useOsChat(bootstrap, soundOn);
@@ -63,7 +70,15 @@ export function OsApp({ bootstrap }: { bootstrap: ChatBootstrap }) {
   const pickTile = useCallback((title: string) => openToolInChat(toolSeed(title)), [openToolInChat]);
   const pickRow = useCallback((t: Tool) => openToolInChat(t.seed), [openToolInChat]);
   const closeList = useCallback(() => setToolsListOpen(false), []);
-  const toggleSound = useCallback(() => setSoundOn((on) => !on), []);
+  const toggleSound = useCallback(() => {
+    setSoundOn((on) => {
+      const next = !on;
+      try {
+        localStorage.setItem("jarvis-sound", next ? "on" : "off");
+      } catch {}
+      return next;
+    });
+  }, []);
   const talk = useCallback(() => {
     // "Let's Talk": open chat listening; replies are spoken when SOUND is on.
     setView("chat");

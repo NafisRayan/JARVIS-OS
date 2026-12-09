@@ -7,6 +7,23 @@ export function useVoiceOut() {
   const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  // Sound on/off is one product-wide preference (`jarvis-sound`), shared with
+  // the /os SoundToggle. Restored on mount; changed only through `setSound`,
+  // which writes storage directly — no effect, so no mount-time clobber.
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- persisted UI state, browser-only
+      setMuted(localStorage.getItem("jarvis-sound") === "off");
+    } catch {}
+  }, []);
+
+  /** Flip sound on/off (true = spoken) and persist the choice. */
+  const setSound = useCallback((soundOn: boolean) => {
+    setMuted(!soundOn);
+    try {
+      localStorage.setItem("jarvis-sound", soundOn ? "on" : "off");
+    } catch {}
+  }, []);
   // Each speak/stop bumps the epoch; stale playback is discarded instead of
   // stacking on top of newer speech.
   const epochRef = useRef(0);
@@ -87,5 +104,5 @@ export function useVoiceOut() {
     [muted],
   );
 
-  return { speak, stop, muted, setMuted, speaking };
+  return { speak, stop, muted, setSound, speaking };
 }

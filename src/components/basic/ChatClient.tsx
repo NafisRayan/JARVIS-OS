@@ -347,7 +347,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const greetedRef = useRef(false);
-  const { speak, stop: stopSpeech, muted, setMuted, speaking } = useVoiceOut();
+  const { speak, stop: stopSpeech, muted, setSound, speaking } = useVoiceOut();
 
   const chat = useChat({
     id: "jarvis",
@@ -578,6 +578,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   // Recent, but the pill makes the wipe reversible for a few seconds.
   const [cleared, setCleared] = useState<UIMessage[] | null>(null);
   const clearTimer = useRef<number | undefined>(undefined);
+  const emptyMainRef = useRef<HTMLDivElement | null>(null);
   const clearTranscript = useCallback(() => {
     if (!messages.length) return;
     const prev = messages;
@@ -594,6 +595,12 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     if (cleared) setMessages(cleared);
   }, [cleared, setMessages]);
   useEffect(() => () => clearTimeout(clearTimer.current), []);
+  // The transcript and empty-state <main> share one DOM node (same element
+  // position in the JSX tree), so the transcript's scroll position survives
+  // the branch flip — start the empty state at the top.
+  useEffect(() => {
+    if (empty) emptyMainRef.current?.scrollTo(0, 0);
+  }, [empty]);
 
   // Live activity steps, derived from the AI SDK's streamed tool parts
   // (input-streaming/available = tool executing; output-available = finished).
@@ -921,17 +928,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       {sidebar}
 
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        {cleared && (
-          <div className="absolute inset-x-0 top-16 z-20 flex justify-center px-4">
-            <button
-              onClick={restoreCleared}
-              role="status"
-              className="menu-elevated flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-hover"
-            >
-              Transcript cleared <span className="font-semibold text-accent">— UNDO</span>
-            </button>
-          </div>
-        )}
         {/* Top bar: hamburger, model, compose — per mockups */}
         <header className="flex items-center justify-between px-4 py-3 md:px-6">
           <div className="flex items-center gap-2">
@@ -958,6 +954,14 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             </div>
           </div>
           <div className="flex items-center gap-1">
+            <button
+              onClick={() => setSound(muted)}
+              aria-pressed={!muted}
+              title={muted ? "Sound off — replies are text-only" : "Sound on — replies are spoken aloud"}
+              className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-surface-hover ${muted ? "text-muted" : "text-foreground"}`}
+            >
+              <Icon.Volume className="h-5 w-5" muted={muted} />
+            </button>
             {messages.length > 0 && (
               <button
                 onClick={shareChat}
@@ -983,11 +987,25 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             </Link>
           </div>
         </header>
+        {cleared && (
+          <div className="flex justify-center px-4 pt-2">
+            <button
+              onClick={restoreCleared}
+              role="status"
+              className="menu-elevated flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-hover"
+            >
+              Transcript cleared <span className="font-semibold text-accent">— UNDO</span>
+            </button>
+          </div>
+        )}
 
         {empty ? (
-          <main className="no-scrollbar relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pb-6 md:px-6 [&>*]:shrink-0">
+          <main
+            ref={emptyMainRef}
+            className="no-scrollbar relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pb-6 md:px-6 [&>*]:shrink-0"
+          >
             <section className="relative pt-10 md:pt-20 md:text-center">
-              <h2 className="max-w-sm text-[34px] font-extrabold leading-[1.15] tracking-tight text-foreground md:mx-auto md:text-[44px]">
+              <h2 className="max-w-md text-[34px] font-extrabold leading-[1.15] tracking-tight text-foreground md:mx-auto md:text-[44px]">
                 {greeting || "Good day"}, sir
               </h2>
               <p className="mt-2 text-base font-medium text-muted md:mx-auto">Ask anything — or start from a card below.</p>
@@ -1005,7 +1023,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               onPointerUp={toolDrag.onPointerUp}
               onPointerCancel={toolDrag.onPointerCancel}
               onClickCapture={toolDrag.onClickCapture}
-              className="no-scrollbar relative -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 cursor-grab select-none active:cursor-grabbing md:-mx-6 md:mt-8 md:scroll-px-6 md:justify-center-safe md:gap-4 md:px-6"
+              className="no-scrollbar relative -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 cursor-grab select-none active:cursor-grabbing md:-mx-6 md:mt-8 md:scroll-px-6 md:justify-center-safe md:gap-4 md:px-6 [mask-image:linear-gradient(to_right,transparent,black_32px,black_calc(100%-32px),transparent)]"
             >
               {TOOLS.map((t) => (
                 <button
@@ -1026,8 +1044,8 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   className="group flex h-36 w-40 shrink-0 snap-start flex-col justify-between rounded-3xl border border-border bg-surface p-4 text-left hover:bg-surface-hover disabled:opacity-50 md:h-44 md:w-56 md:p-5"
                 >
                   <span className="block text-lg font-bold leading-6 text-foreground md:text-xl md:leading-7">{t.title}</span>
-                  <span className="flex items-end justify-between gap-2">
-                    <span className="text-[13px] leading-4 text-muted md:text-sm md:leading-5">{t.subtitle}</span>
+                  <span className="flex items-end justify-between gap-3">
+                    <span className="min-w-0 flex-1 text-[13px] leading-4 text-muted md:text-sm md:leading-5">{t.subtitle}</span>
                     <Icon.ArrowUpRight className="h-5 w-5 shrink-0 text-muted group-hover:text-foreground" />
                   </span>
                 </button>
@@ -1500,7 +1518,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                setMuted(!muted);
+                setSound(muted);
               }}
               className={`flex h-14 w-14 items-center justify-center rounded-full border ${
                 muted
