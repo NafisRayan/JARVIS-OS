@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" font-family="monospace">
+  <rect width="800" height="480" fill="#0c0c10"/>
+  <text x="24" y="42" fill="#e8e8ee" font-size="26" font-weight="bold">Settings</text>
+
+  <!-- accordion rows: title + one-line live status, tap to expand -->
+  <rect x="24" y="60" width="752" height="52" rx="10" fill="#141419" stroke="#26262e"/>
+  <text x="40" y="82" fill="#d9d9df" font-size="13" font-weight="bold">AI provider</text>
+  <text x="40" y="99" fill="#6f6f78" font-size="11">openrouter · free</text>
+  <circle cx="748" cy="86" r="3" fill="#34d399"/>
+  <text x="762" y="90" fill="#34d399" font-size="11">ok</text>
+
+  <rect x="24" y="118" width="752" height="120" rx="10" fill="#18181f" stroke="#3a3a44"/>
+  <text x="40" y="140" fill="#d9d9df" font-size="13" font-weight="bold">Voice &amp; speech</text>
+  <text x="40" y="157" fill="#6f6f78" font-size="11">Daniel (British male) · cloud STT off</text>
+  <text x="700" y="90" fill="#6f6f78" font-size="16">▾</text>
+  <text x="40" y="182" fill="#8a8a92" font-size="11">TTS VOICE</text>
+  <rect x="40" y="190" width="720" height="22" rx="5" fill="#101015" stroke="#26262e"/>
+  <rect x="40" y="218" width="200" height="18" rx="9" fill="#26262e"/>
+  <text x="62" y="231" fill="#c9c9d1" font-size="10">STT KEY — ADD</text>
+
+  <rect x="24" y="244" width="752" height="52" rx="10" fill="#141419" stroke="#26262e"/>
+  <text x="40" y="266" fill="#d9d9df" font-size="13" font-weight="bold">News feeds</text>
+  <text x="40" y="283" fill="#6f6f78" font-size="11">3 feeds configured</text>
+  <text x="756" y="274" fill="#6f6f78" font-size="16">▸</text>
+
+  <rect x="24" y="302" width="752" height="52" rx="10" fill="#141419" stroke="#26262e"/>
+  <text x="40" y="324" fill="#d9d9df" font-size="13" font-weight="bold">Skills</text>
+  <text x="40" y="341" fill="#6f6f78" font-size="11">3 installed · algorithmic-art, daily-briefing, email-triage</text>
+  <text x="756" y="332" fill="#6f6f78" font-size="16">▸</text>
+
+  <rect x="24" y="360" width="752" height="52" rx="10" fill="#141419" stroke="#26262e"/>
+  <text x="40" y="382" fill="#d9d9df" font-size="13" font-weight="bold">Gmail</text>
+  <text x="40" y="399" fill="#6f6f78" font-size="11">requires GOOGLE_CLIENT_ID/SECRET env vars</text>
+  <circle cx="748" cy="386" r="3" fill="#f87171"/>
+  <text x="762" y="390" fill="#f87171" font-size="11">not set</text>
+
+  <rect x="24" y="418" width="752" height="52" rx="10" fill="#141419" stroke="#26262e" opacity="0.75"/>
+  <text x="40" y="440" fill="#d9d9df" font-size="13" font-weight="bold">Scheduled agents</text>
+  <text x="40" y="457" fill="#6f6f78" font-size="11">no agents yet</text>
+  <text x="756" y="448" fill="#6f6f78" font-size="16">▸</text>
+
+  <text x="24" y="472" fill="#6f6f78" font-size="10">one topic expanded at a time · every row shows live status without opening · fields autosave</text>
+</svg>

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" font-family="monospace">
+  <rect width="800" height="480" fill="#0c0c10"/>
+  <text x="24" y="42" fill="#e8e8ee" font-size="26" font-weight="bold">Settings</text>
+
+  <!-- left topic list -->
+  <rect x="24" y="60" width="220" height="400" rx="10" fill="#141419" stroke="#26262e"/>
+  <rect x="34" y="72" width="200" height="30" rx="8" fill="#e8e8ee"/>
+  <text x="46" y="91" fill="#111" font-size="12">AI provider</text>
+  <circle cx="216" cy="87" r="3" fill="#34d399"/>
+  <text x="46" y="122" fill="#c9c9d1" font-size="12">Voice</text>
+  <text x="46" y="150" fill="#c9c9d1" font-size="12">News feeds</text>
+  <text x="46" y="178" fill="#c9c9d1" font-size="12">Skills</text>
+  <text x="46" y="206" fill="#c9c9d1" font-size="12">Documents</text>
+  <text x="46" y="234" fill="#c9c9d1" font-size="12">Gmail</text>
+  <text x="46" y="262" fill="#c9c9d1" font-size="12">Telegram</text>
+  <text x="46" y="290" fill="#c9c9d1" font-size="12">Scheduled agents</text>
+  <text x="46" y="318" fill="#c9c9d1" font-size="12">Notifications</text>
+  <text x="46" y="346" fill="#c9c9d1" font-size="12">Usage &amp; backup</text>
+  <text x="46" y="374" fill="#c9c9d1" font-size="12">Webhooks</text>
+  <circle cx="216" cy="343" r="3" fill="#34d399"/>
+  <circle cx="216" cy="231" r="3" fill="#f87171"/>
+
+  <!-- right content pane: provider -->
+  <rect x="264" y="60" width="512" height="400" rx="10" fill="#141419" stroke="#26262e"/>
+  <text x="284" y="90" fill="#e8e8ee" font-size="16" font-weight="bold">AI provider</text>
+  <text x="284" y="112" fill="#6f6f78" font-size="11">saves automatically</text>
+  <text x="284" y="140" fill="#8a8a92" font-size="11">BASE URL</text>
+  <rect x="284" y="148" width="472" height="22" rx="5" fill="#101015" stroke="#26262e"/>
+  <text x="294" y="163" fill="#c9c9d1" font-size="11">https://openrouter.ai/api/v1</text>
+  <text x="284" y="188" fill="#8a8a92" font-size="11">API KEY</text>
+  <rect x="284" y="196" width="472" height="22" rx="5" fill="#101015" stroke="#26262e"/>
+  <text x="284" y="236" fill="#8a8a92" font-size="11">MODEL</text>
+  <rect x="284" y="244" width="300" height="22" rx="5" fill="#101015" stroke="#26262e"/>
+  <rect x="596" y="244" width="160" height="22" rx="11" fill="#e8e8ee"/>
+  <text x="620" y="259" fill="#111" font-size="10">FETCH /MODELS</text>
+  <text x="284" y="286" fill="#8a8a92" font-size="11">CAPABILITIES</text>
+  <rect x="284" y="296" width="14" height="14" rx="3" fill="#34d399"/>
+  <text x="306" y="307" fill="#c9c9d1" font-size="11">vision</text>
+  <rect x="360" y="296" width="14" height="14" rx="3" fill="#34d399"/>
+  <text x="382" y="307" fill="#c9c9d1" font-size="11">tools</text>
+  <rect x="436" y="296" width="14" height="14" rx="3" fill="#26262e"/>
+  <text x="458" y="307" fill="#c9c9d1" font-size="11">code execution</text>
+  <text x="284" y="344" fill="#6f6f78" font-size="11">status: connected · openrouter/free active</text>
+  <rect x="284" y="416" width="140" height="26" rx="13" fill="#26262e"/>
+  <text x="304" y="433" fill="#c9c9d1" font-size="11">Test connection</text>
+  <text x="264" y="478" fill="#6f6f78" font-size="10">mobile: topic list collapses to a horizontal chip strip</text>
+</svg>
