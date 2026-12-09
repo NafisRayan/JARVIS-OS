@@ -237,7 +237,7 @@ export function ScheduledAgentsSection() {
                   <div className="min-w-0 flex-1 basis-[200px]">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span className="text-[16px] font-medium break-words">{t.name}</span>
-                      <span className="rounded-full bg-os-tag px-2.5 pt-0.5 pb-[3px] font-os-mono text-[10px] tracking-[0.05em] text-[#e8e8e8]">
+                      <span className="rounded-full bg-os-tag px-2.5 pt-0.5 pb-[3px] font-os-mono text-[10px] tracking-[0.05em] text-os-soft">
                         {t.kind.toUpperCase()}
                       </span>
                     </div>

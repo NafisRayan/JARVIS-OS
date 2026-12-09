@@ -38,8 +38,20 @@ export function ChatView({ chat, initialModel, storageError, soundOn, onToggleSo
         onOpen={chat.openSession}
       />
 
-      <div className="flex h-full min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2.5 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-1 font-os-mono text-xs tracking-[0.08em] text-[#dcdcdc] lg:px-11 lg:pt-[26px] lg:pb-2">
+      <div className="relative flex h-full min-w-0 flex-1 flex-col">
+        {chat.cleared && (
+          <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex justify-center px-4">
+            <button
+              type="button"
+              onClick={chat.restoreCleared}
+              role="status"
+              className="menu-elevated pointer-events-auto flex items-center gap-3 rounded-full border border-os-hairline bg-os-panel px-4 py-2 font-os-mono text-[11px] tracking-[0.08em] text-os-soft transition-colors duration-250 ease-os hover:border-white hover:text-white"
+            >
+              TRANSCRIPT CLEARED <span className="text-white">— UNDO</span>
+            </button>
+          </div>
+        )}
+        <header className="flex items-center gap-2.5 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-1 font-os-mono text-xs tracking-[0.08em] text-os-soft lg:px-11 lg:pt-[26px] lg:pb-2">
           <button
             type="button"
             onClick={() => {

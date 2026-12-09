@@ -9,8 +9,21 @@ import { FlashLine, IconButton, ListBody, PrimaryButton, formClass, rowClass } f
 
 export function TodosSection({ active }: { active: boolean }) {
   const { state, loading, reload, retry } = useList<Todo>("/api/data/todos", "todos", active);
-  const { busy, flash, run } = useAction(reload);
+  const { busy, flash, setFlash, run } = useAction(reload);
   const [text, setText] = useState("");
+
+  /** Undo a delete by recreating the item (new id, same content + done state). */
+  const undoDelete = (t: Todo) => () => {
+    void (async () => {
+      const res = await request<{ id: number }>("/api/data/todos", jsonBody("POST", { text: t.text }));
+      if (!res.ok) {
+        setFlash({ tone: "error", text: "Failed to restore to-do" });
+        return;
+      }
+      if (t.done) await request("/api/data/todos", jsonBody("PATCH", { id: res.data.id, done: true }));
+      await reload();
+    })();
+  };
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -46,7 +59,15 @@ export function TodosSection({ active }: { active: boolean }) {
               <IconButton
                 label={`Delete to-do: ${t.text}`}
                 disabled={busy}
-                onClick={() => void run(request(`/api/data/todos?id=${t.id}`, deleteInit), "To-do deleted", "Failed to delete to-do")}
+                onClick={() =>
+                  void run(
+                    request(`/api/data/todos?id=${t.id}`, deleteInit),
+                    "To-do deleted",
+                    "Failed to delete to-do",
+                    false,
+                    undoDelete(t),
+                  )
+                }
               >
                 <Trash2 aria-hidden className="size-4" />
               </IconButton>

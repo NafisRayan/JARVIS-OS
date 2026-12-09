@@ -26,7 +26,6 @@ export default function LoginPage() {
       setError("Wrong passphrase, sir.");
     }
   }
-
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
       <form
@@ -47,14 +46,14 @@ export default function LoginPage() {
           className="w-full rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-foreground"
         />
         {error && (
-          <p role="alert" className="text-sm font-medium text-foreground">
+          <p role="alert" className="text-sm font-medium text-danger">
             ✕ {error}
           </p>
         )}
         <button
           type="submit"
           disabled={busy || !passphrase}
-          className="grad-brand w-full rounded-full py-3 text-sm font-medium text-white hover:opacity-90"
+          className="grad-brand-deep w-full rounded-full py-3 text-sm font-medium text-white hover:opacity-90"
         >
           {busy ? "Verifying…" : "Enter"}
         </button>

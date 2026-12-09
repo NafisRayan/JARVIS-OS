@@ -71,7 +71,7 @@ function CopyButton({ text }: { text: string }) {
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" className="my-3.5 self-start rounded-full bg-os-tag px-[18px] py-2.5 font-os-mono text-[11px] text-[#e8e8e8]">
+    <p role="alert" className="my-3.5 self-start rounded-full bg-os-tag px-[18px] py-2.5 font-os-mono text-[11px] text-os-soft">
       {children}
     </p>
   );
@@ -84,8 +84,10 @@ export function MessageList(p: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastMessage = p.messages.at(-1);
 
+  // Follow the tail: instant jump when the transcript changes (session load,
+  // new message), smooth follow while a reply streams.
   useEffect(() => {
-    if (p.streaming) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    bottomRef.current?.scrollIntoView({ behavior: p.streaming ? "smooth" : "auto", block: "end" });
   }, [p.streaming, lastMessage]);
 
   return (
@@ -129,7 +131,7 @@ export function MessageList(p: Props) {
                       key={i}
                       className={cn(
                         "rounded-full px-2.5 pt-1 pb-[5px] font-os-mono text-[10px] tracking-[0.05em] whitespace-nowrap",
-                        c.running ? "bg-white text-os-ink" : "bg-os-tag text-[#e8e8e8]",
+                        c.running ? "bg-white text-os-ink" : "bg-os-tag text-os-soft",
                       )}
                     >
                       {c.label}
@@ -173,7 +175,7 @@ export function MessageList(p: Props) {
                   className="flex w-full items-center justify-between gap-4 border-b border-white/10 py-3 text-left text-base font-medium tracking-[-0.015em] transition-colors duration-250 hover:bg-white/[0.045] sm:text-[17px]"
                 >
                   {f}
-                  <ArrowRight aria-hidden className="size-5 shrink-0 text-[#cfcfcf]" />
+                  <ArrowRight aria-hidden className="size-5 shrink-0 text-os-soft" />
                 </button>
               </li>
             ))}

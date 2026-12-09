@@ -69,7 +69,7 @@ export function TextArea({ className, ...props }: ComponentProps<"textarea">) {
 /** Error pill, same look as the chat transcript's notices. */
 export function Notice({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="rounded-[20px] bg-os-tag px-[18px] py-2.5 font-os-mono text-[11px] break-words text-[#e8e8e8]">
+    <p role="alert" className="rounded-[20px] bg-os-tag px-[18px] py-2.5 font-os-mono text-[11px] break-words text-os-soft">
       {children}
     </p>
   );
@@ -77,7 +77,7 @@ export function Notice({ children }: { children: ReactNode }) {
 
 export function Tag({ children }: { children: ReactNode }) {
   return (
-    <span className="rounded-full bg-os-tag px-2.5 pt-1 pb-[5px] font-os-mono text-[10px] tracking-[0.05em] whitespace-nowrap text-[#e8e8e8]">
+    <span className="rounded-full bg-os-tag px-2.5 pt-1 pb-[5px] font-os-mono text-[10px] tracking-[0.05em] whitespace-nowrap text-os-soft">
       {children}
     </span>
   );
@@ -92,7 +92,8 @@ export function Description({ children }: { children: ReactNode }) {
   return <p className="-mt-3 mb-5 text-sm leading-relaxed text-os-grey-2">{children}</p>;
 }
 
-/** Result of the last action in a section: status text or an error pill. */
+/** Result of the last action in a section: status text (with optional UNDO)
+ * or an error pill. */
 export function FlashLine({ flash }: { flash: Flash }) {
   if (!flash) return null;
   if (flash.tone === "error") {
@@ -103,8 +104,17 @@ export function FlashLine({ flash }: { flash: Flash }) {
     );
   }
   return (
-    <p role="status" className="mt-4 font-os-mono text-[11px] tracking-[0.05em] break-words text-os-soft">
-      {flash.text.toUpperCase()}
+    <p role="status" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-os-mono text-[11px] tracking-[0.05em] break-words text-os-soft">
+      <span>{flash.text.toUpperCase()}</span>
+      {flash.undo && (
+        <button
+          type="button"
+          onClick={flash.undo}
+          className="rounded-full border border-os-hairline px-3 py-1 tracking-[0.08em] text-os-soft transition-colors duration-250 ease-os hover:border-white hover:text-white"
+        >
+          UNDO
+        </button>
+      )}
     </p>
   );
 }

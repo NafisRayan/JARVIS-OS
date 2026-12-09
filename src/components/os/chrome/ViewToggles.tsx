@@ -35,7 +35,7 @@ export function ViewToggles({ visible, listOpen, onShowGrid, onShowList }: Props
         onClick={onShowGrid}
         aria-pressed={!listOpen}
         aria-label="Grid view"
-        className={cn(btn, listOpen ? "text-[#c7c7c7]" : "text-os-ink")}
+        className={cn(btn, listOpen ? "text-os-grey" : "text-os-ink")}
       >
         <LayoutGrid className="size-4 sm:size-5" />
       </button>
@@ -44,7 +44,7 @@ export function ViewToggles({ visible, listOpen, onShowGrid, onShowList }: Props
         onClick={onShowList}
         aria-pressed={listOpen}
         aria-label="List view"
-        className={cn(btn, listOpen ? "text-os-ink" : "text-[#c7c7c7] hover:text-white")}
+        className={cn(btn, listOpen ? "text-os-ink" : "text-os-grey hover:text-white")}
       >
         <List className="size-4 sm:size-5" />
       </button>

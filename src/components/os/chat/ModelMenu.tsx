@@ -84,7 +84,7 @@ export function ModelMenu({ model, onChange, onError }: Props) {
       </button>
 
       {open && (
-        <div className="absolute top-[calc(100%+10px)] left-0 z-80 w-[min(480px,calc(100vw-32px))] rounded-[18px] border border-os-hairline bg-[#161616]/90 p-2 shadow-[0_24px_70px_rgba(0,0,0,0.55)] backdrop-blur-[14px]">
+        <div className="absolute top-[calc(100%+10px)] left-0 z-80 w-[min(480px,calc(100vw-32px))] rounded-[18px] border border-os-hairline bg-os-panel/90 p-2 shadow-[0_24px_70px_rgba(0,0,0,0.55)] backdrop-blur-[14px]">
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -92,7 +92,7 @@ export function ModelMenu({ model, onChange, onError }: Props) {
             aria-label="Search models"
             autoComplete="off"
             autoFocus
-            className="mx-3 my-1.5 w-[calc(100%-24px)] border-b border-os-hairline bg-transparent px-1.5 py-2.5 font-os-mono text-base tracking-[0.05em] text-white outline-none placeholder:text-[#5a5a5a] sm:mx-[22px] sm:w-[calc(100%-44px)] sm:text-[13px]"
+            className="mx-3 my-1.5 w-[calc(100%-24px)] border-b border-os-hairline bg-transparent px-1.5 py-2.5 font-os-mono text-base tracking-[0.05em] text-white outline-none placeholder:text-os-grey sm:mx-[22px] sm:w-[calc(100%-44px)] sm:text-[13px]"
           />
           <div role="listbox" aria-label="Models" className="mt-1 max-h-[300px] overflow-y-auto px-3 pb-3 os-scrollbar sm:px-[22px]">
             {loading && <p className={cn(item, "text-os-grey")}>LOADING…</p>}

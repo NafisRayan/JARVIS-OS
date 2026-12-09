@@ -89,7 +89,7 @@ export function ChatSidebar(p: Props) {
                   onClick={pickAndClose(() => p.onOpen(s))}
                   className={cn(
                     "w-full truncate rounded-lg px-2.5 py-[9px] text-left text-[15px] transition-colors duration-200",
-                    active ? "bg-white/10 text-white" : "text-[#e3e3e3] hover:bg-white/[0.06]",
+                    active ? "bg-white/10 text-white" : "text-os-soft hover:bg-white/[0.06]",
                   )}
                 >
                   {s.title || "Untitled"}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, LogOut } from "lucide-react";
@@ -73,21 +73,18 @@ const GROUPS = [
   { id: "set-system", label: "SYSTEM" },
 ] as const;
 
-/** A labelled band of cards: mono index + title + save-scope hint, hairline rule,
- * one-line blurb. Groups stack full-width so card rows never leave holes. */
+/** A labelled band of cards: mono index + title + hairline rule + one-line blurb. */
 function Group({
   id,
   index,
   title,
   blurb,
-  hint,
   children,
 }: {
   id: string;
   index: string;
   title: string;
   blurb: string;
-  hint?: string;
   children: ReactNode;
 }) {
   return (
@@ -98,9 +95,6 @@ function Group({
       <div className="mb-6 flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
         <span className="font-os-mono text-[11px] tracking-[0.2em] text-os-grey">{index}</span>
         <h2 className="text-[15px] font-medium uppercase tracking-[0.08em]">{title}</h2>
-        {hint && (
-          <span className="ml-auto font-os-mono text-[10px] tracking-[0.1em] text-os-grey">{hint}</span>
-        )}
         <p className="w-full text-[13px] leading-relaxed text-os-grey-2">{blurb}</p>
       </div>
       {children}
@@ -146,6 +140,7 @@ export function SettingsView({ active }: { active: boolean }) {
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
   const [fetching, setFetching] = useState(false);
+  const flushRef = useRef(() => {});
 
   const shouldLoad = active && load.state === "idle";
   useEffect(() => {
@@ -172,32 +167,75 @@ export function SettingsView({ active }: { active: boolean }) {
   }, [shouldLoad]);
 
   const form = load.state === "ready" ? load.form : null;
-  const set = <K extends keyof Form>(k: K, v: Form[K]) =>
-    setLoad((l) => (l.state === "ready" ? { ...l, form: { ...l.form, [k]: v } } : l));
+  const dirtyRef = useRef<Set<keyof Form>>(new Set());
+  const saveTimer = useRef<number | undefined>(undefined);
+  const statusTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => {
+    clearTimeout(saveTimer.current);
+    clearTimeout(statusTimer.current);
+  }, []);
 
-  async function save() {
-    if (!form) return;
+  const note = useCallback((text: string, sticky = false) => {
+    setStatus(text);
+    clearTimeout(statusTimer.current);
+    if (!sticky) statusTimer.current = window.setTimeout(() => setStatus(""), 4000);
+  }, []);
+
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => {
+    setLoad((l) => (l.state === "ready" ? { ...l, form: { ...l.form, [k]: v } } : l));
+    dirtyRef.current.add(k);
+    clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => void flushRef.current(), 700);
+  };
+
+  /** PUTs only the changed fields; empty key fields are skipped (they'd wipe the
+   * stored secret). Server truth is merged back for fields not edited since. */
+  const flush = useCallback(async () => {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = undefined;
+    if (!dirtyRef.current.size) return;
+    const patch: Record<string, unknown> = {};
+    for (const k of dirtyRef.current) {
+      const v = form?.[k];
+      if ((k === "apiKey" || k === "sttApiKey") && !v) continue;
+      patch[k] = v;
+    }
+    dirtyRef.current.clear();
+    if (!Object.keys(patch).length) return;
     setSaving(true);
-    setStatus("");
     try {
       const res = await fetch("/api/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(patch),
       });
-      if (res.ok) {
-        const saved = toForm((await res.json()) as PublicSettings);
-        setLoad((l) => (l.state === "ready" ? { ...l, form: saved } : l));
-        setStatus("Saved");
-      } else {
-        setStatus(`Save failed (${res.status})`);
+      if (!res.ok) {
+        note(`Save failed (${res.status}) — retype the change`, true);
+        return;
       }
+      const saved = toForm((await res.json()) as PublicSettings);
+      const keys = Object.keys(patch) as (keyof Form)[];
+      setLoad((l) => {
+        if (l.state !== "ready") return l;
+        const merged: Form = { ...l.form };
+        for (const k of keys) {
+          if (dirtyRef.current.has(k)) continue; // user typed again mid-request
+          (merged as Record<string, unknown>)[k] = saved[k];
+        }
+        merged.apiKeySet = saved.apiKeySet;
+        merged.sttApiKeySet = saved.sttApiKeySet;
+        return { ...l, form: merged };
+      });
+      note("Saved");
     } catch {
-      setStatus("Save failed — network error");
+      note("Save failed — network error", true);
     } finally {
       setSaving(false);
     }
-  }
+  }, [form, note]);
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
 
   async function fetchModels() {
     if (!form) return;
@@ -212,12 +250,12 @@ export function SettingsView({ active }: { active: boolean }) {
       const json = (await res.json()) as { models?: string[]; error?: string };
       if (res.ok && json.models) {
         setModels(json.models);
-        setStatus(`${json.models.length} models found`);
+        note(`${json.models.length} models found`);
       } else {
-        setStatus(json.error ?? "Failed to list models");
+        note(json.error ?? "Failed to list models", true);
       }
     } catch {
-      setStatus("Failed to list models");
+      note("Failed to list models", true);
     } finally {
       setFetching(false);
     }
@@ -231,9 +269,9 @@ export function SettingsView({ active }: { active: boolean }) {
     }).catch(() => null);
     if (res?.ok) {
       set("model", m);
-      setStatus(`Model set: ${m}`);
+      note(`Model set: ${m}`);
     } else {
-      setStatus("Model change failed");
+      note("Model change failed", true);
     }
   }
 
@@ -287,12 +325,12 @@ export function SettingsView({ active }: { active: boolean }) {
       ref={scrollerRef}
       className={cn(
         "h-full overflow-y-auto px-5 pt-[max(32px,env(safe-area-inset-top))] no-scrollbar sm:px-11 md:pt-10",
-        "pb-[calc(190px+env(safe-area-inset-bottom))] md:pb-[110px]",
+        "pb-[calc(120px+env(safe-area-inset-bottom))] md:pb-20",
         active && "motion-safe:animate-os-fade-in",
       )}
     >
       <header className="mb-8 md:mb-11 md:pr-[440px]">
-        <span className="mb-3.5 block font-os-mono text-[11px] tracking-widest text-[#cfcfcf]">SYSTEM</span>
+        <span className="mb-3.5 block font-os-mono text-[11px] tracking-widest text-os-soft">SYSTEM</span>
         <h1 className="text-[clamp(36px,5vw,72px)] leading-[0.94] font-medium tracking-[-0.028em] uppercase">Settings</h1>
         <nav aria-label="More" className="mt-6 flex flex-wrap gap-2">
           <Link href="#/data" className={link}>
@@ -320,8 +358,7 @@ export function SettingsView({ active }: { active: boolean }) {
               id="set-model"
               index="01"
               title="Model"
-              hint="SAVED WITH SAVE SETTINGS"
-              blurb="Provider, models, voice and generation context. Applied together when you save."
+              blurb="Provider, models, voice and generation context. Changes save automatically."
             >
               <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
                 <Card title="AI provider">
@@ -347,7 +384,7 @@ export function SettingsView({ active }: { active: boolean }) {
                 type="button"
                 onClick={() => void fetchModels()}
                 disabled={fetching}
-                className="rounded-full bg-[#efefef] px-4 py-[9px] font-os-mono text-[11px] font-semibold tracking-[0.04em] text-[#111] transition-transform duration-250 ease-os enabled:hover:scale-105 disabled:opacity-50"
+                className="rounded-full bg-white px-4 py-[9px] font-os-mono text-[11px] font-semibold tracking-[0.04em] text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-105 disabled:opacity-50"
               >
                 {fetching ? "FETCHING…" : "FETCH /MODELS"}
               </button>
@@ -460,8 +497,7 @@ export function SettingsView({ active }: { active: boolean }) {
               id="set-knowledge"
               index="02"
               title="Knowledge"
-              hint="SAVES INSTANTLY"
-              blurb="What JARVIS can read, install and search."
+              blurb="What JARVIS can read, install and search. Each card saves on its own action."
             >
               <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
                 <div className="grid grid-cols-1 items-start gap-5">
@@ -476,8 +512,7 @@ export function SettingsView({ active }: { active: boolean }) {
               id="set-channels"
               index="03"
               title="Channels"
-              hint="SAVES INSTANTLY"
-              blurb="Other doors to JARVIS: email and Telegram."
+              blurb="Other doors to JARVIS: email and Telegram. Each card saves on its own action."
             >
               <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
                 <GmailSection />
@@ -489,8 +524,7 @@ export function SettingsView({ active }: { active: boolean }) {
               id="set-automation"
               index="04"
               title="Automation"
-              hint="SAVES INSTANTLY"
-              blurb="Scheduled agents, push notifications and inbound webhooks."
+              blurb="Scheduled agents, push notifications and inbound webhooks. Each card saves on its own action."
             >
               <div className="grid grid-cols-1 items-start gap-5">
                 <ScheduledAgentsSection />
@@ -511,21 +545,14 @@ export function SettingsView({ active }: { active: boolean }) {
         </>
       )}
 
-      {form && (
-        <div className="fixed inset-x-4 bottom-[calc(92px+env(safe-area-inset-bottom))] z-40 flex flex-col-reverse items-stretch gap-2 sm:bottom-[calc(112px+env(safe-area-inset-bottom))] md:inset-x-auto md:right-11 md:bottom-6 md:flex-row md:items-center md:gap-[26px]">
-          {status && (
-            <span role="status" className="text-center font-os-mono text-[11px] tracking-[0.05em] text-os-soft md:text-left">
-              {status}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={saving}
-            className="rounded-full bg-white px-11 py-4 text-base font-medium text-os-ink shadow-[0_12px_40px_rgba(0,0,0,0.5)] transition-transform duration-250 ease-os enabled:hover:scale-[1.04] disabled:opacity-50 md:py-5 md:text-[17px]"
+      {(status || saving) && (
+        <div className="pointer-events-none fixed inset-x-4 bottom-[calc(92px+env(safe-area-inset-bottom))] z-40 flex justify-center sm:bottom-[calc(112px+env(safe-area-inset-bottom))] md:inset-x-auto md:right-11 md:bottom-8 md:justify-end">
+          <span
+            role="status"
+            className="rounded-full border border-os-hairline bg-os-panel px-4 py-2 font-os-mono text-[11px] tracking-[0.08em] text-os-soft"
           >
-            {saving ? "SAVING…" : "SAVE SETTINGS"}
-          </button>
+            {saving ? "SAVING…" : status}
+          </span>
         </div>
       )}
     </div>

@@ -15,6 +15,7 @@
   --input: #16161c;
   --accent: #ec4899;          /* brand pink */
   --accent-hover: #f472b6;    /* hover */
+  --accent-deep: #db2777;     /* AA-safe pink under white text (≥4.5:1) */
   --accent-soft: #ffd7ee;     /* tonal container */
   --on-accent-soft: #4a0e2e;
   --link: #f0abfc;            /* pink links/focus */
@@ -22,6 +23,8 @@
   --danger: #f87171;
   --warning: #fbbf24;
   --grad-brand: linear-gradient(135deg, #ff8ae0 0%, #ec4899 45%, #a855f7 100%);
+  /* Decorative gradient (orbs, halos). Not safe for white text. */
+  --grad-brand-deep: linear-gradient(135deg, #db2777 0%, #c026d3 50%, #7c3aed 100%); /* AA-safe under white text */
   --glow: 0 10px 40px -12px rgba(236, 72, 153, 0.5);
 }
 
@@ -35,6 +38,7 @@
   --color-input: var(--input);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-deep: var(--accent-deep);
   --color-accent-soft: var(--accent-soft);
   --color-on-accent-soft: var(--on-accent-soft);
   --color-link: var(--link);
@@ -71,8 +75,9 @@
   --color-os-chrome-hover: rgb(70 70 70 / 0.85);
   --color-os-pill: rgb(255 255 255 / 0.16);
   --color-os-hairline: rgb(255 255 255 / 0.14);
-  --color-os-grey: #6f6f6f;
-  --color-os-grey-2: #9a9a9a;
+  /* #8a8a8a keeps ≥4.5:1 on #030303 at the 10–13px mono sizes this token serves. */
+  --color-os-grey: #8a8a8a;
+  --color-os-grey-2: #a8a8a8;
   --color-os-soft: #d9d9d9;
   --color-os-ink: #0d0d0d;
 
@@ -132,12 +137,6 @@
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
-@utility text-greeting {
-  font-size: 36px;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
 @utility text-body {
   font-size: 16px;
   font-weight: 400;
@@ -187,12 +186,8 @@ body {
 @utility grad-brand {
   background-image: var(--grad-brand);
 }
-
-/* Frosted panel: subtle white lift + blur over the near-black canvas. */
-@utility glass {
-  background-color: rgb(255 255 255 / 0.04);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+@utility grad-brand-deep {
+  background-image: var(--grad-brand-deep);
 }
 
 /* Horizontal/vertical scrollers: scrollable but chrome-less. */
@@ -201,13 +196,6 @@ body {
   &::-webkit-scrollbar {
     display: none;
   }
-}
-
-/* Home hero: two soft radial blobs bleeding from the top of the screen. */
-@utility hero-aurora {
-  background:
-    radial-gradient(55% 65% at 28% 18%, rgb(236 72 153 / 0.32), transparent 70%),
-    radial-gradient(50% 55% at 82% 55%, rgb(168 85 247 / 0.26), transparent 72%);
 }
 
 /* ---- Voice orb: halo + gradient sphere, breathing when idle ---- */

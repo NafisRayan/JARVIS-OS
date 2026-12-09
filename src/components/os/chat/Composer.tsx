@@ -36,7 +36,7 @@ export function Composer({ chat, clearNav }: Props) {
   const submit = () => {
     if (canSend) chat.send(chat.input, chat.image);
   };
-  const pill = "flex items-center gap-1.5 rounded-full border border-os-hairline font-os-mono text-[11px] tracking-[0.08em] text-[#dcdcdc] transition-colors duration-250 hover:border-white hover:text-white";
+  const pill = "flex items-center gap-1.5 rounded-full border border-os-hairline font-os-mono text-[11px] tracking-[0.08em] text-os-soft transition-colors duration-250 hover:border-white hover:text-white";
 
   return (
     <form
@@ -79,7 +79,7 @@ export function Composer({ chat, clearNav }: Props) {
         }}
         placeholder={voice.listening ? "LISTENING…" : "Type a directive"}
         aria-label="Message"
-        className="max-h-[180px] w-full resize-none bg-transparent text-xl leading-[1.2] font-medium tracking-[-0.02em] text-white caret-white outline-none placeholder:text-[#4a4a4a] sm:text-[clamp(22px,2.2vw,34px)]"
+        className="max-h-[180px] w-full resize-none bg-transparent text-xl leading-[1.2] font-medium tracking-[-0.02em] text-white caret-white outline-none placeholder:text-os-grey sm:text-[clamp(22px,2.2vw,34px)]"
       />
 
       <div className="flex items-center gap-2 sm:gap-[18px]">

@@ -8,10 +8,10 @@ const CLOCKS = [
   { city: "AUCKLAND, NZ", tz: "Pacific/Auckland", dim: true },
 ] as const;
 
-// Re-render once per minute boundary; the snapshot is the current minute so
-// React skips renders inside the same minute.
+// Poll every 10s so the minute snapshot flips at most 10s late; the snapshot
+// is the current minute so React skips renders inside the same minute.
 function subscribe(onChange: () => void) {
-  const id = setInterval(onChange, 1000);
+  const id = setInterval(onChange, 10_000);
   return () => clearInterval(id);
 }
 const currentMinute = () => Math.floor(Date.now() / 60_000);
@@ -21,10 +21,11 @@ function time(tz: string, now: Date) {
 }
 
 function gmtOffset(tz: string, now: Date) {
-  const local = new Date(now.toLocaleString("en-US", { timeZone: tz }));
-  const utc = new Date(now.toLocaleString("en-US", { timeZone: "UTC" }));
-  const hrs = Math.round((local.getTime() - utc.getTime()) / 36e5);
-  return `GMT${hrs >= 0 ? "+" : ""}${hrs}`;
+  // "shortOffset" renders half/quarter-hour zones correctly ("GMT+5:30").
+  const offset = new Intl.DateTimeFormat("en-GB", { timeZone: tz, timeZoneName: "shortOffset" })
+    .formatToParts(now)
+    .find((p) => p.type === "timeZoneName")?.value;
+  return offset ?? "";
 }
 
 export function Clocks({ className }: { className?: string }) {

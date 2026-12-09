@@ -12,6 +12,15 @@ export function EventsSection({ active }: { active: boolean }) {
   const [title, setTitle] = useState("");
   const [start, setStart] = useState("");
 
+  /** Undo a delete by recreating the event (same title/time/notes). */
+  const undoDelete = (ev: CalendarEvent) => () => {
+    void (async () => {
+      const res = await request("/api/data/events", jsonBody("POST", { title: ev.title, startAt: ev.startAt, notes: ev.notes }));
+      if (!res.ok) setFlash({ tone: "error", text: "Failed to restore event" });
+      else await reload();
+    })();
+  };
+
   async function add(e: FormEvent) {
     e.preventDefault();
     const startDate = new Date(start);
@@ -45,7 +54,15 @@ export function EventsSection({ active }: { active: boolean }) {
               <IconButton
                 label={`Delete event: ${ev.title}`}
                 disabled={busy}
-                onClick={() => void run(request(`/api/data/events?id=${ev.id}`, deleteInit), "Event removed", "Failed to remove event")}
+                onClick={() =>
+                  void run(
+                    request(`/api/data/events?id=${ev.id}`, deleteInit),
+                    "Event removed",
+                    "Failed to remove event",
+                    false,
+                    undoDelete(ev),
+                  )
+                }
               >
                 <Trash2 aria-hidden className="size-4" />
               </IconButton>
@@ -60,7 +77,7 @@ export function EventsSection({ active }: { active: boolean }) {
         </Field>
         <div className="mt-[22px] flex flex-col gap-2 sm:flex-row sm:items-end">
           <label className="block min-w-0 flex-1">
-            <span className="mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-[#cfcfcf]">STARTS</span>
+            <span className="mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-os-soft">STARTS</span>
             <TextInput type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} className="[color-scheme:dark]" />
           </label>
           <PrimaryButton type="submit" disabled={busy} className="min-h-12 sm:min-h-[50px]">

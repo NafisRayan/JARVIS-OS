@@ -16,7 +16,7 @@ export function Card({ title, children, className }: { title: string; children: 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="mt-[22px] block first-of-type:mt-0">
-      <span className="mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-[#cfcfcf]">{label}</span>
+      <span className="mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-os-soft">{label}</span>
       {children}
     </label>
   );
@@ -119,5 +119,5 @@ export function List({ children, className }: { children: ReactNode; className?:
 
 /** Mono uppercase sub-heading inside a card. */
 export function SubLabel({ children }: { children: ReactNode }) {
-  return <span className="mt-6 mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-[#cfcfcf]">{children}</span>;
+  return <span className="mt-6 mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-os-soft">{children}</span>;
 }

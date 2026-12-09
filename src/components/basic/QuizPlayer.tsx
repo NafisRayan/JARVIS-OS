@@ -68,7 +68,7 @@ export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
         </p>
         <button
           onClick={restart}
-          className="rounded-full bg-accent px-6 py-2.5 text-sm font-medium text-white hover:bg-accent-hover"
+          className="rounded-full bg-accent-deep px-6 py-2.5 text-sm font-medium text-white hover:opacity-90"
         >
           Try again
         </button>
@@ -160,7 +160,7 @@ export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
         <button
           onClick={next}
           disabled={!answered}
-          className="flex-1 rounded-full bg-accent py-3 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-40"
+          className="flex-1 rounded-full bg-accent-deep py-3 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40"
         >
           {index + 1 >= quiz.questions.length ? "Finish" : "Next"}
         </button>

@@ -99,10 +99,26 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   });
   const voice = useVoiceInput((text) => sendRef.current(text, imageRef.current), { cloudStt: bootstrap.cloudStt });
 
+  // Transcript-clear with a short undo window (matches /basic's New chat).
+  const [cleared, setCleared] = useState<UIMessage[] | null>(null);
+  const clearTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => clearTimeout(clearTimer.current), []);
+
   const newSession = useCallback(() => {
+    if (messages.length) {
+      setCleared(messages);
+      clearTimeout(clearTimer.current);
+      clearTimer.current = window.setTimeout(() => setCleared(null), 6000);
+    }
     setMessages([]);
     resetTransient();
-  }, [setMessages, resetTransient]);
+  }, [messages, setMessages, resetTransient]);
+
+  const restoreCleared = useCallback(() => {
+    clearTimeout(clearTimer.current);
+    setCleared(null);
+    if (cleared) setMessages(cleared);
+  }, [cleared, setMessages]);
 
   const openSession = useCallback(
     (s: ChatSession) => {
@@ -138,6 +154,8 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     followups,
     sessions,
     activeSessionId,
+    cleared,
+    restoreCleared,
     newSession,
     openSession,
     readAloud,
