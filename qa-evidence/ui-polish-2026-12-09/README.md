@@ -23,6 +23,8 @@ Captured live, logged in, real data; settings/todo state restored after each sho
 | basic-settings-drawer.png | /basic mobile: topics drawer (chat-sidebar pattern) replacing the chip strip | this wave |
 | os-settings-two-pane.png | /os settings: same two-pane layout — mono section sidebar + one group at a time | this wave |
 | basic-data-reuse.png | /basic data now renders the /os sections (UNDO, status states) — 558-line clone deleted | this wave |
+| basic-sidebar-os-link.png | /basic sidebar: new OS UI ↗ row above My data | this wave |
+| os-sidebar-logout.png | /os chat sidebar: new LOG OUT row at the bottom | this wave |
 | basic-data.png | /basic My data page | 00560f7 |
 | basic-voice-onboarding.png | Voice onboarding: decorative gradient dots (brand gradient kept) | 00560f7 |
 | basic-voice-picker.png | Voice picker: deep-gradient Confirm CTA | 00560f7 |
