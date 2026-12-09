@@ -20,6 +20,8 @@ Captured live, logged in, real data; settings/todo state restored after each sho
 | basic-settings-two-pane.png | /basic settings rebuilt as two-pane (topic list + live status, one topic pane) | this wave |
 | basic-settings-mobile-chips.png | Same page at 390px: chip strip + stacked card, zero overflow | this wave |
 | settings-a/b/c/d wireframes | docs/design/wireframes/*.svg — the four options the two-pane build came from | this wave |
+| basic-settings-drawer.png | /basic mobile: topics drawer (chat-sidebar pattern) replacing the chip strip | this wave |
+| os-settings-two-pane.png | /os settings: same two-pane layout — mono section sidebar + one group at a time | this wave |
 | basic-data.png | /basic My data page | 00560f7 |
 | basic-voice-onboarding.png | Voice onboarding: decorative gradient dots (brand gradient kept) | 00560f7 |
 | basic-voice-picker.png | Voice picker: deep-gradient Confirm CTA | 00560f7 |

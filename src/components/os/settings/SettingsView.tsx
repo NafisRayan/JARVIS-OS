@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, LogOut } from "lucide-react";
+import { ArrowUpRight, LogOut, Menu } from "lucide-react";
 import { VOICE_OPTIONS } from "@/lib/voices";
 import type { PublicSettings } from "@/lib/settings";
 import { cn } from "@/lib/cn";
@@ -102,32 +102,29 @@ function Group({
   );
 }
 
-/** Sticky in-page jump strip (mono pills on a blurred black band). */
-function SectionNav({ active, onJump }: { active: string; onJump: (id: string) => void }) {
+/** The group list, shared by the desktop sidebar and the mobile drawer. */
+function GroupNav({ active, onJump, variant }: { active: string; onJump: (id: string) => void; variant: "sidebar" | "drawer" }) {
   return (
-    <nav
-      aria-label="Settings sections"
-      className="sticky top-0 z-30 -mx-5 border-b border-os-hairline bg-os-bg/85 px-5 backdrop-blur-[10px] sm:-mx-11 sm:px-11"
-    >
-      <div className="no-scrollbar flex gap-2 overflow-x-auto py-3">
-        {GROUPS.map((g) => (
-          <button
-            key={g.id}
-            type="button"
-            onClick={() => onJump(g.id)}
-            aria-current={active === g.id ? "true" : undefined}
-            className={cn(
-              "shrink-0 rounded-full border px-3.5 py-1.5 font-os-mono text-[10px] tracking-[0.1em] transition-colors duration-250 ease-os",
-              active === g.id
-                ? "border-white bg-white text-os-ink"
-                : "border-os-hairline text-os-grey hover:border-white/40 hover:text-white",
-            )}
-          >
-            {g.label}
-          </button>
-        ))}
-      </div>
-    </nav>
+    <>
+      {GROUPS.map((g) => (
+        <button
+          key={g.id}
+          type="button"
+          onClick={() => onJump(g.id)}
+          aria-current={active === g.id ? "true" : undefined}
+          className={cn(
+            variant === "sidebar"
+              ? "rounded-full border px-3.5 py-1.5 text-left font-os-mono text-[10px] tracking-[0.1em] transition-colors duration-250 ease-os"
+              : "w-full rounded-xl px-3 py-2.5 text-left font-os-mono text-[11px] tracking-[0.1em] transition-colors duration-250 ease-os",
+            active === g.id
+              ? "border-white bg-white text-os-ink"
+              : "border-transparent text-os-grey hover:border-white/40 hover:text-white",
+          )}
+        >
+          {g.label}
+        </button>
+      ))}
+    </>
   );
 }
 
@@ -281,38 +278,12 @@ export function SettingsView({ active }: { active: boolean }) {
     router.refresh();
   }
 
-  const formReady = load.state === "ready";
-  const [activeGroup, setActiveGroup] = useState<string>(GROUPS[0].id);
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
-
-  // Highlight the strip pill for the group currently in view.
-  useEffect(() => {
-    const sc = scrollerRef.current;
-    if (!formReady || !sc) return;
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const line = sc.getBoundingClientRect().top + 140;
-      let current: string = GROUPS[0].id;
-      for (const g of GROUPS) {
-        const el = document.getElementById(g.id);
-        if (el && el.getBoundingClientRect().top <= line) current = g.id;
-      }
-      setActiveGroup(current);
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-    update();
-    sc.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      sc.removeEventListener("scroll", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, [formReady]);
+  const [group, setGroup] = useState<string>(GROUPS[0].id);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   function jumpToGroup(id: string) {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setGroup(id);
+    setDrawerOpen(false);
   }
 
   const q = modelQuery.trim().toLowerCase();
@@ -322,15 +293,38 @@ export function SettingsView({ active }: { active: boolean }) {
 
   return (
     <div
-      ref={scrollerRef}
       className={cn(
         "h-full overflow-y-auto px-5 pt-[max(32px,env(safe-area-inset-top))] no-scrollbar sm:px-11 md:pt-10",
         "pb-[calc(120px+env(safe-area-inset-bottom))] md:pb-20",
         active && "motion-safe:animate-os-fade-in",
       )}
     >
-      <header className="mb-8 md:mb-11 md:pr-[440px]">
-        <span className="mb-3.5 block font-os-mono text-[11px] tracking-widest text-os-soft">SYSTEM</span>
+      {drawerOpen && (
+        <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setDrawerOpen(false)} />
+      )}
+      <nav
+        aria-label="Settings sections"
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col gap-1 bg-os-bg p-4 transition-transform lg:hidden",
+          drawerOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <p className="mb-2 px-2 font-os-mono text-[11px] tracking-widest text-os-grey">SECTIONS</p>
+        <GroupNav active={group} onJump={jumpToGroup} variant="drawer" />
+      </nav>
+
+      <header className="mb-8 md:mb-11">
+        <div className="mb-3.5 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Show settings sections"
+            className="flex size-10 items-center justify-center rounded-full bg-os-chrome text-white backdrop-blur-md transition-colors hover:bg-os-chrome-hover lg:hidden"
+          >
+            <Menu className="size-[18px]" />
+          </button>
+          <span className="block font-os-mono text-[11px] tracking-widest text-os-soft">SYSTEM</span>
+        </div>
         <h1 className="text-[clamp(36px,5vw,72px)] leading-[0.94] font-medium tracking-[-0.028em] uppercase">Settings</h1>
         <nav aria-label="More" className="mt-6 flex flex-wrap gap-2">
           <Link href="#/data" className={link}>
@@ -350,17 +344,17 @@ export function SettingsView({ active }: { active: boolean }) {
           {load.state === "error" ? "FAILED TO LOAD SETTINGS" : "LOADING SETTINGS…"}
         </p>
       ) : (
-        <>
-          <SectionNav active={activeGroup} onJump={jumpToGroup} />
+        <div className="mt-6 flex flex-col gap-8 lg:mt-8 lg:flex-row lg:gap-10">
+          <nav aria-label="Settings sections" className="hidden w-36 shrink-0 lg:block">
+            <div className="sticky top-8 flex flex-col gap-1.5">
+              <GroupNav active={group} onJump={jumpToGroup} variant="sidebar" />
+            </div>
+          </nav>
 
-          <div className="mt-8 flex flex-col gap-10">
-            <Group
-              id="set-model"
-              index="01"
-              title="Model"
-              blurb="Provider, models, voice and generation context. Changes save automatically."
-            >
-              <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
+          <div key={group} className="min-w-0 flex-1">
+            {group === "set-model" && (
+              <Group id="set-model" index="01" title="Model" blurb="Provider, models, voice and generation context. Changes save automatically.">
+                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
                 <Card title="AI provider">
             <Field label="Base URL">
               <TextInput
@@ -492,57 +486,66 @@ export function SettingsView({ active }: { active: boolean }) {
                 </div>
               </div>
             </Group>
+            )}
 
-            <Group
-              id="set-knowledge"
-              index="02"
-              title="Knowledge"
-              blurb="What JARVIS can read, install and search. Each card saves on its own action."
-            >
-              <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-                <div className="grid grid-cols-1 items-start gap-5">
-                  <DocumentsSection />
-                  <FeedsSection initial={load.state === "ready" ? load.extra.rssFeeds : []} />
-                </div>
-                <SkillsSection />
-              </div>
-            </Group>
-
-            <Group
-              id="set-channels"
-              index="03"
-              title="Channels"
-              blurb="Other doors to JARVIS: email and Telegram. Each card saves on its own action."
-            >
-              <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-                <GmailSection />
-                <TelegramSection configured={load.state === "ready" && load.extra.telegramConfigured} />
-              </div>
-            </Group>
-
-            <Group
-              id="set-automation"
-              index="04"
-              title="Automation"
-              blurb="Scheduled agents, push notifications and inbound webhooks. Each card saves on its own action."
-            >
-              <div className="grid grid-cols-1 items-start gap-5">
-                <ScheduledAgentsSection />
+            {group === "set-knowledge" && (
+              <Group
+                id="set-knowledge"
+                index="02"
+                title="Knowledge"
+                blurb="What JARVIS can read, install and search. Each card saves on its own action."
+              >
                 <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-                  <NotificationsSection />
-                  <WebhooksSection hookSecret={load.state === "ready" ? load.extra.hookSecret : ""} />
+                  <div className="grid grid-cols-1 items-start gap-5">
+                    <DocumentsSection />
+                    <FeedsSection initial={load.state === "ready" ? load.extra.rssFeeds : []} />
+                  </div>
+                  <SkillsSection />
                 </div>
-              </div>
-            </Group>
+              </Group>
+            )}
 
-            <Group id="set-system" index="05" title="System" blurb="Usage, backup and restore.">
-              <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-                <UsageSection />
-                <BackupSection />
-              </div>
-            </Group>
+            {group === "set-channels" && (
+              <Group
+                id="set-channels"
+                index="03"
+                title="Channels"
+                blurb="Other doors to JARVIS: email and Telegram. Each card saves on its own action."
+              >
+                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                  <GmailSection />
+                  <TelegramSection configured={load.state === "ready" && load.extra.telegramConfigured} />
+                </div>
+              </Group>
+            )}
+
+            {group === "set-automation" && (
+              <Group
+                id="set-automation"
+                index="04"
+                title="Automation"
+                blurb="Scheduled agents, push notifications and inbound webhooks. Each card saves on its own action."
+              >
+                <div className="grid grid-cols-1 items-start gap-5">
+                  <ScheduledAgentsSection />
+                  <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                    <NotificationsSection />
+                    <WebhooksSection hookSecret={load.state === "ready" ? load.extra.hookSecret : ""} />
+                  </div>
+                </div>
+              </Group>
+            )}
+
+            {group === "set-system" && (
+              <Group id="set-system" index="05" title="System" blurb="Usage, backup and restore.">
+                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                  <UsageSection />
+                  <BackupSection />
+                </div>
+              </Group>
+            )}
           </div>
-        </>
+        </div>
       )}
 
       {(status || saving) && (

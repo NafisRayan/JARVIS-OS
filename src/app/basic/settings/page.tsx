@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Menu } from "lucide-react";
 import { VOICE_OPTIONS, DEFAULT_VOICE } from "@/lib/voices";
 import { cn } from "@/lib/cn";
 
@@ -59,8 +60,52 @@ type TopicId =
   | "webhooks";
 
 type Dot = "ok" | "warn" | null;
+type Topic = { id: TopicId; label: string; sub: string; dot: Dot };
 
-/** Two-pane settings: sticky topic list (desktop) / chip strip (mobile), one
+/** Topic status dot: green = healthy, red = needs attention, null = neutral. */
+function StatusDot({ dot }: { dot: Dot }) {
+  if (dot === "ok") return <span className="size-1.5 shrink-0 rounded-full bg-emerald-400" />;
+  if (dot === "warn") return <span className="size-1.5 shrink-0 rounded-full bg-red-400" />;
+  return null;
+}
+/** Fixed-width wrapper so rows without a dot keep the same label alignment. */
+function StatusDotSlot({ dot }: { dot: Dot }) {
+  return (
+    <span className="flex w-2 shrink-0 justify-center">
+      <StatusDot dot={dot} />
+    </span>
+  );
+}
+
+/** The topic list, shared by the desktop sidebar and the mobile drawer. */
+function TopicList({ topics, active, onPick }: { topics: Topic[]; active: TopicId; onPick: (id: TopicId) => void }) {
+  return (
+    <>
+      {topics.map((t) => (
+        <button
+          key={t.id}
+          onClick={() => onPick(t.id)}
+          aria-current={active === t.id ? "true" : undefined}
+          className={cn(
+            "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors",
+            active === t.id ? "bg-surface-hover text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground",
+          )}
+        >
+          <StatusDotSlot dot={t.dot} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm">{t.label}</span>
+            <span className="block truncate text-xs text-muted">{t.sub}</span>
+          </span>
+          <span aria-hidden className="text-xs text-muted">
+            ▸
+          </span>
+        </button>
+      ))}
+    </>
+  );
+}
+
+/** Two-pane settings: sticky topic sidebar (desktop) / drawer (mobile), one
  * topic at a time right. Form fields autosave; per-topic actions keep buttons. */
 export default function SettingsPage() {
   const [s, setS] = useState<SettingsShape | null>(null);
@@ -90,6 +135,7 @@ export default function SettingsPage() {
   const [usage, setUsage] = useState<UsageShape | null>(null);
   const [telegramConfigured, setTelegramConfigured] = useState(false);
   const [backupMessage, setBackupMessage] = useState("");
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   // ---- autosave (same contract as /os SettingsView: dirty keys, debounced
   // PUT of only those keys; empty key fields are skipped so stored secrets
@@ -484,25 +530,19 @@ export default function SettingsPage() {
   const btnGhost = "rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover";
   const btnBrand = "rounded-full grad-brand-deep px-4 py-2 text-xs font-medium text-white hover:opacity-90";
 
-  /** Topic status dot: green = healthy, red = needs attention, null = neutral. */
-  function StatusDot({ dot }: { dot: Dot }) {
-    if (dot === "ok") return <span className="size-1.5 shrink-0 rounded-full bg-emerald-400" />;
-    if (dot === "warn") return <span className="size-1.5 shrink-0 rounded-full bg-red-400" />;
-    return null;
-  }
-  /** Fixed-width wrapper so rows without a dot keep the same label alignment. */
-  function StatusDotSlot({ dot }: { dot: Dot }) {
-    return (
-      <span className="flex w-2 shrink-0 justify-center">
-        <StatusDot dot={dot} />
-      </span>
-    );
-  }
-
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-6 md:py-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-heading text-foreground">Settings</h1>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Show settings topics"
+            className="flex size-10 items-center justify-center rounded-full text-muted hover:bg-surface-hover md:hidden"
+          >
+            <Menu className="size-5" />
+          </button>
+          <h1 className="text-heading text-foreground">Settings</h1>
+        </div>
         <Link href="/basic" className="text-sm text-muted hover:text-foreground">
           ← Back to chat
         </Link>
@@ -517,50 +557,32 @@ export default function SettingsPage() {
         )}
       </div>
 
-      {/* mobile chip strip */}
-      <nav aria-label="Settings topics" className="sticky top-0 z-20 -mx-4 mt-3 bg-background/95 px-4 py-2 backdrop-blur md:hidden">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto">
-          {topics.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTopic(t.id)}
-              aria-current={topic === t.id ? "true" : undefined}
-              className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs whitespace-nowrap",
-                topic === t.id ? "border-foreground bg-foreground text-background" : "border-border text-muted hover:text-foreground",
-              )}
-            >
-              <StatusDotSlot dot={t.dot} />
-              {t.label}
-            </button>
-          ))}
-        </div>
+      {drawerOpen && (
+        <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setDrawerOpen(false)} />
+      )}
+      <nav
+        aria-label="Settings topics"
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-background p-3 transition-transform md:hidden",
+          drawerOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <p className="mb-2 px-3 text-sm font-medium text-muted">Topics</p>
+        <TopicList
+          topics={topics}
+          active={topic}
+          onPick={(id) => {
+            setTopic(id);
+            setDrawerOpen(false);
+          }}
+        />
       </nav>
 
       <div className="mt-4 flex flex-col gap-5 md:mt-6 md:flex-row md:gap-8">
-        {/* desktop topic list */}
+        {/* desktop sidebar */}
         <nav aria-label="Settings topics" className="hidden w-60 shrink-0 md:block">
           <div className="sticky top-8 flex flex-col gap-0.5">
-            {topics.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTopic(t.id)}
-                aria-current={topic === t.id ? "true" : undefined}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors",
-                  topic === t.id ? "bg-surface-hover text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground",
-                )}
-              >
-                <StatusDotSlot dot={t.dot} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm">{t.label}</span>
-                  <span className="block truncate text-xs text-muted">{t.sub}</span>
-                </span>
-                <span aria-hidden className="text-xs text-muted">
-                  ▸
-                </span>
-              </button>
-            ))}
+            <TopicList topics={topics} active={topic} onPick={setTopic} />
           </div>
         </nav>
 
