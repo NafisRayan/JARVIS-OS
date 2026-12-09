@@ -543,9 +543,14 @@ export default function SettingsPage() {
           </button>
           <h1 className="text-heading text-foreground">Settings</h1>
         </div>
-        <Link href="/basic" className="text-sm text-muted hover:text-foreground">
-          ← Back to chat
-        </Link>
+        <div className="flex items-center gap-4">
+          <a href="/os" className="text-sm text-muted hover:text-foreground">
+            OS UI ↗
+          </a>
+          <Link href="/basic" className="text-sm text-muted hover:text-foreground">
+            ← Back to chat
+          </Link>
+        </div>
       </div>
       <div className="mt-1 flex h-5 items-center gap-3 text-xs text-muted">
         {saving && <span>Saving…</span>}
