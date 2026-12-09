@@ -886,7 +886,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           onClick={() => setSidebarOpen(false)}
         >
           <Icon.ArrowUpRight className="h-5 w-5 shrink-0 text-muted" />
-          {!railCollapsed && "OS UI ↗"}
+          {!railCollapsed && "OS UI"}
         </Link>
         <Link
           href="/basic/data"
