@@ -206,11 +206,14 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
   }, [startNative]);
 
   const stop = useCallback(() => {
-    liveRef.current = false;
     if (Capacitor.isNativePlatform()) {
+      // Don't release liveRef eagerly: NativeSpeech.stop() is in flight and
+      // the "stopped" handler finalizes it — an instant re-tap here would
+      // stack a second session. Failure releases via stopNative's catch.
       void stopNative();
       return;
     }
+    liveRef.current = false;
     recRef.current?.stop();
     setListening(false);
   }, [stopNative]);
