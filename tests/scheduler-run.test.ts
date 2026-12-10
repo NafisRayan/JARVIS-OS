@@ -116,4 +116,23 @@ describe("scheduler execution", () => {
     expect(results).toHaveLength(0);
     expect(generateTextMock).not.toHaveBeenCalled();
   });
+
+  it("claims due tasks so back-to-back cron invocations run them once", async () => {
+    const id = await seededTaskId();
+    // Every-minute cron with a 2-minute-stale lastRunAt → due on this tick.
+    await db
+      .update(schema.scheduledTasks)
+      .set({ cron: "* * * * *", lastRunAt: new Date(Date.now() - 2 * 60_000) })
+      .where(sql`id = ${id}`);
+    const first = await scheduler.runDueTasks();
+    expect(first).toHaveLength(1);
+    expect(first[0].ok).toBe(true);
+    // A second invocation before the next schedule slot must not re-run the
+    // same slot (the claim advanced lastRunAt before the task executed).
+    const second = await scheduler.runDueTasks();
+    expect(second).toHaveLength(0);
+    expect(generateTextMock).toHaveBeenCalledTimes(1);
+    const rows = await db.select().from(schema.scheduledTasks);
+    expect(rows[0].lastRunAt).not.toBeNull();
+  });
 });

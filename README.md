@@ -153,9 +153,9 @@ The native app is a thin shell pointing at the deployed server (`capacitor.confi
 
 ## Security notes
 
-- Single-passphrase auth gate (`src/proxy.ts`); session cookie after login.
+- Single-passphrase auth gate (`src/proxy.ts`); session cookie after login. Failed login attempts are throttled (750 ms delay per miss) to keep online brute force slow.
 - The AI provider API key is stored **plaintext** in the local DB — acceptable for a single-user app, documented deliberately.
-- Gmail tokens stored in the `gmail_tokens` table; app is draft-only.
+- Gmail tokens stored in the `gmail_tokens` table; app is draft-only. The OAuth flow verifies a random `state` (HttpOnly cookie) so a cross-site callback can't link a foreign Google account.
 
 ## Development
 

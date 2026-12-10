@@ -341,7 +341,20 @@ export function SettingsView({ active }: { active: boolean }) {
 
       {!form ? (
         <p role="status" className="font-os-mono text-sm text-os-grey-2">
-          {load.state === "error" ? "FAILED TO LOAD SETTINGS" : "LOADING SETTINGS…"}
+          {load.state === "error" ? (
+            <>
+              FAILED TO LOAD SETTINGS —{" "}
+              <button
+                type="button"
+                onClick={() => setLoad({ state: "idle" })}
+                className="text-white underline underline-offset-[3px] hover:text-os-soft"
+              >
+                RETRY
+              </button>
+            </>
+          ) : (
+            "LOADING SETTINGS…"
+          )}
         </p>
       ) : (
         <div className="mt-6 flex flex-col gap-8 lg:mt-8 lg:flex-row lg:gap-10">

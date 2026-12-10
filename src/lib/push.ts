@@ -28,7 +28,11 @@ export async function ensureVapidKeys(): Promise<{
 }
 
 function vapidOptions(publicKey: string, privateKey: string) {
-  return { vapidDetails: { subject: "mailto:jarvis@localhost", publicKey, privateKey } };
+  return {
+    vapidDetails: { subject: "mailto:jarvis@localhost", publicKey, privateKey },
+    // Socket timeout: one hung endpoint must not stall reminders/digests.
+    timeout: 10_000,
+  };
 }
 
 /** Send a notification to every stored subscription; prunes dead ones (410/404).

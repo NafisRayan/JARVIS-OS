@@ -14,6 +14,9 @@ type Props = {
 export function ModelMenu({ model, onChange, onError }: Props) {
   const [open, setOpen] = useState(false);
   const [models, setModels] = useState<string[] | null>(null);
+  // A transient /api/models failure must not cache "no models" for the whole
+  // session — `models === [] && failed` refetches on the next open.
+  const [fetchFailed, setFetchFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
@@ -41,12 +44,18 @@ export function ModelMenu({ model, onChange, onError }: Props) {
     }
     setQuery("");
     setOpen(true);
-    if (models || loading) return;
+    // Refetch after a failed load or a genuinely empty list (provider may have
+    // been configured since the last open).
+    if ((models && models.length > 0 && !fetchFailed) || loading) return;
     setLoading(true);
+    setFetchFailed(false);
     fetch("/api/models")
       .then((r) => (r.ok ? (r.json() as Promise<{ models?: string[] }>) : { models: [] }))
       .then((d) => setModels(d.models ?? []))
-      .catch(() => setModels([]))
+      .catch(() => {
+        setModels([]);
+        setFetchFailed(true);
+      })
       .finally(() => setLoading(false));
   }
 

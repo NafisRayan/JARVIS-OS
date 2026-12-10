@@ -26,14 +26,15 @@ describe("gmail oauth config", () => {
     expect(() => gmail.gmailRedirectUri()).toThrow("APP_URL env var is not set");
   });
 
-  it("auth URL requests gmail, calendar and tasks scopes with consent", () => {
+  it("auth URL requests gmail, calendar and tasks scopes with consent and state", () => {
     process.env.APP_URL = "https://jarvis.example.com";
     process.env.GOOGLE_CLIENT_ID = "client-id-123";
     process.env.GOOGLE_CLIENT_SECRET = "secret";
-    const url = new URL(gmail.gmailAuthUrl());
+    const url = new URL(gmail.gmailAuthUrl("state-abc-123"));
     expect(url.origin + url.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
     expect(url.searchParams.get("client_id")).toBe("client-id-123");
     expect(url.searchParams.get("access_type")).toBe("offline");
+    expect(url.searchParams.get("state")).toBe("state-abc-123");
     const scopes = url.searchParams.get("scope")!.split(" ");
     expect(scopes).toContain("https://www.googleapis.com/auth/gmail.readonly");
     expect(scopes).toContain("https://www.googleapis.com/auth/gmail.compose");

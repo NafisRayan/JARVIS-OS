@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { gmailAuthUrl, isConnected } from "@/lib/tools/gmail";
+import { OAUTH_STATE_COOKIE, gmailAuthUrl, isConnected } from "@/lib/tools/gmail";
 
 export async function GET() {
   try {
@@ -10,7 +10,17 @@ export async function GET() {
         { status: 400 },
       );
     }
-    return NextResponse.json({ connected, authUrl: gmailAuthUrl() });
+    // Random state, verified by the callback against this HttpOnly cookie so a
+    // cross-site callback navigation can't link a foreign Google account.
+    const state = crypto.randomUUID();
+    const res = NextResponse.json({ connected, authUrl: gmailAuthUrl(state) });
+    res.cookies.set(OAUTH_STATE_COOKIE, state, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/api/gmail",
+      maxAge: 600,
+    });
+    return res;
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Gmail auth error" },

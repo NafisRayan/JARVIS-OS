@@ -36,13 +36,17 @@ export async function searchNotes(query?: string): Promise<string> {
         apiKey: settings.apiKey,
       });
       const embeddingModel = provider.textEmbeddingModel("text-embedding-3-small");
+      // Bounded: notes search is optional sugar — a hung embeddings endpoint
+      // must not stall the whole tool call.
       const { embedding: queryEmbedding } = await embed({
         model: embeddingModel,
         value: query,
+        abortSignal: AbortSignal.timeout(10_000),
       });
       const { embeddings } = await embedMany({
         model: embeddingModel,
         values: rows.map((r) => `${r.title}\n${r.body}`),
+        abortSignal: AbortSignal.timeout(10_000),
       });
       const ranked = rows
         .map((row, i) => ({

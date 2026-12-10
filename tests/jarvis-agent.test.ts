@@ -65,6 +65,19 @@ describe("createJarvisAgent", () => {
     expect(agent.id).toBe("jarvis");
   });
 
+  it("quiz forcing persists until make_quiz has actually been called", () => {
+    const forced = { toolChoice: { type: "tool" as const, toolName: "make_quiz" } };
+    expect(jarvisAgent.quizStepChoice([])).toEqual(forced);
+    // A conversational or tool-using step must NOT lift the forcing.
+    expect(jarvisAgent.quizStepChoice([{ toolCalls: [] }])).toEqual(forced);
+    expect(jarvisAgent.quizStepChoice([{ toolCalls: [{ toolName: "web_search" }] }])).toEqual(forced);
+    // Once make_quiz ran, stop forcing (avoids re-generating the quiz per step).
+    expect(jarvisAgent.quizStepChoice([{ toolCalls: [{ toolName: "make_quiz" }] }])).toEqual({ toolChoice: "auto" });
+    expect(
+      jarvisAgent.quizStepChoice([{ toolCalls: [{ toolName: "web_search" }] }, { toolCalls: [{ toolName: "make_quiz" }] }]),
+    ).toEqual({ toolChoice: "auto" });
+  });
+
   it("still works with tools disabled in settings", async () => {
     await configured(true);
     const { updateSettings } = await import("@/lib/settings");

@@ -20,10 +20,16 @@ function oauth2Client() {
   return new google.auth.OAuth2(clientId, clientSecret, gmailRedirectUri());
 }
 
-export function gmailAuthUrl(): string {
+/** OAuth `state` is echoed by Google and verified in the callback against an
+ * HttpOnly cookie set here — without it a cross-site navigation could link an
+ * attacker's Google account into the victim's JARVIS (OAuth CSRF). */
+export const OAUTH_STATE_COOKIE = "jarvis_oauth_state";
+
+export function gmailAuthUrl(state: string): string {
   const client = oauth2Client();
   return client.generateAuthUrl({
     access_type: "offline",
+    state,
     scope: [
       "https://www.googleapis.com/auth/gmail.readonly",
       "https://www.googleapis.com/auth/gmail.compose",
@@ -114,18 +120,23 @@ export async function listRecentEmails(count = 10): Promise<GmailSummary[]> {
   const gmail = google.gmail({ version: "v1", auth: client });
   const list = await gmail.users.messages.list({ userId: "me", labelIds: ["INBOX"], maxResults: count });
   const ids = (list.data.messages ?? []).map((m) => m.id!).filter(Boolean);
-  return Promise.all(
-    ids.map(async (id) => {
-      const msg = await gmail.users.messages.get({ userId: "me", id, format: "metadata" });
-      return {
-        id: id!,
+  // One 404 (message listed then expunged) must not reject the whole listing.
+  const settled = await Promise.allSettled(
+    ids.map((id) => gmail.users.messages.get({ userId: "me", id, format: "metadata" })),
+  );
+  return settled.flatMap((r, i) => {
+    if (r.status !== "fulfilled") return [];
+    const msg = r.value;
+    return [
+      {
+        id: ids[i]!,
         from: header(msg.data, "From"),
         subject: header(msg.data, "Subject"),
         snippet: msg.data.snippet ?? "",
         date: header(msg.data, "Date"),
-      };
-    }),
-  );
+      },
+    ];
+  });
 }
 
 export async function readEmail(gmailId: string): Promise<string> {

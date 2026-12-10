@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/db";
 import { automationRules } from "@/db/schema";
 import { getChatModel } from "@/lib/ai";
@@ -126,6 +126,19 @@ export async function runEnabledRules(): Promise<Array<{ id: number; name: strin
     // Cron ticks can be frequent — evaluate each rule at most hourly; "Run now"
     // uses runRule() directly and always executes.
     if (r.lastCheckedAt && r.lastCheckedAt.getTime() > hourAgo.getTime()) continue;
+    // Claim atomically (CAS on lastCheckedAt) so overlapping cron invocations
+    // can't both pass the hourly gate and execute the rule twice.
+    const claimed = await db
+      .update(automationRules)
+      .set({ lastCheckedAt: new Date() })
+      .where(
+        and(
+          eq(automationRules.id, r.id),
+          or(isNull(automationRules.lastCheckedAt), lt(automationRules.lastCheckedAt, hourAgo)),
+        ),
+      )
+      .returning({ id: automationRules.id });
+    if (!claimed.length) continue; // another invocation claimed it
     const res = await runRule(r.id);
     out.push({ id: r.id, name: r.name, ok: res.ok, result: res.result });
   }

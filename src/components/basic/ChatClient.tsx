@@ -349,10 +349,21 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const greetedRef = useRef(false);
   const { speak, stop: stopSpeech, muted, setSound, speaking } = useVoiceOut();
 
+  /** Appends messages not yet in `history` (matched by id) — mirrors /os. */
+  function mergeHistory(history: UIMessage[], fresh: UIMessage[]): UIMessage[] {
+    const known = new Set(history.map((m) => m.id));
+    const added = fresh.filter((m) => !known.has(m.id));
+    return added.length ? [...history, ...added] : history;
+  }
+  const [history, setHistory] = useState<UIMessage[]>(bootstrap.messages);
+
   const chat = useChat({
     id: "jarvis",
     messages: bootstrap.messages,
-    onFinish: ({ message }) => {
+    onFinish: ({ message, messages: updated }) => {
+      // Track finished exchanges so Recent/History include chats created in
+      // this visit (bootstrap.messages alone is static for the whole session).
+      setHistory((h) => mergeHistory(h, updated));
       const text = message.parts
         .filter((p): p is { type: "text"; text: string } => p.type === "text")
         .map((p) => p.text)
@@ -528,6 +539,15 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     setCameraMode(false);
   }, []);
 
+  // Unmount with the camera overlay open (e.g. browser Back): release the
+  // stream so the camera indicator light turns off.
+  useEffect(
+    () => () => {
+      cameraStreamRef.current?.getTracks().forEach((t) => t.stop());
+    },
+    [],
+  );
+
   const captureAndAttach = useCallback(() => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0) return;
@@ -564,12 +584,17 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   }, [stop, stopSpeech]);
 
   const toggleMicPaused = useCallback(() => {
-    setMicPaused((p) => {
-      if (p) start();
-      else stop();
-      return !p;
-    });
-  }, [start, stop]);
+    // Updater stays pure: pausing is stopped by the effect below; unpausing
+    // resumes through the hands-free loop, which also waits for
+    // streaming/speaking/sttError.
+    setMicPaused((p) => !p);
+  }, []);
+
+  // Pause = halt the live recognizer. (StrictMode double-invokes state
+  // updaters, so the stop() side effect must not live in the updater.)
+  useEffect(() => {
+    if (voiceMode && voiceStage === "session" && micPaused) stop();
+  }, [voiceMode, voiceStage, micPaused, stop]);
 
   // Hands-free loop: after JARVIS finishes speaking, listen again — unless the
   // mic errored (permission, unsupported, etc.); then wait for a manual tap.
@@ -581,7 +606,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     return () => clearTimeout(t);
   }, [voiceMode, voiceStage, sttError, micPaused, streaming, phase, speaking, start]);
 
-  const sessions = useMemo(() => groupSessions(bootstrap.messages), [bootstrap.messages]);
+  const sessions = useMemo(() => groupSessions(mergeHistory(history, messages)), [history, messages]);
   const empty = messages.length === 0;
 
   // Transcript-clear with a short undo window: the previous messages stay in
@@ -793,8 +818,10 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) void onPickImage(f);
-              e.target.value = "";
+              // Reset only after the read finishes: resetting first invalidates
+              // the File handle in some Chromium builds (see DocumentsSection).
+              if (f) void onPickImage(f).finally(() => { e.target.value = ""; });
+              else e.target.value = "";
             }}
           />
         </div>
@@ -805,7 +832,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             send(input, imageB64);
           }
@@ -940,10 +967,14 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         </Link>
         <button
           onClick={() => {
-            void fetch("/api/auth/logout", { method: "POST" }).then(() => {
-              router.replace("/login");
-              router.refresh();
-            });
+            // Navigate regardless: a network failure during logout must still
+            // return the user to the login screen.
+            void fetch("/api/auth/logout", { method: "POST" })
+              .catch(() => {})
+              .finally(() => {
+                router.replace("/login");
+                router.refresh();
+              });
           }}
           className={`flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm text-muted hover:bg-surface-hover hover:text-foreground ${
             railCollapsed ? "md:justify-center" : ""
@@ -1302,7 +1333,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                         <Icon.ThumbDown className="h-4 w-4" filled={ratings[m.id] === "down"} />
                       </button>
                       <button
-                        onClick={() => regenerateChat()}
+                        onClick={() => void regenerateChat({ messageId: m.id })}
                         disabled={streaming}
                         className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover disabled:opacity-40"
                         title="Regenerate"

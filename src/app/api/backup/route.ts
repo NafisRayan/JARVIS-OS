@@ -31,6 +31,10 @@ export async function POST(request: Request) {
   if (!(await requireSession())) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
+  // Reject oversized bodies before buffering them into memory.
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BACKUP_BYTES) {
+    return NextResponse.json({ error: "backup file too large" }, { status: 413 });
+  }
   const raw = await request.text();
   if (raw.length > MAX_BACKUP_BYTES) {
     return NextResponse.json({ error: "backup file too large" }, { status: 413 });

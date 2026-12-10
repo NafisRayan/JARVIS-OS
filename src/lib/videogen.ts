@@ -127,6 +127,10 @@ async function downloadContent(
 
 /* ---------- public API ---------- */
 
+/** Job ids mid-resume: two concurrent check_video calls (model tool call plus
+ * a second tab) must not both download and both insert the same clip. */
+const checkJobsInFlight = new Set<string>();
+
 /** Create + poll a video job, download the result, store it, return a chat-renderable URL.
  * If the job outlives the wait cap it is parked in video_jobs — checkPendingVideos
  * finishes it later, so the clip is never lost. */
@@ -145,6 +149,7 @@ export async function generateAndStoreVideo(
 
   const deadline = Date.now() + JOB_TIMEOUT_MS;
   let job = created;
+  let pollFailures = 0;
   while (job.status !== "completed" && job.status !== "failed") {
     if (Date.now() > deadline) {
       await parkPendingJob(jobId, prompt, cfg.model, seconds, size ?? "");
@@ -155,7 +160,16 @@ export async function generateAndStoreVideo(
     const { promise, resolve } = Promise.withResolvers<void>();
     setTimeout(resolve, POLL_INTERVAL_MS);
     await promise;
-    job = await fetchJob(cfg, jobId);
+    try {
+      job = await fetchJob(cfg, jobId);
+      pollFailures = 0;
+    } catch (err) {
+      // A transient poll failure must not abandon an already-paid-for job
+      // (only the deadline path parks it); a retryable error that persists
+      // across several polls, or any non-retryable one, still surfaces.
+      if (err instanceof JobPollError && err.retryable && ++pollFailures < 5) continue;
+      throw err;
+    }
   }
   if (job.status === "failed") {
     throw new Error(`Video generation failed: ${jobErrorMessage(job)}`);
@@ -193,45 +207,54 @@ export async function checkPendingVideos(): Promise<{
   const failed: Array<{ prompt: string; error: string }> = [];
   let stillRunning = 0;
   for (const row of rows) {
-    let job: VideoJob;
-    try {
-      job = await fetchJob(cfg, row.jobId);
-    } catch (err) {
-      if (err instanceof JobPollError && err.retryable) {
-        // Transient poll failure (timeout/5xx/rate limit) — keep the parked job
-        // so a later check can still collect the already-paid-for clip.
-        stillRunning++;
-        continue;
-      }
-      // Provider lost the job (expired/unknown, 4xx) — nothing to resume.
-      failed.push({
-        prompt: row.prompt,
-        error: err instanceof Error ? err.message : "job poll failed",
-      });
-      await db.delete(videoJobs).where(eq(videoJobs.id, row.id));
+    if (checkJobsInFlight.has(row.jobId)) {
+      stillRunning++;
       continue;
     }
-    if (job.status === "completed") {
-      let content: { mime: string; data: string };
+    checkJobsInFlight.add(row.jobId);
+    try {
+      let job: VideoJob;
       try {
-        content = await downloadContent(cfg, row.jobId);
-      } catch {
-        // Download failed but the job exists — keep it parked for the next check.
-        stillRunning++;
+        job = await fetchJob(cfg, row.jobId);
+      } catch (err) {
+        if (err instanceof JobPollError && err.retryable) {
+          // Transient poll failure (timeout/5xx/rate limit) — keep the parked job
+          // so a later check can still collect the already-paid-for clip.
+          stillRunning++;
+          continue;
+        }
+        // Provider lost the job (expired/unknown, 4xx) — nothing to resume.
+        failed.push({
+          prompt: row.prompt,
+          error: err instanceof Error ? err.message : "job poll failed",
+        });
+        await db.delete(videoJobs).where(eq(videoJobs.id, row.id));
         continue;
       }
-      const { mime, data } = content;
-      const [inserted] = await db
-        .insert(generatedVideos)
-        .values({ prompt: row.prompt, model: row.model, seconds: row.seconds, mime, data })
-        .returning({ id: generatedVideos.id });
-      completed.push({ prompt: row.prompt, videoUrl: `/api/videos/${inserted.id}` });
-      await db.delete(videoJobs).where(eq(videoJobs.id, row.id));
-    } else if (job.status === "failed") {
-      failed.push({ prompt: row.prompt, error: jobErrorMessage(job) });
-      await db.delete(videoJobs).where(eq(videoJobs.id, row.id));
-    } else {
-      stillRunning++;
+      if (job.status === "completed") {
+        let content: { mime: string; data: string };
+        try {
+          content = await downloadContent(cfg, row.jobId);
+        } catch {
+          // Download failed but the job exists — keep it parked for the next check.
+          stillRunning++;
+          continue;
+        }
+        const { mime, data } = content;
+        const [inserted] = await db
+          .insert(generatedVideos)
+          .values({ prompt: row.prompt, model: row.model, seconds: row.seconds, mime, data })
+          .returning({ id: generatedVideos.id });
+        completed.push({ prompt: row.prompt, videoUrl: `/api/videos/${inserted.id}` });
+        await db.delete(videoJobs).where(eq(videoJobs.id, row.id));
+      } else if (job.status === "failed") {
+        failed.push({ prompt: row.prompt, error: jobErrorMessage(job) });
+        await db.delete(videoJobs).where(eq(videoJobs.id, row.id));
+      } else {
+        stillRunning++;
+      }
+    } finally {
+      checkJobsInFlight.delete(row.jobId);
     }
   }
   return { completed, failed, stillRunning };

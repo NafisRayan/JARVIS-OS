@@ -252,11 +252,17 @@ export default function SettingsPage() {
       return;
     }
     setMessage("Fetching models…");
-    const res = await fetch("/api/models", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ baseUrl: s.baseUrl, apiKey: s.apiKey }),
-    });
+    let res: Response;
+    try {
+      res = await fetch("/api/models", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ baseUrl: s.baseUrl, apiKey: s.apiKey }),
+      });
+    } catch {
+      setMessage("Could not reach the server");
+      return;
+    }
     const body = (await res.json().catch(() => null)) as { models?: string[]; error?: string } | null;
     if (body?.models) {
       setModels(body.models);
@@ -268,8 +274,14 @@ export default function SettingsPage() {
   }
 
   async function connectGmail() {
-    const res = await fetch("/api/gmail/auth");
-    const body = (await res.json().catch(() => null)) as { authUrl?: string; error?: string } | null;
+    let body: { authUrl?: string; error?: string } | null;
+    try {
+      const res = await fetch("/api/gmail/auth");
+      body = (await res.json().catch(() => null)) as { authUrl?: string; error?: string } | null;
+    } catch {
+      setMessage("Could not reach the server");
+      return;
+    }
     if (body?.authUrl) window.location.href = body.authUrl;
     else setMessage(body?.error ?? "Gmail connection failed");
   }
@@ -287,11 +299,17 @@ export default function SettingsPage() {
       return;
     }
     setSkillMessage("Installing…");
-    const res = await fetch("/api/skills", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ repo }),
-    });
+    let res: Response;
+    try {
+      res = await fetch("/api/skills", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repo }),
+      });
+    } catch {
+      setSkillMessage("Could not reach the server");
+      return;
+    }
     const body = (await res.json().catch(() => null)) as { installed?: string; error?: string } | null;
     setSkillMessage(res.ok ? `Installed skill: ${body?.installed}` : body?.error ?? "Install failed");
     if (res.ok) {
@@ -301,12 +319,19 @@ export default function SettingsPage() {
   }
 
   async function deleteSkill(name: string) {
-    const res = await fetch("/api/skills", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
-    });
-    setSkillMessage(res.ok ? `Removed ${name}` : "Remove failed");
+    let ok: boolean;
+    try {
+      const res = await fetch("/api/skills", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      ok = res.ok;
+    } catch {
+      setSkillMessage("Could not reach the server");
+      return;
+    }
+    setSkillMessage(ok ? `Removed ${name}` : "Remove failed");
     await refreshSkills();
   }
 
@@ -318,12 +343,19 @@ export default function SettingsPage() {
     setDisabledSkills(next);
     patch({ disabledSkills: JSON.stringify(next) });
     dirty.current.delete("disabledSkills"); // the PUT below owns this write
-    const res = await fetch("/api/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ disabledSkills: JSON.stringify(next) }),
-    });
-    setSkillMessage(res.ok ? (disabledSkills.includes(name) ? `${name} enabled` : `${name} disabled`) : "Save failed");
+    let ok: boolean;
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ disabledSkills: JSON.stringify(next) }),
+      });
+      ok = res.ok;
+    } catch {
+      setSkillMessage("Could not reach the server");
+      return;
+    }
+    setSkillMessage(ok ? (disabledSkills.includes(name) ? `${name} enabled` : `${name} disabled`) : "Save failed");
   }
 
   async function refreshDocs() {
@@ -353,8 +385,15 @@ export default function SettingsPage() {
   }
 
   async function deleteDoc(id: number) {
-    const res = await fetch(`/api/documents?id=${id}`, { method: "DELETE" });
-    setDocMessage(res.ok ? "Deleted" : "Delete failed");
+    let ok: boolean;
+    try {
+      const res = await fetch(`/api/documents?id=${id}`, { method: "DELETE" });
+      ok = res.ok;
+    } catch {
+      setDocMessage("Could not reach the server");
+      return;
+    }
+    setDocMessage(ok ? "Deleted" : "Delete failed");
     await refreshDocs();
   }
 
@@ -401,7 +440,13 @@ export default function SettingsPage() {
   }
 
   async function testPush() {
-    const res = await fetch("/api/push/test", { method: "POST" });
+    let res: Response;
+    try {
+      res = await fetch("/api/push/test", { method: "POST" });
+    } catch {
+      setPushMessage("Could not reach the server");
+      return;
+    }
     const body = (await res.json().catch(() => null)) as { sent?: number } | null;
     setPushMessage(res.ok ? `Sent to ${body?.sent ?? 0} device(s)` : "Test failed");
   }
@@ -430,22 +475,38 @@ export default function SettingsPage() {
   }
 
   async function toggleTask(t: ScheduledTaskShape) {
-    const res = await fetch(`/api/tasks/${t.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled: !t.enabled }),
-    });
-    const body = (await res.json().catch(() => null)) as { task?: ScheduledTaskShape } | null;
+    let body: { task?: ScheduledTaskShape } | null;
+    let ok: boolean;
+    try {
+      const res = await fetch(`/api/tasks/${t.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !t.enabled }),
+      });
+      ok = res.ok;
+      body = (await res.json().catch(() => null)) as { task?: ScheduledTaskShape } | null;
+    } catch {
+      setTaskMessage("Could not reach the server");
+      return;
+    }
     if (body?.task) replaceTask(body.task);
-    else setTaskMessage(res.ok ? "Updated" : "Toggle failed");
+    else setTaskMessage(ok ? "Updated" : "Toggle failed");
   }
 
   async function runTaskNow(t: ScheduledTaskShape) {
     setTaskMessage(`Running “${t.name}”…`);
-    const res = await fetch(`/api/tasks/${t.id}`, { method: "POST" });
-    const body = (await res.json().catch(() => null)) as { task?: ScheduledTaskShape; error?: string } | null;
+    let body: { task?: ScheduledTaskShape; error?: string } | null;
+    let ok: boolean;
+    try {
+      const res = await fetch(`/api/tasks/${t.id}`, { method: "POST" });
+      ok = res.ok;
+      body = (await res.json().catch(() => null)) as { task?: ScheduledTaskShape; error?: string } | null;
+    } catch {
+      setTaskMessage("Could not reach the server");
+      return;
+    }
     if (body?.task) replaceTask(body.task);
-    setTaskMessage(res.ok ? `“${t.name}” finished — result appears in chat history` : (body?.error ?? "Run failed"));
+    setTaskMessage(ok ? `“${t.name}” finished — result appears in chat history` : (body?.error ?? "Run failed"));
   }
 
   function startEdit(t: ScheduledTaskShape) {
@@ -455,12 +516,19 @@ export default function SettingsPage() {
   }
 
   async function saveTaskEdit(t: ScheduledTaskShape) {
-    const res = await fetch(`/api/tasks/${t.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cron: editCron, prompt: editPrompt }),
-    });
-    const body = (await res.json().catch(() => null)) as { task?: ScheduledTaskShape; error?: string } | null;
+    let body: { task?: ScheduledTaskShape; error?: string } | null;
+    try {
+      const res = await fetch(`/api/tasks/${t.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cron: editCron, prompt: editPrompt }),
+      });
+      body = (await res.json().catch(() => null)) as { task?: ScheduledTaskShape; error?: string } | null;
+    } catch {
+      setEditingId(null);
+      setTaskMessage("Could not reach the server");
+      return;
+    }
     if (body?.task) replaceTask(body.task);
     setEditingId(null);
     setTaskMessage(body?.task ? `Saved “${t.name}”` : (body?.error ?? "Save failed"));
@@ -471,13 +539,20 @@ export default function SettingsPage() {
       setTaskMessage("Give the agent a name first");
       return;
     }
-    const res = await fetch("/api/tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: newName, kind: newKind, cron: newCron, prompt: newPrompt }),
-    });
-    const body = (await res.json().catch(() => null)) as { task?: ScheduledTaskShape; error?: string } | null;
-    const created = body?.task;
+    let body: { task?: ScheduledTaskShape; error?: string } | null;
+    let created: ScheduledTaskShape | undefined;
+    try {
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newName, kind: newKind, cron: newCron, prompt: newPrompt }),
+      });
+      body = (await res.json().catch(() => null)) as { task?: ScheduledTaskShape; error?: string } | null;
+      created = body?.task;
+    } catch {
+      setTaskMessage("Could not reach the server");
+      return;
+    }
     if (created) {
       setTasks((prev) => [...prev, created]);
       setNewName("");
@@ -521,7 +596,7 @@ export default function SettingsPage() {
   if (!s) {
     return (
       <div className="flex min-h-screen items-center justify-center text-sm text-muted">
-        Loading settings…
+        {message || "Loading settings…"}
       </div>
     );
   }
