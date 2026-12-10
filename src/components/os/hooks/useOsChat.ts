@@ -67,6 +67,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   // Transcript-clear with a short undo window (matches /basic's New chat).
   const [cleared, setCleared] = useState<UIMessage[] | null>(null);
   const clearTimer = useRef<number | undefined>(undefined);
+  const clearReq = useRef<Promise<unknown> | null>(null);
   useEffect(() => () => clearTimeout(clearTimer.current), []);
 
   const resetTransient = useCallback(() => {
@@ -115,7 +116,9 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       clearTimer.current = window.setTimeout(() => setCleared(null), 6000);
       // Server rows are wiped now, not lazily on the next send — otherwise a
       // reload before the next send resurrects the "cleared" transcript.
-      void fetch("/api/chat", { method: "DELETE" }).catch(() => {});
+      // keepalive lets the request survive an immediate navigation. The
+      // in-flight promise is kept so the undo's PATCH can sequence after it.
+      clearReq.current = fetch("/api/chat", { method: "DELETE", keepalive: true }).catch(() => {});
     }
     setMessages([]);
     resetTransient();
@@ -124,15 +127,20 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   const restoreCleared = useCallback(() => {
     clearTimeout(clearTimer.current);
     setCleared(null);
-    if (cleared) {
-      setMessages(cleared);
-      // Re-persist immediately so the undo survives a reload too.
-      void fetch("/api/chat", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: cleared }),
-      }).catch(() => {});
-    }
+    if (!cleared) return;
+    setMessages(cleared);
+    // Sequence the re-persist after any in-flight DELETE — otherwise the late
+    // delete wipes the rows the undo just re-inserted.
+    const settled = clearReq.current ?? Promise.resolve();
+    clearReq.current = settled
+      .then(() =>
+        fetch("/api/chat", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: cleared }),
+        }),
+      )
+      .catch(() => {});
   }, [cleared, setMessages]);
 
   const openSession = useCallback(

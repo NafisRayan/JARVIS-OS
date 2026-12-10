@@ -371,6 +371,12 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
   const streaming = chatStatus === "submitted" || chatStatus === "streaming";
 
+  // Transcript-clear with a short undo window. Declared before `send` so the
+  // send path can disarm it.
+  const [cleared, setCleared] = useState<UIMessage[] | null>(null);
+  const clearTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => clearTimeout(clearTimer.current), []);
+
   const send = useCallback(
     (text: string, image?: string | null) => {
       const trimmed = text.trim();
@@ -378,6 +384,10 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       stopSpeech(); // never let an old reply keep talking over a new input
       setError("");
       clearError();
+      // A send after a clear makes the armed undo stale — restoring would
+      // clobber this message.
+      setCleared(null);
+      clearTimeout(clearTimer.current);
       setInput("");
       setImageB64(null);
       sendMessage(
@@ -575,10 +585,10 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const empty = messages.length === 0;
 
   // Transcript-clear with a short undo window: the previous messages stay in
-  // Recent, but the pill makes the wipe reversible for a few seconds.
-  const [cleared, setCleared] = useState<UIMessage[] | null>(null);
-  const clearTimer = useRef<number | undefined>(undefined);
+  // Recent, the server rows are wiped immediately, and the pill re-persists
+  // the transcript if undone.
   const emptyMainRef = useRef<HTMLDivElement | null>(null);
+  const clearReq = useRef<Promise<unknown> | null>(null);
   const clearTranscript = useCallback(() => {
     if (!messages.length) return;
     const prev = messages;
@@ -588,13 +598,30 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     setCleared(prev);
     clearTimeout(clearTimer.current);
     clearTimer.current = window.setTimeout(() => setCleared(null), 6000);
+    // Wipe server rows now — not lazily on the next send — so a reload before
+    // the next send can't resurrect the cleared transcript. keepalive lets the
+    // request survive an immediate navigation. The in-flight promise is kept
+    // so the undo's PATCH can be sequenced after it.
+    clearReq.current = fetch("/api/chat", { method: "DELETE", keepalive: true }).catch(() => {});
   }, [messages, setMessages]);
   const restoreCleared = useCallback(() => {
     clearTimeout(clearTimer.current);
     setCleared(null);
-    if (cleared) setMessages(cleared);
+    if (!cleared) return;
+    setMessages(cleared);
+    // Sequence the re-persist after any in-flight DELETE — otherwise the late
+    // delete wipes the rows the undo just re-inserted.
+    const settled = clearReq.current ?? Promise.resolve();
+    clearReq.current = settled
+      .then(() =>
+        fetch("/api/chat", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: cleared }),
+        }),
+      )
+      .catch(() => {});
   }, [cleared, setMessages]);
-  useEffect(() => () => clearTimeout(clearTimer.current), []);
   // The transcript and empty-state <main> share one DOM node (same element
   // position in the JSX tree), so the transcript's scroll position survives
   // the branch flip — start the empty state at the top.
@@ -860,10 +887,13 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <p className="mb-2 ml-3 text-sm font-medium text-muted">Recent</p>
         )}
         <ul>
-          {sessions.slice(0, 8).map((s, i) => (
-            <li key={i}>
+          {sessions.slice(0, 8).map((s) => (
+            <li key={s.title}>
               <button
                 onClick={() => {
+                  // Opening another session invalidates the armed clear-undo.
+                  setCleared(null);
+                  clearTimeout(clearTimer.current);
                   setMessages(s.messages);
                   setError("");
                   setSidebarOpen(false);
@@ -1069,6 +1099,9 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     <li key={s.title}>
                       <button
                         onClick={() => {
+                          // Opening another session invalidates the armed clear-undo.
+                          setCleared(null);
+                          clearTimeout(clearTimer.current);
                           setMessages(s.messages);
                           setError("");
                           setSidebarOpen(false);

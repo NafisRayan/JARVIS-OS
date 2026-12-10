@@ -91,7 +91,8 @@ describe("reconcile (server rows survive client saves)", () => {
     const msgs = [uiMessage("user", "restored transcript")];
     await chatStore.saveChat(msgs);
     await chatStore.saveChat([]); // clear
-    expect(chatStore.loadChat().then((l) => l.some((m) => JSON.stringify(m.parts).includes("restored transcript")))).toBeTruthy();
+    const gone = await chatStore.loadChat();
+    expect(gone.some((m) => JSON.stringify(m.parts).includes("restored transcript"))).toBe(false);
     await chatStore.saveChat(msgs); // undo
     const loaded = await chatStore.loadChat();
     expect(loaded.some((m) => JSON.stringify(m.parts).includes("restored transcript"))).toBe(true);
