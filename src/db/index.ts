@@ -44,5 +44,20 @@ function createDb(): Database {
 
 const globalForDb = globalThis as unknown as { __jarvisDb?: Database };
 
-export const db = globalForDb.__jarvisDb ?? createDb();
-if (!globalForDb.__jarvisDb) globalForDb.__jarvisDb = db;
+function getDb(): Database {
+  globalForDb.__jarvisDb ??= createDb();
+  return globalForDb.__jarvisDb;
+}
+
+/** Lazily-initialized database handle. Init must NOT happen at module scope:
+ * `next build` evaluates route modules ("collecting page data") on Vercel
+ * where DATABASE_URL may legitimately be unset — a module-scope throw there
+ * kills the whole build. The createDb error surfaces on first real query
+ * instead, with the same actionable message. */
+export const db: Database = new Proxy({} as Database, {
+  get(_target, prop, receiver) {
+    const real = getDb() as unknown as Record<string | symbol, unknown>;
+    const value = Reflect.get(real, prop, receiver);
+    return typeof value === "function" ? value.bind(real) : value;
+  },
+});
