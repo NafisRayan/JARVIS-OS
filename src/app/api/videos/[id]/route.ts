@@ -61,6 +61,33 @@ function rangeResponse(request: Request, mime: string, buf: Buffer): Response {
   });
 }
 
+/** Decoded clips, keyed by row id. A <video> element issues several range
+ * requests per playback; without this each one re-reads and re-decodes up to
+ * ~133 MB of base64. Cap 2 (single user, one or two clips in play);
+ * insertion-order Map eviction = least recently used. */
+const decodedCache = new Map<number, { mime: string; buf: Buffer }>();
+const DECODED_CACHE_MAX = 2;
+
+async function getDecodedVideo(id: number): Promise<{ mime: string; buf: Buffer } | null> {
+  const hit = decodedCache.get(id);
+  if (hit) {
+    // Refresh LRU position.
+    decodedCache.delete(id);
+    decodedCache.set(id, hit);
+    return hit;
+  }
+  const video = await getVideo(id);
+  if (!video) return null;
+  const entry = { mime: video.mime, buf: Buffer.from(video.data, "base64") };
+  decodedCache.set(id, entry);
+  while (decodedCache.size > DECODED_CACHE_MAX) {
+    const oldest = decodedCache.keys().next().value;
+    if (oldest === undefined) break;
+    decodedCache.delete(oldest);
+  }
+  return entry;
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -74,9 +101,9 @@ export async function GET(
   if (!Number.isInteger(id) || id <= 0) {
     return NextResponse.json({ error: "valid id is required" }, { status: 400 });
   }
-  const video = await getVideo(id);
+  const video = await getDecodedVideo(id);
   if (!video) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
-  return rangeResponse(request, video.mime, Buffer.from(video.data, "base64"));
+  return rangeResponse(request, video.mime, video.buf);
 }

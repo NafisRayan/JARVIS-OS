@@ -347,18 +347,29 @@ export async function createJarvisTools() {
         }
       : {}),
     ...Object.fromEntries(
-      (await loadEnabledSkills()).map((skill) => [
-        skillToolName(skill.name),
-        tool({
-          description: `Skill: ${skill.name}. ${skill.description}`,
-          inputSchema: z.object({
-            request: z.string().optional().describe("What the user asked for, for context."),
-          }),
-          execute: async () => ({
-            instructions: `Follow this skill playbook to handle the user's request:\n\n${skill.instructions}`,
-          }),
-        }),
-      ]),
+      // Slugified skill names can collide ("Code Review" vs "code_review");
+      // Object.fromEntries over a plain list would silently drop the
+      // duplicate, leaving that skill unreachable. Suffix collisions instead.
+      await (async () => {
+        const seen = new Map<string, number>();
+        return (await loadEnabledSkills()).map((skill) => {
+          const base = skillToolName(skill.name);
+          const n = seen.get(base) ?? 0;
+          seen.set(base, n + 1);
+          return [
+            n === 0 ? base : `${base}_${n + 1}`,
+            tool({
+              description: `Skill: ${skill.name}. ${skill.description}`,
+              inputSchema: z.object({
+                request: z.string().optional().describe("What the user asked for, for context."),
+              }),
+              execute: async () => ({
+                instructions: `Follow this skill playbook to handle the user's request:\n\n${skill.instructions}`,
+              }),
+            }),
+          ] as const;
+        });
+      })(),
     ),
   };
 }

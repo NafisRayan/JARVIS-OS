@@ -14,6 +14,7 @@ export type WeatherNow = {
 async function geocode(city: string) {
   const res = await fetch(
     `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`,
+    { signal: AbortSignal.timeout(10_000) },
   );
   if (!res.ok) throw new Error(`Geocoding failed (${res.status})`);
   const json = (await res.json()) as { results?: Array<{ latitude: number; longitude: number; name: string }> };
@@ -33,6 +34,7 @@ export async function getWeather(city?: string): Promise<WeatherNow> {
     `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}` +
       `&current=temperature_2m,weather_code,wind_speed_10m` +
       `&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto`,
+    { signal: AbortSignal.timeout(15_000) },
   );
   if (!res.ok) throw new Error(`Weather lookup failed (${res.status})`);
   const json = (await res.json()) as {

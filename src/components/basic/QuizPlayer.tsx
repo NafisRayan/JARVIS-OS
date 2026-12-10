@@ -18,18 +18,28 @@ const LETTERS = ["A", "B", "C", "D"];
 
 export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
   const [index, setIndex] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [score, setScore] = useState({ right: 0, wrong: 0 });
+  // One chosen option per question index: navigating Back shows the earlier
+  // answer and can never re-count it (score is derived, not incremented).
+  const [answers, setAnswers] = useState<Record<number, number>>({});
   const [finished, setFinished] = useState(false);
 
   const q = quiz.questions[index];
+  const picked = answers[index] ?? null;
   const answered = picked !== null;
+
+  const score = (() => {
+    let right = 0;
+    let wrong = 0;
+    for (const [idx, choice] of Object.entries(answers)) {
+      if (quiz.questions[Number(idx)]?.answerIndex === choice) right++;
+      else wrong++;
+    }
+    return { right, wrong };
+  })();
 
   function pick(i: number) {
     if (answered) return;
-    setPicked(i);
-    if (i === q.answerIndex) setScore((s) => ({ ...s, right: s.right + 1 }));
-    else setScore((s) => ({ ...s, wrong: s.wrong + 1 }));
+    setAnswers((a) => ({ ...a, [index]: i }));
   }
 
   function next() {
@@ -38,19 +48,16 @@ export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
       return;
     }
     setIndex((i) => i + 1);
-    setPicked(null);
   }
 
   function back() {
     if (index === 0) return;
     setIndex((i) => i - 1);
-    setPicked(null);
   }
 
   function restart() {
     setIndex(0);
-    setPicked(null);
-    setScore({ right: 0, wrong: 0 });
+    setAnswers({});
     setFinished(false);
   }
 

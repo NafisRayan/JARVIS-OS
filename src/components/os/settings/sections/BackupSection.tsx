@@ -56,8 +56,11 @@ export function BackupSection() {
             disabled={busy}
             onChange={(e) => {
               const file = e.currentTarget.files?.[0];
-              e.currentTarget.value = "";
-              if (file) void restore(file);
+              // Reset only after the restore finishes: resetting first
+              // invalidates the File handle in some Chromium builds
+              // (see DocumentsSection).
+              if (file) void restore(file).finally(() => { e.currentTarget.value = ""; });
+              else e.currentTarget.value = "";
             }}
           />
         </label>

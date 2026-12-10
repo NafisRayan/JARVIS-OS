@@ -20,6 +20,12 @@ export async function POST(request: Request) {
     return Response.json({ error: "Expected multipart/form-data audio upload." }, { status: 400 });
   }
 
+  // Reject oversized uploads before buffering them (multipart overhead is
+  // small; the exact File.size check below stays as enforcement).
+  if (Number(request.headers.get("content-length") ?? 0) > 21 * 1024 * 1024) {
+    return Response.json({ error: "Recording too large (max 20 MB)." }, { status: 413 });
+  }
+
   const form = await request.formData();
   const audio = form.get("audio");
   if (!(audio instanceof File) || audio.size === 0) {

@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { generateText } from "ai";
 import { db } from "@/db";
 import { messages, scheduledTasks } from "@/db/schema";
@@ -313,12 +313,13 @@ export async function createScheduledTask(input: {
   return row;
 }
 
-/** Lazily seed the default Morning digest when the table is empty (idempotent). */
+/** Lazily seed the default Morning digest when the table is empty
+ * (idempotent — one statement, so two concurrent cron calls can't both seed). */
 async function ensureSeedTask(): Promise<void> {
-  const existing = await db.select({ id: scheduledTasks.id }).from(scheduledTasks).limit(1);
-  if (existing.length === 0) {
-    await createScheduledTask({ name: "Morning digest", kind: "digest", cron: "0 13 * * *" });
-  }
+  await db.execute(sql`
+    INSERT INTO scheduled_tasks (name, kind, cron, prompt)
+    SELECT 'Morning digest', 'digest', '0 13 * * *', ''
+    WHERE NOT EXISTS (SELECT 1 FROM scheduled_tasks)`);
 }
 
 /** Run every enabled task whose schedule has fired since its last run. */
@@ -334,6 +335,22 @@ export async function runDueTasks(): Promise<TaskResult[]> {
   for (const task of tasks) {
     const lowerBound = task.lastRunAt ?? task.createdAt;
     if (!isDue(task.cron, lowerBound, now)) continue;
+    // Claim the slot atomically (compare-and-swap on lastRunAt) so two
+    // overlapping cron invocations — per-minute external cron plus Vercel, or
+    // a retried request — can never both run the same schedule slot.
+    const claimed = await db
+      .update(scheduledTasks)
+      .set({ lastRunAt: now })
+      .where(
+        and(
+          eq(scheduledTasks.id, task.id),
+          task.lastRunAt
+            ? eq(scheduledTasks.lastRunAt, task.lastRunAt)
+            : isNull(scheduledTasks.lastRunAt),
+        ),
+      )
+      .returning({ id: scheduledTasks.id });
+    if (!claimed.length) continue; // another invocation claimed it
     try {
       results.push(await runTask(task.id));
     } catch (err) {

@@ -50,12 +50,16 @@ describe("chat store", () => {
     expect(last.parts[0]).toMatchObject({ text: "Legacy row without parts JSON." });
   });
 
-  it("keeps only the last 50 messages", async () => {
+  it("keeps only the last 50 client messages (server rows always shown)", async () => {
     const bulk = Array.from({ length: 60 }, (_, i) => uiMessage(i % 2 ? "assistant" : "user", `message ${i}`));
     await chatStore.saveChat(bulk);
     const loaded = await chatStore.loadChat();
-    expect(loaded).toHaveLength(50);
-    expect(loaded[0].parts[0]).toMatchObject({ text: "message 10" });
+    // The 50-slot window counts client-authored rows only; server rows (the
+    // legacy row from the earlier test) are always included so reconcile can
+    // never evict client rows the user still has.
+    expect(loaded).toHaveLength(51);
+    expect(loaded[0].id.startsWith("legacy-")).toBe(true);
+    expect(loaded[1].parts[0]).toMatchObject({ text: "message 10" });
     expect(loaded.at(-1)!.parts[0]).toMatchObject({ text: "message 59" });
   });
 
@@ -105,5 +109,78 @@ describe("reconcile (server rows survive client saves)", () => {
     await chatStore.saveChat([a]);
     const loaded = await chatStore.loadChat();
     expect(loaded.some((m) => JSON.stringify(m.parts).includes("dropped message"))).toBe(false);
+  });
+});
+
+describe("chatStore regressions", () => {
+  function textOf(m: UIMessage): string {
+    return m.parts
+      .filter((p): p is { type: "text"; text: string } => p.type === "text")
+      .map((p) => p.text)
+      .join("");
+  }
+
+  it("does not duplicate server rows echoed back as legacy- projections", async () => {
+    const { db } = await import("@/db");
+    const { messages } = await import("@/db/schema");
+    await db.insert(messages).values({ role: "assistant", content: "DEDUPE REPORT ROW", parts: null });
+    const loaded = await chatStore.loadChat();
+    expect(loaded.some((m) => textOf(m).includes("DEDUPE REPORT ROW"))).toBe(true);
+    const rowsBefore = (await db.select().from(messages)).length;
+
+    await chatStore.saveChat(loaded); // client echoes the projection back
+
+    const rowsAfter = await db.select().from(messages);
+    expect(rowsAfter).toHaveLength(rowsBefore); // no duplicate row inserted
+    // The report still appears exactly once in the transcript.
+    const reloaded = await chatStore.loadChat();
+    expect(reloaded.filter((m) => textOf(m).includes("DEDUPE REPORT ROW"))).toHaveLength(1);
+  });
+
+  it("exposes the clear epoch; undo save after a clear still re-persists", async () => {
+    const msgs = [uiMessage("user", "epoch marker ask"), uiMessage("assistant", "epoch marker reply")];
+    const before = chatStore.lastClearEpoch();
+    await chatStore.saveChat(msgs);
+    await chatStore.clearChat();
+    // api/chat snapshots lastClearEpoch() per request and skips its stream-end
+    // save when this value moved — the DELETE must win over the late save.
+    expect(chatStore.lastClearEpoch()).not.toBe(before);
+    // The clear-undo PATCH is a fresh request and intentionally re-persists.
+    await chatStore.saveChat(msgs);
+    const loaded = await chatStore.loadChat();
+    expect(loaded.some((m) => textOf(m).includes("epoch marker"))).toBe(true);
+  });
+
+  it("a clear that lands mid-save prevents the reconcile write", async () => {
+    const msgs = [uiMessage("user", "midflight marker ask"), uiMessage("assistant", "midflight marker reply")];
+    const save = chatStore.saveChat(msgs); // transaction begins
+    await chatStore.clearChat(); // lands while the save is in flight
+    await save;
+    const loaded = await chatStore.loadChat();
+    expect(loaded.some((m) => textOf(m).includes("midflight marker"))).toBe(false);
+  });
+
+  it("server rows never evict client messages from the load window", async () => {
+    const { db } = await import("@/db");
+    const { messages } = await import("@/db/schema");
+    // 60 client rows, then a server report between saves, then one more client
+    // row: the load window is computed over client rows only, so the oldest
+    // in-window client row survives next to the server row.
+    const bulk = Array.from({ length: 60 }, (_, i) => uiMessage("user", `window msg ${i}`));
+    await chatStore.saveChat(bulk);
+    await db.insert(messages).values({ role: "assistant", content: "WINDOW REPORT ROW", parts: null });
+    await chatStore.saveChat([...bulk, uiMessage("user", "window sentinel")]);
+
+    const loaded = await chatStore.loadChat();
+    expect(loaded.some((m) => textOf(m).includes("window msg 11"))).toBe(true); // oldest in-window client row
+    expect(loaded.some((m) => textOf(m).includes("window sentinel"))).toBe(true);
+    expect(loaded.filter((m) => textOf(m).includes("WINDOW REPORT ROW"))).toHaveLength(1);
+
+    // Reconciling with the loaded transcript must not delete in-window rows.
+    await chatStore.saveChat(loaded);
+    const reloaded = await chatStore.loadChat();
+    expect(reloaded.some((m) => textOf(m).includes("window msg 11"))).toBe(true);
+    expect(reloaded.some((m) => textOf(m).includes("window sentinel"))).toBe(true);
+    expect(reloaded.filter((m) => textOf(m).includes("WINDOW REPORT ROW"))).toHaveLength(1);
   });
 });

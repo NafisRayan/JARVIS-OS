@@ -15,11 +15,18 @@ export default function LoginPage() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ passphrase }),
-    });
+    let res: Response;
+    try {
+      res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passphrase }),
+      });
+    } catch {
+      setBusy(false);
+      setError("Could not reach the server.");
+      return;
+    }
     setBusy(false);
     if (res.ok) {
       router.push("/os");

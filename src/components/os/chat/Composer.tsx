@@ -122,8 +122,10 @@ export function Composer({ chat, clearNav }: Props) {
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
-            e.target.value = "";
-            if (f) readAsDataUrl(f).then(chat.setImage).catch(() => {});
+            // Reset only after the read finishes: resetting first invalidates
+            // the File handle in some Chromium builds (see DocumentsSection).
+            if (f) readAsDataUrl(f).then(chat.setImage).catch(() => {}).finally(() => { e.target.value = ""; });
+            else e.target.value = "";
           }}
         />
 

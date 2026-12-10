@@ -59,7 +59,15 @@ export async function createJarvisAgent(
     ...(tools ? { tools } : {}),
     stopWhen: stepCountIs(6),
     ...(tools && quizIntent
-      ? { toolChoice: { type: "tool" as const, toolName: "make_quiz" } }
+      ? {
+          // Force the quiz tool for the FIRST step only; a top-level toolChoice
+          // would keep forcing make_quiz on every loop step (up to 6 paid
+          // generations for one quiz).
+          prepareStep: ({ steps }: { steps: unknown[] }) =>
+            steps.length === 0
+              ? { toolChoice: { type: "tool" as const, toolName: "make_quiz" } }
+              : { toolChoice: "auto" as const },
+        }
       : {}),
   });
 }

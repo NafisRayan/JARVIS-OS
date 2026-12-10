@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { messages, reminders } from "@/db/schema";
 import { sendPushToAll } from "@/lib/push";
@@ -45,6 +45,14 @@ export async function runDueReminders(): Promise<Array<{ id: number; text: strin
   const results: Array<{ id: number; text: string; ok: boolean }> = [];
   for (const r of due) {
     if (r.dueAt.getTime() > now.getTime()) continue;
+    // Claim atomically (CAS on fired) so two overlapping cron invocations
+    // can't both fire the same reminder.
+    const claimed = await db
+      .update(reminders)
+      .set({ fired: true })
+      .where(and(eq(reminders.id, r.id), eq(reminders.fired, false)))
+      .returning({ id: reminders.id });
+    if (!claimed.length) continue; // another invocation claimed it
     let ok = true;
     try {
       const line = `⏰ Reminder: ${r.text}`;
@@ -53,7 +61,6 @@ export async function runDueReminders(): Promise<Array<{ id: number; text: strin
     } catch {
       ok = false;
     }
-    await db.update(reminders).set({ fired: true }).where(eq(reminders.id, r.id));
     results.push({ id: r.id, text: r.text, ok });
   }
   return results;

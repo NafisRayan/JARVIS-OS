@@ -2,7 +2,7 @@ import type { UIMessage } from "ai";
 import { z } from "zod";
 import { createJarvisAgent, streamJarvisReply, type AgentMode } from "@/lib/jarvis-agent";
 import { getSettings } from "@/lib/settings";
-import { clearChat, saveChat } from "@/lib/chatStore";
+import { clearChat, lastClearEpoch, saveChat } from "@/lib/chatStore";
 import { logUsage } from "@/lib/usage";
 
 const messageSchema = z.object({
@@ -60,7 +60,23 @@ export async function POST(request: Request) {
   }
 
   const startedAt = Date.now();
-  const result = await streamJarvisReply(agent, messages);
+  // Snapshot the clear epoch: if "New chat" lands while this stream runs, its
+  // DELETE must win — the stream-end save below would otherwise re-insert the
+  // entire pre-clear transcript.
+  const startEpoch = lastClearEpoch();
+  // convertToModelMessages validates parts deeply (e.g. file parts need a
+  // usable URL); a malformed payload must be a 400, not an unhandled 500 —
+  // and if such a part ever got persisted, every replay would otherwise brick
+  // the transcript.
+  let result;
+  try {
+    result = await streamJarvisReply(agent, messages);
+  } catch (err) {
+    return Response.json(
+      { error: err instanceof Error ? err.message : "Invalid messages." },
+      { status: 400 },
+    );
+  }
 
   return result.toUIMessageStreamResponse({
     originalMessages: messages,
@@ -93,8 +109,9 @@ export async function POST(request: Request) {
       return [err.message, detail].filter(Boolean).join(" — ").slice(0, 300);
     },
     onEnd: ({ messages: updated }) => {
-      // Fire-and-forget persistence of the final UI messages.
-      void saveChat(updated).catch(() => {});
+      // Fire-and-forget persistence of the final UI messages — skipped when a
+      // transcript clear happened during this request.
+      if (lastClearEpoch() === startEpoch) void saveChat(updated).catch(() => {});
       // Fire-and-forget usage telemetry from the finished stream.
       void (async () => {
         try {

@@ -1,4 +1,4 @@
-import { asc, inArray } from "drizzle-orm";
+import { asc, desc, inArray } from "drizzle-orm";
 import type { UIMessage } from "ai";
 import { db } from "@/db";
 import { messages as messagesTable } from "@/db/schema";
@@ -17,6 +17,21 @@ const HISTORY_LIMIT = 50;
  * client dropped (edit, regenerate, clear, window overflow) are deleted. The
  * whole pass runs in one transaction, so a crash or a second concurrent tab
  * can never leave the table between a delete and its insert. */
+
+/* A transcript clear must invalidate any reconcile already in flight: the
+ * "New chat" action does not stop an active stream, and its onEnd save would
+ * otherwise re-insert the entire pre-clear transcript right after clearChat
+ * removed it. Module state — correct for the single-instance deployment this
+ * app targets (single-connection pool); multi-instance would need a DB marker. */
+let clearEpoch = 0;
+
+/** Current clear epoch. A chat request snapshots it when it starts and skips
+ * its stream-end reconcile save if a clear happened meanwhile — otherwise the
+ * late save would resurrect the wiped transcript. The undo PATCH is a fresh
+ * request that intentionally re-persists after the clear and is unaffected. */
+export function lastClearEpoch(): number {
+  return clearEpoch;
+}
 
 function messageText(m: UIMessage): string {
   return m.parts
@@ -46,10 +61,22 @@ function decodeParts(raw: unknown): UIMessage | null {
 export async function saveChat(messages: UIMessage[]): Promise<void> {
   const incoming = messages
     .filter((m) => m.role === "user" || m.role === "assistant")
+    // loadChat projects id-less server rows (scheduler reports, reminders) as
+    // `legacy-{rowId}` for display; when the client echoes them back in a
+    // later save, drop them — the preserved original row already holds them
+    // and re-inserting the projection would duplicate every server report.
+    .filter((m) => !m.id.startsWith("legacy-"))
     .slice(-HISTORY_LIMIT);
 
+  const epochAtEntry = clearEpoch;
   await db.transaction(async (tx) => {
     const existing = await tx.select().from(messagesTable).orderBy(asc(messagesTable.id));
+
+    // A clear that landed while we awaited this read wins: skip the writes so
+    // a stale reconcile can't resurrect the wiped rows. (Callers that persist
+    // AFTER a clear on purpose — the clear-undo PATCH — go through their own
+    // request, which snapshot-checked the epoch in api/chat.)
+    if (epochAtEntry !== clearEpoch) return;
 
     const incomingIds = new Set(incoming.map((m) => m.id));
     const knownIds = new Set<string>();
@@ -87,8 +114,11 @@ export async function saveChat(messages: UIMessage[]): Promise<void> {
 }
 
 /** Wipe client-written transcript rows (the clear-transcript action). Server
- * rows and legacy rows survive — they were never in the client transcript. */
+ * rows and legacy rows survive — they were never in the client transcript.
+ * Bumps the clear epoch so a reconcile save that was already on its way (a
+ * stream finishing after "New chat") cannot resurrect the wiped rows. */
 export async function clearChat(): Promise<void> {
+  clearEpoch++;
   const existing = await db.select().from(messagesTable).orderBy(asc(messagesTable.id));
   const removeRowIds = existing.filter((row) => decodeParts(row.parts)?.id).map((row) => row.id);
   if (removeRowIds.length) {
@@ -96,21 +126,46 @@ export async function clearChat(): Promise<void> {
   }
 }
 
-export async function loadChat(): Promise<UIMessage[]> {
-  const rows = await db
-    .select()
-    .from(messagesTable)
-    .orderBy(asc(messagesTable.id))
-    .limit(200);
+/** Rows scanned from the tail when loading; bounds the read as server rows
+ * (scheduler reports) accumulate forever. */
+const SCAN_LIMIT = 1000;
 
-  return rows.slice(-HISTORY_LIMIT).map((row) => {
+export async function loadChat(): Promise<UIMessage[]> {
+  // Newest-first from the tail, then reversed back to row order.
+  const rows = (
+    await db.select().from(messagesTable).orderBy(desc(messagesTable.id)).limit(SCAN_LIMIT)
+  ).reverse();
+
+  // Window client-authored rows to the last HISTORY_LIMIT. saveChat deletes
+  // any client id the incoming transcript lacks, so the load window must be
+  // computed over client rows only — otherwise server reports filling the
+  // window would evict client rows the user still has and the next save
+  // would permanently delete them.
+  const loadedClientIds = new Set<string>();
+  let seenClient = 0;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const decoded = decodeParts(rows[i].parts);
+    if (!decoded) continue;
+    if (seenClient >= HISTORY_LIMIT) continue;
+    loadedClientIds.add(decoded.id);
+    seenClient++;
+  }
+
+  return rows.flatMap((row) => {
     const message = decodeParts(row.parts);
-    if (message) return message;
+    if (message) {
+      // Client-authored rows outside the window are dropped; id-less decoded
+      // rows are server-written and always shown.
+      if (message.id && !loadedClientIds.has(message.id)) return [];
+      return [message];
+    }
     // Legacy rows (pre-AI-SDK): plain text content.
-    return {
-      id: `legacy-${row.id}`,
-      role: row.role as "user" | "assistant",
-      parts: [{ type: "text", text: row.content }],
-    } satisfies UIMessage;
+    return [
+      {
+        id: `legacy-${row.id}`,
+        role: row.role as "user" | "assistant",
+        parts: [{ type: "text", text: row.content }],
+      } satisfies UIMessage,
+    ];
   });
 }

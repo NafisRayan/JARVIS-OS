@@ -132,6 +132,9 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
   }, []);
 
   const start = useCallback(() => {
+    // Already live: creating a second recognizer would orphan the first, whose
+    // late onend can then deliver a duplicate transcript (double send).
+    if (listening) return;
     if (Capacitor.isNativePlatform()) {
       void startNative();
       return;
@@ -185,7 +188,7 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
       setListening(false);
       setError("Could not start the microphone — is another app using it?");
     }
-  }, [startNative]);
+  }, [listening, startNative]);
 
   const stop = useCallback(() => {
     if (Capacitor.isNativePlatform()) {
