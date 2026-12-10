@@ -64,6 +64,11 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   const { messages, sendMessage, status, stop, regenerate, setMessages, clearError } = chat;
   const streaming = status === "submitted" || status === "streaming";
 
+  // Transcript-clear with a short undo window (matches /basic's New chat).
+  const [cleared, setCleared] = useState<UIMessage[] | null>(null);
+  const clearTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => clearTimeout(clearTimer.current), []);
+
   const resetTransient = useCallback(() => {
     followupReq.current++;
     setFollowups([]);
@@ -77,6 +82,10 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       if ((!trimmed && !attachment) || streaming) return;
       stopSpeech();
       resetTransient();
+      // A send after a clear makes the armed undo stale — restoring would
+      // clobber this message.
+      setCleared(null);
+      clearTimeout(clearTimer.current);
       setImage(null);
       setInput("");
       sendMessage(
@@ -99,16 +108,14 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   });
   const voice = useVoiceInput((text) => sendRef.current(text, imageRef.current), { cloudStt: bootstrap.cloudStt });
 
-  // Transcript-clear with a short undo window (matches /basic's New chat).
-  const [cleared, setCleared] = useState<UIMessage[] | null>(null);
-  const clearTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => clearTimeout(clearTimer.current), []);
-
   const newSession = useCallback(() => {
     if (messages.length) {
       setCleared(messages);
       clearTimeout(clearTimer.current);
       clearTimer.current = window.setTimeout(() => setCleared(null), 6000);
+      // Server rows are wiped now, not lazily on the next send — otherwise a
+      // reload before the next send resurrects the "cleared" transcript.
+      void fetch("/api/chat", { method: "DELETE" }).catch(() => {});
     }
     setMessages([]);
     resetTransient();
@@ -117,11 +124,22 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   const restoreCleared = useCallback(() => {
     clearTimeout(clearTimer.current);
     setCleared(null);
-    if (cleared) setMessages(cleared);
+    if (cleared) {
+      setMessages(cleared);
+      // Re-persist immediately so the undo survives a reload too.
+      void fetch("/api/chat", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: cleared }),
+      }).catch(() => {});
+    }
   }, [cleared, setMessages]);
 
   const openSession = useCallback(
     (s: ChatSession) => {
+      // Opening another session invalidates the armed clear-undo.
+      setCleared(null);
+      clearTimeout(clearTimer.current);
       setMessages(s.messages);
       resetTransient();
     },

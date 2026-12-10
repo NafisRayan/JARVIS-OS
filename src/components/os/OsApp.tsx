@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { ChatBootstrap } from "@/lib/bootstrap";
+import { readSoundPref, writeSoundPref } from "@/lib/sound-pref";
 import { cn } from "@/lib/cn";
 import { ChatView } from "./chat/ChatView";
 import { DataView } from "./data/DataView";
@@ -39,12 +40,12 @@ function ViewPane({ id, active, children }: { id: OsView; active: boolean; child
 export function OsApp({ bootstrap }: { bootstrap: ChatBootstrap }) {
   const [view, setView] = useOsView();
   const [soundOn, setSoundOn] = useState(true);
-  // Sound is a product-wide preference shared with /basic via `jarvis-sound`
-  // (useVoiceOut's mute writes the same key). Restore the last choice; child
-  // hook effects have already run by the time this does, so the read is safe.
+  // Sound is a product-wide preference shared with /basic via sound-pref.
+  // Restore the last choice; child hook effects have already run by the time
+  // this does, so the read is safe.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- persisted UI state, browser-only
-    setSoundOn(localStorage.getItem("jarvis-sound") !== "off");
+    setSoundOn(readSoundPref());
   }, []);
   const [toolsListOpen, setToolsListOpen] = useState(false);
   const [desktopSidebar, setDesktopSidebar] = useState(true);
@@ -73,9 +74,7 @@ export function OsApp({ bootstrap }: { bootstrap: ChatBootstrap }) {
   const toggleSound = useCallback(() => {
     setSoundOn((on) => {
       const next = !on;
-      try {
-        localStorage.setItem("jarvis-sound", next ? "on" : "off");
-      } catch {}
+      writeSoundPref(next);
       return next;
     });
   }, []);

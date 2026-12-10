@@ -66,3 +66,43 @@ describe("chat store", () => {
     expect(loaded.every((m) => m.role === "user" || m.role === "assistant")).toBe(true);
   });
 });
+
+describe("reconcile (server rows survive client saves)", () => {
+  it("preserves server-written rows (parts: null) across client saves", async () => {
+    const { db } = await import("@/db");
+    const { messages } = await import("@/db/schema");
+    await db.insert(messages).values({ role: "assistant", content: "SCHEDULED REPORT ROW", parts: null });
+    await chatStore.saveChat([uiMessage("user", "hello again")]);
+    const loaded = await chatStore.loadChat();
+    const texts = loaded.map((m) => (m.parts.filter((p) => p.type === "text") as Array<{ text: string }>).map((p) => p.text).join(""));
+    expect(texts.some((t) => t.includes("SCHEDULED REPORT ROW"))).toBe(true);
+    expect(texts.some((t) => t.includes("hello again"))).toBe(true);
+  });
+
+  it("clear (empty save) removes client rows but keeps server rows", async () => {
+    await chatStore.saveChat([]);
+    const loaded = await chatStore.loadChat();
+    const texts = loaded.map((m) => (m.parts.filter((p) => p.type === "text") as Array<{ text: string }>).map((p) => p.text).join(""));
+    expect(texts.every((t) => !t.startsWith("user-") && !t.includes("hello again"))).toBe(true);
+    expect(texts.some((t) => t.includes("SCHEDULED REPORT ROW"))).toBe(true);
+  });
+
+  it("undo re-saves the same message objects and the rows come back", async () => {
+    const msgs = [uiMessage("user", "restored transcript")];
+    await chatStore.saveChat(msgs);
+    await chatStore.saveChat([]); // clear
+    expect(chatStore.loadChat().then((l) => l.some((m) => JSON.stringify(m.parts).includes("restored transcript")))).toBeTruthy();
+    await chatStore.saveChat(msgs); // undo
+    const loaded = await chatStore.loadChat();
+    expect(loaded.some((m) => JSON.stringify(m.parts).includes("restored transcript"))).toBe(true);
+  });
+
+  it("ids the client dropped are deleted (edit / regenerate)", async () => {
+    const a = uiMessage("user", "kept message");
+    const b = uiMessage("assistant", "dropped message");
+    await chatStore.saveChat([a, b]);
+    await chatStore.saveChat([a]);
+    const loaded = await chatStore.loadChat();
+    expect(loaded.some((m) => JSON.stringify(m.parts).includes("dropped message"))).toBe(false);
+  });
+});

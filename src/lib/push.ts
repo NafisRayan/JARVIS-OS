@@ -3,6 +3,16 @@ import webpush from "web-push";
 import { db } from "@/db";
 import { pushSubscriptions } from "@/db/schema";
 import { getSettings, updateSettings } from "@/lib/settings";
+import { assertPublicUrl } from "@/lib/safe-fetch";
+
+/** Push endpoints become server-side egress (web-push POSTs a VAPID-signed
+ * JWT to them on every notification), so they get the same public-host guard
+ * as every other stored URL — plus an https requirement. Throws on bad input. */
+export async function assertValidPushEndpoint(endpoint: string): Promise<URL> {
+  const url = await assertPublicUrl(endpoint);
+  if (url.protocol !== "https:") throw new Error("push endpoint must be https");
+  return url;
+}
 
 export async function ensureVapidKeys(): Promise<{
   publicKey: string;

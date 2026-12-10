@@ -1,18 +1,33 @@
 import type { UIMessage } from "ai";
+import { z } from "zod";
 import { createJarvisAgent, streamJarvisReply, type AgentMode } from "@/lib/jarvis-agent";
 import { getSettings } from "@/lib/settings";
-import { saveChat } from "@/lib/chatStore";
+import { clearChat, saveChat } from "@/lib/chatStore";
 import { logUsage } from "@/lib/usage";
 
+const messageSchema = z.object({
+  id: z.string().optional(),
+  role: z.enum(["user", "assistant", "system"]),
+  parts: z.array(z.unknown()),
+});
+
+const chatBodySchema = z.object({
+  messages: z.array(messageSchema).min(1),
+  visionCapable: z.boolean().optional(),
+  mode: z.enum(["chat", "research"]).optional(),
+});
+
+const saveBodySchema = z.object({
+  messages: z.array(messageSchema),
+});
+
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as {
-    messages?: UIMessage[];
-    visionCapable?: boolean;
-    mode?: AgentMode;
-  } | null;
-  if (!body?.messages?.length) {
-    return Response.json({ error: "messages are required" }, { status: 400 });
+  const raw = (await request.json().catch(() => null)) as unknown;
+  const parsed = chatBodySchema.safeParse(raw);
+  if (!parsed.success) {
+    return Response.json({ error: "messages (array of {role, parts}) is required" }, { status: 400 });
   }
+  const body = parsed.data;
 
   const settings = await getSettings();
   if (!settings.baseUrl || !settings.apiKey || !settings.model) {
@@ -22,7 +37,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const messages = body.messages;
+  // The zod parse validated the wire shape; the SDK's richer message type is
+  // compatible with it (parts are re-parsed downstream).
+  const messages = body.messages as UIMessage[];
   // Unknown/absent values fall back to chat so existing clients behave as before.
   const mode: AgentMode = body.mode === "research" ? "research" : "chat";
   const lastUserText = [...(messages.at(-1)?.parts ?? [])]
@@ -95,4 +112,23 @@ export async function POST(request: Request) {
       })();
     },
   });
+}
+
+/** Clear-transcript action: wipes client-written rows; server rows (scheduler
+ * reports, reminders) and legacy rows survive. */
+export async function DELETE() {
+  await clearChat();
+  return Response.json({ ok: true });
+}
+
+/** Persist a transcript directly — the clear-undo re-saves its restored
+ * messages so a reload doesn't resurrect the cleared state. */
+export async function PATCH(request: Request) {
+  const raw = (await request.json().catch(() => null)) as unknown;
+  const parsed = saveBodySchema.safeParse(raw);
+  if (!parsed.success) {
+    return Response.json({ error: "messages (array of {role, parts}) is required" }, { status: 400 });
+  }
+  await saveChat(parsed.data.messages as UIMessage[]);
+  return Response.json({ ok: true });
 }

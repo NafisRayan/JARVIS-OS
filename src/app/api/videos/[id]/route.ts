@@ -7,6 +7,16 @@ async function requireSession(): Promise<boolean> {
   return isValidSession((await cookies()).get(SESSION_COOKIE)?.value);
 }
 
+/** Video responses are served with the same hardening as /api/images: nosniff
+ * plus a sandboxed CSP, so stored bytes can never execute same-origin. */
+function secureHeaders(mime: string): Record<string, string> {
+  return {
+    "content-type": mime,
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; sandbox",
+  };
+}
+
 /** Serve a byte slice for Range requests (Safari requires 206 for seeking);
  * falls back to the full body. */
 function rangeResponse(request: Request, mime: string, buf: Buffer): Response {
@@ -15,7 +25,7 @@ function rangeResponse(request: Request, mime: string, buf: Buffer): Response {
   if (!match || (match[1] === "" && match[2] === "")) {
     return new Response(new Uint8Array(buf), {
       headers: {
-        "content-type": mime,
+        ...secureHeaders(mime),
         "accept-ranges": "bytes",
         "cache-control": "private, max-age=3600",
       },
@@ -42,7 +52,7 @@ function rangeResponse(request: Request, mime: string, buf: Buffer): Response {
   return new Response(new Uint8Array(buf.subarray(start, end + 1)), {
     status: 206,
     headers: {
-      "content-type": mime,
+      ...secureHeaders(mime),
       "content-length": String(end - start + 1),
       "content-range": `bytes ${start}-${end}/${size}`,
       "accept-ranges": "bytes",

@@ -129,3 +129,52 @@ describe("SSRF guard wiring", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("download mime sanitization", () => {
+  it("stores video/mp4 even when the provider claims text/html", async () => {
+    await seedJob("jm");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown) => {
+        const url = String(input);
+        if (url.includes("/videos/jm/content")) {
+          return new Response("<script>alert(1)</script>", {
+            status: 200,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          });
+        }
+        return jobResponse("completed");
+      }),
+    );
+    const { checkPendingVideos } = await import("@/lib/videogen");
+    const out = await checkPendingVideos();
+    expect(out.completed).toHaveLength(1);
+    const { db } = await import("@/db");
+    const res = (await db.execute(sql`SELECT mime FROM generated_videos ORDER BY id DESC LIMIT 1`)) as unknown as {
+      rows: Array<{ mime: string }>;
+    };
+    expect(res.rows[0].mime).toBe("video/mp4");
+  });
+
+  it("keeps a genuine webm content-type", async () => {
+    await seedJob("jw");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown) => {
+        const url = String(input);
+        if (url.includes("/videos/jw/content")) {
+          return new Response("webm-bytes", { status: 200, headers: { "content-type": "video/webm" } });
+        }
+        return jobResponse("completed");
+      }),
+    );
+    const { checkPendingVideos } = await import("@/lib/videogen");
+    const out = await checkPendingVideos();
+    expect(out.completed).toHaveLength(1);
+    const { db } = await import("@/db");
+    const res = (await db.execute(sql`SELECT mime FROM generated_videos ORDER BY id DESC LIMIT 1`)) as unknown as {
+      rows: Array<{ mime: string }>;
+    };
+    expect(res.rows[0].mime).toBe("video/webm");
+  });
+});

@@ -111,3 +111,17 @@ describe("sendPushToAll", () => {
     expect(sendNotification).not.toHaveBeenCalled();
   });
 });
+
+describe("assertValidPushEndpoint", () => {
+  it("accepts a public https endpoint", async () => {
+    await expect(push.assertValidPushEndpoint("https://fcm.googleapis.com/fcm/send/abc")).resolves.toBeTruthy();
+  });
+
+  it("rejects plain http endpoints", async () => {
+    await expect(push.assertValidPushEndpoint("http://fcm.googleapis.com/fcm/send/abc")).rejects.toThrow(/https/);
+  });
+
+  it("rejects internal hosts before anything is stored", async () => {
+    await expect(push.assertValidPushEndpoint("https://localhost:9222/endpoint")).rejects.toThrow();
+  });
+});
