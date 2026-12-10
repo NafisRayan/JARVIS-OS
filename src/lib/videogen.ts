@@ -105,7 +105,7 @@ async function fetchJob(cfg: { baseUrl: string; apiKey: string }, jobId: string)
 async function downloadContent(
   cfg: { baseUrl: string; apiKey: string },
   jobId: string,
-): Promise<{ mime: string; data: string }> {
+): Promise<{ mime: string; bytes: Buffer }> {
   // Provider-returned clip over an untrusted URL; 100MB covers any sane short
   // generation without an unbounded buffer. Real timeout — the default 15s
   // would abort mid-download on a ~45MB clip at 25Mbps, after the paid
@@ -122,7 +122,8 @@ async function downloadContent(
   // compromised provider can't smuggle executable content into /api/videos.
   const rawMime = res.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
   const mime = rawMime === "video/webm" ? "video/webm" : "video/mp4";
-  return { mime, data: buf.toString("base64") };
+  // Raw bytes end to end: no base64 in storage, no decode amplification on serve.
+  return { mime, bytes: buf };
 }
 
 /* ---------- public API ---------- */
@@ -175,10 +176,10 @@ export async function generateAndStoreVideo(
     throw new Error(`Video generation failed: ${jobErrorMessage(job)}`);
   }
 
-  const { mime, data } = await downloadContent(cfg, jobId);
+  const { mime, bytes } = await downloadContent(cfg, jobId);
   const [row] = await db
     .insert(generatedVideos)
-    .values({ prompt, model: cfg.model, seconds, mime, data })
+    .values({ prompt, model: cfg.model, seconds, mime, bytes, data: "" })
     .returning({ id: generatedVideos.id, createdAt: generatedVideos.createdAt });
   return { id: row.id, prompt, model: cfg.model, seconds, mime, url: `/api/videos/${row.id}` };
 }
@@ -232,7 +233,7 @@ export async function checkPendingVideos(): Promise<{
         continue;
       }
       if (job.status === "completed") {
-        let content: { mime: string; data: string };
+        let content: { mime: string; bytes: Buffer };
         try {
           content = await downloadContent(cfg, row.jobId);
         } catch {
@@ -240,10 +241,10 @@ export async function checkPendingVideos(): Promise<{
           stillRunning++;
           continue;
         }
-        const { mime, data } = content;
+        const { mime, bytes } = content;
         const [inserted] = await db
           .insert(generatedVideos)
-          .values({ prompt: row.prompt, model: row.model, seconds: row.seconds, mime, data })
+          .values({ prompt: row.prompt, model: row.model, seconds: row.seconds, mime, bytes, data: "" })
           .returning({ id: generatedVideos.id });
         completed.push({ prompt: row.prompt, videoUrl: `/api/videos/${inserted.id}` });
         await db.delete(videoJobs).where(eq(videoJobs.id, row.id));
@@ -260,9 +261,14 @@ export async function checkPendingVideos(): Promise<{
   return { completed, failed, stillRunning };
 }
 
-export async function getVideo(id: number): Promise<{ mime: string; data: string } | null> {
+export async function getVideo(id: number): Promise<{ mime: string; data: Buffer } | null> {
   const rows = await db.select().from(generatedVideos).where(eq(generatedVideos.id, id));
-  return rows[0] ? { mime: rows[0].mime, data: rows[0].data } : null;
+  const row = rows[0];
+  if (!row) return null;
+  // New rows store raw bytes in `bytes`; legacy rows (pre-bytea) keep base64
+  // text in `data`. One Buffer either way.
+  const bytes = row.bytes ?? Buffer.from(row.data ?? "", "base64");
+  return { mime: row.mime, data: bytes };
 }
 
 export async function listVideos(limit = 30): Promise<

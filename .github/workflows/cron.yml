@@ -1,0 +1,30 @@
+# Reliable cron for self-hosted/free deployments: Vercel's hobby cron runs
+# daily, but reminders and per-minute scheduled agents need frequent ticks.
+# This workflow pings /api/cron every 5 minutes using the same x-jarvis-key
+# header the route accepts. Free, no extra infra.
+#
+# Setup (repo Settings → Secrets and variables → Actions):
+#   JARVIS_CRON_URL = https://<your-app>.vercel.app/api/cron
+#   JARVIS_CRON_KEY = your JARVIS_PASSPHRASE value
+name: cron
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: jarvis-cron
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping JARVIS cron
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 120 \
+            -H "x-jarvis-key: ${{ secrets.JARVIS_CRON_KEY }}" \
+            "${{ secrets.JARVIS_CRON_URL }}")
+          echo "GET /api/cron -> HTTP $code"
+          test "$code" = "200"

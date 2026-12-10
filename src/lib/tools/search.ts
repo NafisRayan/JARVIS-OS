@@ -7,7 +7,53 @@ export type SearchResult = {
   description: string;
 };
 
-const RETRY_DELAYS_MS = [1_500, 4_000];
+const FETCH_TIMEOUT_MS = 10_000;
+const SCRAPE_ATTEMPTS = 3;
+// Jittered backoff after rate-limit/429/5xx-class failures (the scraping
+// client's "anomaly" blocks count too), capped so a fully rate-limited call
+// adds at most ~3s of waiting before the error surfaces.
+const BACKOFF_MIN_MS = 500;
+const BACKOFF_MAX_MS = 1_500;
+const BACKOFF_BUDGET_MS = 3_000;
+
+// Results are cached per normalized query for 10 minutes, evicted in
+// insertion order past 100 entries. Only non-empty result sets are cached:
+// an anomaly block can parse as empty, and pinning that as "no hits" for 10
+// minutes would be worse than re-asking. fetchPageText is deliberately never
+// cached — page content must stay fresh.
+const SEARCH_CACHE_TTL_MS = 10 * 60 * 1_000;
+const SEARCH_CACHE_MAX_ENTRIES = 100;
+
+type CacheEntry = { results: SearchResult[]; expiresAt: number };
+const searchCache = new Map<string, CacheEntry>();
+
+function normalizeCacheKey(query: string): string {
+  return query.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function cacheGet(key: string): SearchResult[] | null {
+  const entry = searchCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    searchCache.delete(key);
+    return null;
+  }
+  return entry.results;
+}
+
+function cacheSet(key: string, results: SearchResult[]): void {
+  if (!results.length) return;
+  if (searchCache.size >= SEARCH_CACHE_MAX_ENTRIES && !searchCache.has(key)) {
+    const oldest = searchCache.keys().next().value;
+    if (oldest !== undefined) searchCache.delete(oldest);
+  }
+  searchCache.set(key, { results, expiresAt: Date.now() + SEARCH_CACHE_TTL_MS });
+}
+
+/** Test seam: reset the module-level search cache between tests. */
+export function __clearSearchCache(): void {
+  searchCache.clear();
+}
 
 function delay(ms: number): Promise<void> {
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -15,26 +61,81 @@ function delay(ms: number): Promise<void> {
   return promise;
 }
 
+/** Rejects unless `p` settles within `ms`. duck-duck-scrape exposes no
+ * AbortSignal hook, so its calls are bounded with a race; the direct endpoint
+ * fetches use AbortSignal.timeout directly. */
+async function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  const { promise: timedOut, reject } = Promise.withResolvers<never>();
+  const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  try {
+    return await Promise.race([p, timedOut]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Non-OK fallback responses, carrying the status for backoff classification. */
+class EndpointStatusError extends Error {
+  constructor(
+    endpoint: string,
+    readonly status: number,
+  ) {
+    super(`${endpoint} endpoint returned ${status}`);
+    this.name = "EndpointStatusError";
+  }
+}
+
+/** 429/5xx-class endpoint failures — and any scraper error, which is an
+ * "anomaly" block by definition — are worth backing off before the next
+ * attempt; other failures (e.g. a 403) move on immediately. */
+function isRateLimitFailure(err: unknown): boolean {
+  if (err instanceof EndpointStatusError) return err.status === 429 || err.status >= 500;
+  return true;
+}
+
 export async function webSearch(query: string, limit = 8): Promise<SearchResult[]> {
   const trimmed = query.trim();
   if (!trimmed) throw new Error("web_search requires a non-empty query");
 
+  const cacheKey = normalizeCacheKey(trimmed);
+  const cached = cacheGet(cacheKey);
+  if (cached) return cached;
+
+  let lastError: unknown;
+  let backoffSpentMs = 0;
+  const backoffAfterFailure = async (err: unknown): Promise<void> => {
+    if (!isRateLimitFailure(err)) return;
+    const remaining = BACKOFF_BUDGET_MS - backoffSpentMs;
+    if (remaining <= 0) return;
+    const wait = Math.min(
+      BACKOFF_MIN_MS + Math.floor(Math.random() * (BACKOFF_MAX_MS - BACKOFF_MIN_MS + 1)),
+      remaining,
+    );
+    backoffSpentMs += wait;
+    await delay(wait);
+  };
+
   // The scraping client is frequently rate-limited ("anomaly" responses), so retry
   // with backoff before giving up.
-  let lastError: unknown;
-  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
-    if (attempt > 0) await delay(RETRY_DELAYS_MS[attempt - 1]);
+  for (let attempt = 0; attempt < SCRAPE_ATTEMPTS; attempt++) {
+    if (attempt > 0) await backoffAfterFailure(lastError);
     try {
-      const res = await search(trimmed, { safeSearch: SafeSearchType.OFF });
+      const res = await withTimeout(
+        search(trimmed, { safeSearch: SafeSearchType.OFF }),
+        FETCH_TIMEOUT_MS,
+        "duck-duck-scrape",
+      );
       // An anomaly block frequently parses as an empty result set rather than a
       // thrown error — an empty scrape must not short-circuit: fall through to
       // the direct HTML endpoints, which sit in separate rate-limit pools.
       if (res.noResults || !res.results?.length) break;
-      return res.results.slice(0, limit).map((r) => ({
+      const results = res.results.slice(0, limit).map((r) => ({
         title: r.title,
         url: r.url,
         description: stripTags(r.description ?? ""),
       }));
+      cacheSet(cacheKey, results);
+      return results;
     } catch (err) {
       lastError = err;
     }
@@ -48,14 +149,21 @@ export async function webSearch(query: string, limit = 8): Promise<SearchResult[
   let sawEmptyPage = false;
   try {
     const results = await htmlSearch(trimmed, limit);
-    if (results.length) return results;
+    if (results.length) {
+      cacheSet(cacheKey, results);
+      return results;
+    }
     sawEmptyPage = true;
   } catch (err) {
     lastError = err;
+    await backoffAfterFailure(err);
   }
   try {
     const results = await liteSearch(trimmed, limit);
-    if (results.length) return results;
+    if (results.length) {
+      cacheSet(cacheKey, results);
+      return results;
+    }
     sawEmptyPage = true;
   } catch (err) {
     lastError = err;
@@ -78,10 +186,10 @@ async function htmlSearch(query: string, limit: number): Promise<SearchResult[]>
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
       },
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     },
   );
-  if (!res.ok) throw new Error(`html endpoint returned ${res.status}`);
+  if (!res.ok) throw new EndpointStatusError("html", res.status);
   const html = await res.text();
 
   const results: SearchResult[] = [];
@@ -110,9 +218,9 @@ async function liteSearch(query: string, limit: number): Promise<SearchResult[]>
       "User-Agent":
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
     },
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
-  if (!res.ok) throw new Error(`lite endpoint returned ${res.status}`);
+  if (!res.ok) throw new EndpointStatusError("lite", res.status);
   const html = await res.text();
 
   const results: SearchResult[] = [];
@@ -163,6 +271,7 @@ export async function fetchPageText(url: string, maxChars = 8000): Promise<strin
   // public hosts only, redirects re-checked, body size capped.
   const { res, text: html } = await safeFetchText(url, {
     headers: { "User-Agent": "Mozilla/5.0 (JARVIS assistant)" },
+    timeoutMs: FETCH_TIMEOUT_MS,
   });
   if (!res.ok) throw new Error(`fetch failed: ${res.status} for ${url}`);
   const contentType = res.headers.get("content-type") ?? "";

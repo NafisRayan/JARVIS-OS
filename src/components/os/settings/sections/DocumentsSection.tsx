@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { Trash2, Upload } from "lucide-react";
 import { Card, Hint, IconPill, List, Status } from "../fields";
-import { JSON_HEADERS, errorText, isAbort, readJson } from "./api";
+import { errorText, isAbort, readJson } from "./api";
 
 type Doc = { id: number; name: string; size: number; chunkCount?: number };
 type Load = { state: "loading" | "error" } | { state: "ready"; docs: Doc[] };
 
-const MAX_BYTES = 400_000;
+const MAX_PDF_BYTES = 10_000_000; // 10 MB
+const MAX_TEXT_BYTES = 400_000; // 400 KB
+const FILE_ACCEPT = ".txt,.md,.pdf,application/pdf,text/plain";
 
 async function fetchDocs(signal?: AbortSignal): Promise<Doc[]> {
   const res = await fetch("/api/documents", { signal });
@@ -43,18 +45,17 @@ export function DocumentsSection() {
   }
 
   async function upload(file: File) {
-    if (file.size > MAX_BYTES) {
-      setStatus(`${file.name}: too large (400 KB limit for text documents)`);
+    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    const limit = isPdf ? MAX_PDF_BYTES : MAX_TEXT_BYTES;
+    if (file.size > limit) {
+      setStatus(`${file.name}: too large (${isPdf ? "10 MB" : "400 KB"} limit)`);
       return;
     }
     setStatus(`Indexing ${file.name}…`);
     try {
-      const text = await file.text();
-      const res = await fetch("/api/documents", {
-        method: "POST",
-        headers: JSON_HEADERS,
-        body: JSON.stringify({ name: file.name, mime: file.type || "text/plain", text }),
-      });
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/documents", { method: "POST", body: form });
       const body = await readJson<{ chunks?: number; error?: string }>(res);
       setStatus(res.ok ? `Indexed ${file.name} (${body?.chunks ?? 0} chunks)` : errorText(body, "Upload failed"));
     } catch (err) {
@@ -79,8 +80,8 @@ export function DocumentsSection() {
   return (
     <Card title="Documents">
       <Hint>
-        Upload text documents (.txt, .md, .json) — the agent can search them with citations via the search_documents
-        tool. Semantic search needs an embeddings model; otherwise keyword search.
+        Upload text or PDF documents (.txt, .md, .pdf; PDFs up to 10 MB) — the agent can search them with citations via
+        the search_documents tool. Semantic search needs an embeddings model; otherwise keyword search.
       </Hint>
 
       <label className="mt-5 flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 font-os-mono text-[11px] font-semibold tracking-[0.06em] text-os-ink transition-[scale,opacity] duration-250 ease-os hover:scale-[1.02] has-[:disabled]:pointer-events-none has-[:disabled]:opacity-40 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white sm:w-fit">
@@ -88,7 +89,7 @@ export function DocumentsSection() {
         {uploading ? "INDEXING…" : "UPLOAD DOCUMENTS"}
         <input
           type="file"
-          accept=".txt,.md,.json,text/plain,text/markdown,application/json"
+          accept={FILE_ACCEPT}
           multiple
           disabled={uploading}
           className="sr-only"

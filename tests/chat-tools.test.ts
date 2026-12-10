@@ -45,6 +45,7 @@ describe("jarvis tool registry", () => {
       "list_recent_emails",
       "read_email",
       "create_email_draft",
+      "sync_email_history",
       "make_quiz",
       "remember",
       "search_memory",

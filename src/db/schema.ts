@@ -1,4 +1,16 @@
-import { pgTable, text, integer, boolean, serial, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, boolean, serial, timestamp, jsonb, customType } from "drizzle-orm/pg-core";
+
+/** Postgres bytea. Prefer for large binary payloads: no base64 amplification,
+ * range-servable, and normalized to a Buffer on read for every driver
+ * (PGlite returns Uint8Array; postgres.js returns Buffer). */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return "bytea";
+  },
+  fromDriver(value: Buffer) {
+    return Buffer.from(value);
+  },
+});
 
 export const settings = pgTable("settings", {
   id: integer("id").primaryKey().default(1),
@@ -178,10 +190,37 @@ export const automationRules = pgTable("automation_rules", {
   name: text("name").notNull(),
   whenText: text("when_text").notNull(), // natural-language trigger condition
   thenText: text("then_text").notNull(), // natural-language action for the agent
+  // Optional webhook source (see hook_events.source): when an event with this
+  // source arrives, the rule runs immediately instead of waiting for cron.
+  triggerSource: text("trigger_source"),
   enabled: boolean("enabled").notNull().default(true),
   lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
   lastResult: text("last_result").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+/** One row per automation-rule execution (cron or webhook-triggered), so the
+ * UI can show why/when a rule fired and what it did. */
+export const automationRuns = pgTable("automation_runs", {
+  id: serial("id").primaryKey(),
+  ruleId: integer("rule_id")
+    .notNull()
+    .references(() => automationRules.id, { onDelete: "cascade" }),
+  ok: boolean("ok").notNull(),
+  result: text("result").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+/** Per-chat conversation memory for the Telegram bridge: the last N turns are
+ * threaded into the agent prompt so the bot keeps context across messages. */
+export const telegramSessions = pgTable("telegram_sessions", {
+  chatId: text("chat_id").primaryKey(),
+  history: jsonb("history").notNull().default([]),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
 });
@@ -213,7 +252,11 @@ export const generatedVideos = pgTable("generated_videos", {
   model: text("model").notNull(), // provider model used, e.g. sora-2
   seconds: text("seconds").notNull().default(""), // provider duration label, e.g. "4"
   mime: text("mime").notNull(), // video/mp4
-  data: text("data").notNull(), // base64
+  // Canonical storage is raw bytes (no base64 amplification, range-servable).
+  // `data` (base64 text) is LEGACY: rows written before the bytes column keep
+  // their payload there; new writes store bytes and leave data empty.
+  bytes: bytea("bytes"),
+  data: text("data").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),

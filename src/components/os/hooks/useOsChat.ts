@@ -5,16 +5,9 @@ import { useChat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import type { AgentMode } from "@/lib/jarvis-agent";
 import type { ChatBootstrap } from "@/lib/bootstrap";
-import { firstText, groupSessions, type ChatSession } from "@/lib/chat-sessions";
+import { firstText, groupSessions, mergeHistory, type ChatSession } from "@/lib/chat-sessions";
 import { useVoiceOut } from "@/hooks/useVoiceOut";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
-
-/** Appends messages not yet in `history` (matched by id). */
-function mergeHistory(history: UIMessage[], messages: UIMessage[]): UIMessage[] {
-  const known = new Set(history.map((m) => m.id));
-  const fresh = messages.filter((m) => !known.has(m.id));
-  return fresh.length ? [...history, ...fresh] : history;
-}
 
 async function fetchFollowups(reply: string): Promise<string[]> {
   const res = await fetch("/api/followups", {

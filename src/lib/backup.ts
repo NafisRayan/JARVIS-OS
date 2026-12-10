@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { DEFAULT_VOICE, KNOWN_VOICES } from "@/lib/voices";
 import {
   events,
+  generatedImages,
   memories,
   notes,
   reminders,
@@ -10,8 +11,9 @@ import {
   todos,
 } from "@/db/schema";
 
-/** JSON backup/restore of user data (todos, notes, memories, events, display settings).
- * Secrets (API keys, OAuth tokens, VAPID) are deliberately excluded. */
+/** JSON backup/restore of user data (todos, notes, memories, events, generated
+ * images, display settings). Secrets (API keys, OAuth tokens, VAPID) are
+ * deliberately excluded. */
 
 export type Backup = {
   version: 1;
@@ -21,6 +23,13 @@ export type Backup = {
   memories: Array<{ content: string; source: "user" | "agent" }>;
   events: Array<{ title: string; startAt: string; notes: string }>;
   reminders: Array<{ text: string; dueAt: string }>;
+  images?: Array<{
+    prompt: string;
+    mode: "programmatic" | "model";
+    mime: string;
+    data: string;
+    createdAt?: string;
+  }>;
   settings: {
     baseUrl: string;
     model: string;
@@ -35,6 +44,11 @@ export type Backup = {
 };
 
 export async function exportBackup(): Promise<Backup> {
+  // Generated VIDEOS are deliberately NOT backed up: a single clip is tens of
+  // MB (raw bytes, worse as base64), physically impossible to ship — Vercel's
+  // serverless request body limit is ~4.5 MB, so the restore POST would fail
+  // outright. Regenerate videos instead; do not "fix" this without solving
+  // delivery of payloads that size.
   const [todoRows, noteRows, memoryRows, eventRows, reminderRows, settingRows] = await Promise.all([
     db.select().from(todos),
     db.select().from(notes),
@@ -44,6 +58,31 @@ export async function exportBackup(): Promise<Backup> {
     db.select().from(settings),
   ]);
   const s = settingRows[0];
+  // generated_images may not exist yet on a deployed DB until `drizzle-kit
+  // push` runs — degrade to omitting the field instead of failing the whole
+  // export (same degradation pattern as bootstrap.ts).
+  let images: Backup["images"];
+  try {
+    const imageRows = await db
+      .select({
+        prompt: generatedImages.prompt,
+        mode: generatedImages.mode,
+        mime: generatedImages.mime,
+        data: generatedImages.data,
+        createdAt: generatedImages.createdAt,
+      })
+      .from(generatedImages)
+      .orderBy(generatedImages.id);
+    images = imageRows.map((r) => ({
+      prompt: r.prompt,
+      mode: r.mode,
+      mime: r.mime,
+      data: r.data,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  } catch {
+    // table missing (pre-push deployment) — omit images from the backup
+  }
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
@@ -52,6 +91,7 @@ export async function exportBackup(): Promise<Backup> {
     memories: memoryRows.map((r) => ({ content: r.content, source: r.source as "user" | "agent" })),
     events: eventRows.map((r) => ({ title: r.title, startAt: r.startAt, notes: r.notes })),
     reminders: reminderRows.map((r) => ({ text: r.text, dueAt: r.dueAt.toISOString() })),
+    ...(images ? { images } : {}),
     settings: s
       ? {
           baseUrl: s.baseUrl,
@@ -134,7 +174,17 @@ function validateBackup(backup: Backup) {
       isNonEmptyString(r.dueAt) &&
       !isNaN(Date.parse(r.dueAt as string)),
   );
-  return { todos, notes, memories, events, reminders };
+  // Optional field: absent in legacy backups (pre-images) → empty array, no wipe.
+  const images = assertShape(
+    "images",
+    assertBackupArray("images", backup.images),
+    (i) =>
+      isNonEmptyString(i.prompt) &&
+      isNonEmptyString(i.mime) &&
+      isNonEmptyString(i.data) &&
+      (i.mode === "programmatic" || i.mode === "model"),
+  );
+  return { todos, notes, memories, events, reminders, images };
 }
 
 export async function importBackup(backup: Backup): Promise<{ counts: Record<string, number> }> {
@@ -181,6 +231,25 @@ export async function importBackup(backup: Backup): Promise<{ counts: Record<str
           fired: false,
         })),
       );
+    }
+    // Only when the backup actually carries images — legacy backups (field
+    // absent) must not wipe generated_images with nothing to restore.
+    if (Array.isArray(backup.images)) {
+      await tx.delete(generatedImages);
+      if (valid.images.length) {
+        await tx.insert(generatedImages).values(
+          valid.images.map((i) => ({
+            prompt: i.prompt as string,
+            mode: i.mode as "programmatic" | "model",
+            mime: i.mime as string,
+            data: i.data as string,
+            createdAt:
+              typeof i.createdAt === "string" && !isNaN(Date.parse(i.createdAt))
+                ? new Date(i.createdAt)
+                : new Date(),
+          })),
+        );
+      }
     }
     if (backup.settings) {
       const s = backup.settings;

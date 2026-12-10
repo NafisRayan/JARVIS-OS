@@ -14,7 +14,7 @@ import remarkGfm from "remark-gfm";
 import type { AgentMode } from "@/lib/jarvis-agent";
 import QuizPlayer, { type QuizData } from "@/components/basic/QuizPlayer";
 import { VOICE_OPTIONS } from "@/lib/voices";
-import { firstText, groupSessions } from "@/lib/chat-sessions";
+import { firstText, groupSessions, mergeHistory } from "@/lib/chat-sessions";
 import type { ChatBootstrap } from "@/lib/bootstrap";
 
 
@@ -349,12 +349,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const greetedRef = useRef(false);
   const { speak, stop: stopSpeech, muted, setSound, speaking } = useVoiceOut();
 
-  /** Appends messages not yet in `history` (matched by id) — mirrors /os. */
-  function mergeHistory(history: UIMessage[], fresh: UIMessage[]): UIMessage[] {
-    const known = new Set(history.map((m) => m.id));
-    const added = fresh.filter((m) => !known.has(m.id));
-    return added.length ? [...history, ...added] : history;
-  }
   const [history, setHistory] = useState<UIMessage[]>(bootstrap.messages);
 
   const chat = useChat({

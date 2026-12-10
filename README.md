@@ -87,7 +87,9 @@ Skills are folders under `skills/<name>/` containing a `SKILL.md` — `---` fron
 
 ## Documents (RAG)
 
-Upload documents in Settings; they are chunked, embedded, and retrieved semantically during chat, so the agent can answer from your own files. Embeddings go through the provider's OpenAI-compatible `/embeddings` endpoint — pick the **embeddings model** in Settings (default `text-embedding-3-small`; any embedding model your provider serves works).
+Upload documents in Settings (`.txt`/`.md` up to 400 KB, `.pdf` up to 10 MB — text is extracted server-side, so scanned-image PDFs without a text layer are rejected); they are chunked, embedded, and retrieved semantically during chat, so the agent can answer from your own files. Embeddings go through the provider's OpenAI-compatible `/embeddings` endpoint — pick the **embeddings model** in Settings (default `text-embedding-3-small`; any embedding model your provider serves works).
+
+Gmail can join the same store: ask JARVIS to sync your email (or use the agent's `sync_email_history` tool) and recent messages are indexed as `gmail-<id>` documents, so `search_documents` ("what did that email about X say") covers your inbox too. Syncing is idempotent — already-indexed mail is skipped.
 
 ## Google Calendar & Tasks
 
@@ -116,8 +118,9 @@ Manage them in **Settings → Scheduled agents**: create, enable/disable, edit c
 
 How it runs:
 
-- `GET/POST /api/cron` executes every enabled task that is due. It accepts a session cookie **or** the header `x-jarvis-key: <JARVIS_PASSPHRASE>` (the passphrase itself), so external cron services don't need a login.
+- `GET/POST /api/cron` executes every enabled task that is due (plus due reminders and webhook-eligible automation rules). It accepts a session cookie **or** the header `x-jarvis-key: <JARVIS_PASSPHRASE>` (the passphrase itself), so external cron services don't need a login.
 - In production, `vercel.json` registers a Vercel Cron hitting `/api/cron` daily at 13:00 UTC (free tier: daily crons only).
+- **Reliable ticks on the free tier**: the repo ships `.github/workflows/cron.yml` — enable it and set the repo secrets `JARVIS_CRON_URL` (your app's `/api/cron` URL) and `JARVIS_CRON_KEY` (your passphrase); GitHub Actions then pings every 5 minutes for free, so reminders fire on time and per-minute agent schedules actually run at per-minute cadence. Any external cron service (cron-job.org, UptimeRobot, …) with the same header works too.
 - Locally, just call it yourself, e.g. `curl -H "x-jarvis-key: jarvis" http://localhost:3000/api/cron` — or use the **Run now** button in Settings.
 - A task whose LLM call fails records the error in its `lastResult` without blocking other tasks.
 
@@ -138,7 +141,7 @@ Until configured, Gmail tools report "not configured" — everything else works.
    - `DATABASE_URL` — the Neon pooled connection string
    - `APP_URL=https://<your-app>.vercel.app`
    - `JARVIS_PASSPHRASE` — **must** be changed from the default.
-3. Run `DATABASE_URL=<neon-url> npx drizzle-kit push` once to create tables.
+3. Run `DATABASE_URL=<neon-url> npx drizzle-kit push` once to create tables. After pulling changes that add columns/tables (e.g. video byte storage, automation runs, Telegram sessions), re-run push; videos stored in the old base64 format keep playing, and `DATABASE_URL=<neon-url> node scripts/backfill-video-bytes.mjs` moves them to bytea when you're ready.
 
 ## Android / iOS (Capacitor)
 
@@ -190,7 +193,7 @@ Chat with JARVIS from Telegram through a webhook route (`src/app/api/telegram/ro
 - The route rejects requests whose `x-telegram-bot-api-secret-token` does not match `TELEGRAM_WEBHOOK_SECRET` (401) and returns 503 when unconfigured.
 - Use `TELEGRAM_ALLOWED_CHAT_ID` in production to restrict who can talk to your bot.
 - Message contents are never logged; only chat IDs appear in error logs.
-- Conversations are stateless per message: each Telegram text is an independent request. Long-term memories still apply (the chat agent injects recent memories automatically), but there is no per-chat conversation history. Replies longer than 4000 characters are truncated (Telegram's message limit).
+- Conversations keep per-chat context: the last 12 turns of each chat are stored (`telegram_sessions`) and threaded into the agent, so follow-ups work across messages. Long-term memories still apply, and replies longer than 4000 characters are truncated (Telegram's message limit). Run `npx drizzle-kit push` once after pulling to create the table.
 
 ## Incoming webhooks (hooks)
 
@@ -209,4 +212,4 @@ curl -X POST https://<your-app>/api/hooks/github \
 
 The body may be a single JSON object or an array (one event per item); responses return `{"accepted": n}`. Payloads over 100 KB are rejected with 413, non-JSON bodies with 400.
 
-Recent hook events are visible in **My data → Automations** context and can be referenced by automation rules.
+Recent hook events are visible in **My data → Automations** context. Automation rules can also declare a **webhook source**: when an event with a matching `source` arrives, the rule runs immediately (instead of waiting for the next cron tick), and every execution is recorded — see **My data → Automations → Recent runs**.

@@ -40,8 +40,9 @@ export function BackupSection() {
   return (
     <Card title="Backup & restore">
       <Hint>
-        Download your todos, notes, memories, events and display settings as JSON. Restoring replaces the current data
-        — secrets (API keys, tokens) are never included.
+        Download your todos, notes, memories, events, generated images and display settings as JSON. Restoring
+        replaces the current data — secrets (API keys, tokens) are never included, and videos/audio aren&apos;t either
+        (regenerate them; they exceed serverless upload limits).
       </Hint>
       <div className="mt-5 flex flex-wrap gap-2">
         <a href="/api/backup" download className={pill}>

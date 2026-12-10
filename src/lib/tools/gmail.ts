@@ -1,7 +1,8 @@
 import { google } from "googleapis";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { gmailTokens } from "@/db/schema";
+import { documents, gmailTokens } from "@/db/schema";
+import { ingestDocument } from "@/lib/tools/documents";
 
 export function gmailRedirectUri(): string {
   const appUrl = process.env.APP_URL;
@@ -115,6 +116,21 @@ function header(
   );
 }
 
+/** Plain-text body of a full-format message: concatenated text/plain parts,
+ * falling back to the snippet. Shared by readEmail and syncEmailHistory. */
+function messageBodyText(msg: { payload?: unknown; snippet?: string | null }): string {
+  const parts: string[] = [];
+  const walk = (part: LoosePart | undefined | null) => {
+    if (!part) return;
+    if (part.mimeType === "text/plain" && part.body?.data) {
+      parts.push(Buffer.from(part.body.data, "base64url").toString("utf8"));
+    }
+    for (const child of part.parts ?? []) walk(child);
+  };
+  walk(msg.payload as LoosePart | undefined | null);
+  return parts.join("\n").slice(0, 8000) || msg.snippet || "(empty)";
+}
+
 export async function listRecentEmails(count = 10): Promise<GmailSummary[]> {
   const client = await getAuthorizedClient();
   const gmail = google.gmail({ version: "v1", auth: client });
@@ -143,23 +159,70 @@ export async function readEmail(gmailId: string): Promise<string> {
   const client = await getAuthorizedClient();
   const gmail = google.gmail({ version: "v1", auth: client });
   const msg = await gmail.users.messages.get({ userId: "me", id: gmailId, format: "full" });
-  const parts: string[] = [];
-  const walk = (part: LoosePart | undefined | null) => {
-    if (!part) return;
-    if (part.mimeType === "text/plain" && part.body?.data) {
-      parts.push(Buffer.from(part.body.data, "base64url").toString("utf8"));
-    }
-    for (const child of part.parts ?? []) walk(child);
-  };
-  walk(msg.data.payload as LoosePart | null | undefined);
-  const body = parts.join("\n").slice(0, 8000) || msg.data.snippet || "(empty)";
   return [
     `From: ${header(msg.data, "From")}`,
     `Subject: ${header(msg.data, "Subject")}`,
     `Date: ${header(msg.data, "Date")}`,
     "",
-    body,
+    messageBodyText(msg.data),
   ].join("\n");
+}
+
+/** Wall-clock budget for one history sync. googleapis requests can't take abort
+ * signals, so the sync bounds itself with concurrency caps and this deadline —
+ * past it, partial counts are returned instead of erroring. */
+const SYNC_TIME_BUDGET_MS = 60_000;
+const SYNC_BATCH = 10;
+
+/**
+ * Index recent mail into the documents RAG store so search_documents can find
+ * it ("find that email about X"). Idempotent: each message becomes a document
+ * named `gmail-<messageId>`, and already-indexed ids are skipped without
+ * re-fetching. A single failed message (e.g. listed then expunged → 404) is
+ * isolated per-item like in listRecentEmails.
+ */
+export async function syncEmailHistory(count = 100): Promise<{ indexed: number; skipped: number }> {
+  const capped = Math.min(Math.max(Math.trunc(count) || 0, 1), 200);
+  const client = await getAuthorizedClient();
+  const gmail = google.gmail({ version: "v1", auth: client });
+  // No INBOX label filter: index all mail, not just inbox conversations.
+  const list = await gmail.users.messages.list({ userId: "me", maxResults: capped });
+  const ids = (list.data.messages ?? []).map((m) => m.id!).filter(Boolean);
+  if (!ids.length) return { indexed: 0, skipped: 0 };
+
+  // Idempotency: batch-check which messages already exist as documents.
+  const names = ids.map((id) => `gmail-${id}`);
+  const alreadyIndexed = new Set<string>();
+  for (let i = 0; i < names.length; i += 100) {
+    const rows = await db
+      .select({ name: documents.name })
+      .from(documents)
+      .where(inArray(documents.name, names.slice(i, i + 100)));
+    for (const row of rows) alreadyIndexed.add(row.name);
+  }
+  const fresh = ids.filter((id) => !alreadyIndexed.has(`gmail-${id}`));
+
+  const deadline = Date.now() + SYNC_TIME_BUDGET_MS;
+  let indexed = 0;
+  for (let i = 0; i < fresh.length; i += SYNC_BATCH) {
+    if (Date.now() >= deadline) break; // over budget: return partial counts
+    // Batch the fan-out so 200 fetches don't open 200 sockets at once.
+    const settled = await Promise.allSettled(
+      fresh.slice(i, i + SYNC_BATCH).map(async (id) => {
+        const msg = await gmail.users.messages.get({ userId: "me", id, format: "full" });
+        const text = [
+          `From: ${header(msg.data, "From")}`,
+          `Subject: ${header(msg.data, "Subject")}`,
+          `Date: ${header(msg.data, "Date")}`,
+          "",
+          messageBodyText(msg.data),
+        ].join("\n");
+        await ingestDocument({ name: `gmail-${id}`, mime: "message/rfc822", text });
+      }),
+    );
+    for (const r of settled) if (r.status === "fulfilled") indexed++;
+  }
+  return { indexed, skipped: ids.length - fresh.length };
 }
 
 /** Header values must be a single line — CR/LF would let a value inject

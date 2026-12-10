@@ -61,13 +61,11 @@ function rangeResponse(request: Request, mime: string, buf: Buffer): Response {
   });
 }
 
-/** Decoded clips, keyed by row id. A <video> element issues several range
- * requests per playback — often in parallel — so a cold clip must decode once
- * per id, not once per concurrent request (each decode is ~133 MB of base64
- * plus a ~100 MB buffer). Cap 2 (single user, one or two clips in play);
- * insertion-order Map eviction = least recently used. No invalidation hook is
- * needed: backup export/restore never touches generated_videos, so stored
- * bytes for an id are immutable. */
+/** Decoded clip buffers, keyed by row id. A <video> element issues several
+ * range requests per playback — often in parallel — and each one would
+ * otherwise re-read a ~100 MB row. Cap 2 (single user, one or two clips in
+ * play); insertion-order Map eviction = least recently used. Rows are
+ * immutable once written, so no invalidation hook is needed. */
 const decodedCache = new Map<number, { mime: string; buf: Buffer }>();
 const DECODED_CACHE_MAX = 2;
 const decodeInFlight = new Map<number, Promise<{ mime: string; buf: Buffer } | null>>();
@@ -80,13 +78,15 @@ async function getDecodedVideo(id: number): Promise<{ mime: string; buf: Buffer 
     decodedCache.set(id, hit);
     return hit;
   }
-  // Two concurrent cold requests share one decode.
+  // Two concurrent cold requests share one read.
   const inflight = decodeInFlight.get(id);
   if (inflight) return inflight;
   const job = (async () => {
     const video = await getVideo(id);
     if (!video) return null;
-    const entry = { mime: video.mime, buf: Buffer.from(video.data, "base64") };
+    // getVideo returns raw bytes (bytea) for new rows, decoding the legacy
+    // base64 column only for pre-bytea rows.
+    const entry = { mime: video.mime, buf: video.data };
     decodedCache.set(id, entry);
     while (decodedCache.size > DECODED_CACHE_MAX) {
       const oldest = decodedCache.keys().next().value;

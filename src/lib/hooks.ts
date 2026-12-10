@@ -22,6 +22,14 @@ export async function recordHookEvent(source: string, payload: unknown) {
     .insert(hookEvents)
     .values({ source, payload: payload as Record<string, unknown> })
     .returning();
+  // Fire automation rules listening for this webhook source, without blocking
+  // or failing the insert. Deliberately dynamic (not a static import): a static
+  // edge here would pull the heavy automations → chat-tools agent graph into
+  // every hooks-route module load, and would cycle if a tool ever imports
+  // hooks. Failures are swallowed — hook ingestion must never break.
+  void import("@/lib/automations")
+    .then((m) => m.runTriggeredRules(source))
+    .catch(() => {});
   return row;
 }
 

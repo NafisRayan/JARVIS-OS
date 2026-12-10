@@ -1,5 +1,28 @@
 import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
+import { MAX_PDF_BYTES, MAX_TEXT_BYTES, extractDocumentText } from "@/lib/documents";
+
+/** Build a minimal valid single-page PDF whose visible text is `content`. */
+function makePdf(content: string): Uint8Array {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${`BT /F1 12 Tf 72 720 Td (${content}) Tj ET`.length} >>\nstream\nBT /F1 12 Tf 72 720 Td (${content}) Tj ET\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((obj, i) => {
+    offsets.push(body.length);
+    body += `${i + 1} 0 obj\n${obj}\nendobj\n`;
+  });
+  const xrefOffset = body.length;
+  let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) xref += `${String(off).padStart(10, "0")} 00000 n \n`;
+  const trailer = `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  return new TextEncoder().encode(body + xref + trailer);
+}
 
 // vi.hoisted: must run before the hoisted vi.mock loads @/lib/embeddings → @/db.
 vi.hoisted(() => {
@@ -126,5 +149,53 @@ describe("document tools", () => {
       .where(eq(documentChunks.documentId, b.id));
     expect(orphan[0].n).toBe(0);
     await docs.deleteDocument(a.id);
+  });
+});
+
+describe("extractDocumentText", () => {
+  it("extracts text from a minimal valid PDF", async () => {
+    const { text } = await extractDocumentText(
+      "notes.pdf",
+      "application/pdf",
+      makePdf("Hello JARVIS document pipeline"),
+    );
+    expect(text).toContain("Hello JARVIS");
+  });
+
+  it("decodes plain text uploads", async () => {
+    const raw = new TextEncoder().encode("plain notes\nsecond line");
+    const { text } = await extractDocumentText("notes.txt", "text/plain", raw);
+    expect(text).toContain("second line");
+  });
+
+  it("rejects unsupported mime types", async () => {
+    await expect(
+      extractDocumentText("photo.png", "image/png", new Uint8Array([1, 2, 3])),
+    ).rejects.toThrow("Unsupported document type. Upload text or PDF files.");
+  });
+
+  it("rejects garbage PDF bytes with the scanned/corrupted error", async () => {
+    await expect(
+      extractDocumentText("broken.pdf", "application/pdf", new TextEncoder().encode("not a pdf at all")),
+    ).rejects.toThrow("Could not read PDF — it may be scanned images or corrupted.");
+  });
+
+  it("exposes the route-level upload limits", () => {
+    expect(MAX_PDF_BYTES).toBe(10_000_000);
+    expect(MAX_TEXT_BYTES).toBe(400_000);
+  });
+
+  it("ingests extracted PDF text end to end", async () => {
+    embedMock.mockResolvedValue(null);
+    const { text } = await extractDocumentText(
+      "report.pdf",
+      "application/pdf",
+      makePdf("Helicarrier reactor report findings"),
+    );
+    const { id, chunks } = await docs.ingestDocument({ name: "report.pdf", mime: "application/pdf", text });
+    expect(chunks).toBe(1);
+    const results = await docs.searchDocuments("helicarrier");
+    expect(results.some((r) => r.documentId === id)).toBe(true);
+    await docs.deleteDocument(id);
   });
 });

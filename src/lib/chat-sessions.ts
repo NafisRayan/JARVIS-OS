@@ -3,6 +3,15 @@ import type { UIMessage } from "ai";
 /** A run of messages starting at one user turn — what the history lists show. */
 export type ChatSession = { title: string; messages: UIMessage[] };
 
+/** Appends messages not yet in `history` (matched by id). Shared by the /os
+ * and /basic chat clients so finished exchanges land in the history lists in
+ * both UIs without double-inserting across reloads. */
+export function mergeHistory(history: UIMessage[], messages: UIMessage[]): UIMessage[] {
+  const known = new Set(history.map((m) => m.id));
+  const fresh = messages.filter((m) => !known.has(m.id));
+  return fresh.length ? [...history, ...fresh] : history;
+}
+
 /** Joined text of a message's text parts (tool/file parts are skipped). */
 export function firstText(m: UIMessage): string {
   return m.parts

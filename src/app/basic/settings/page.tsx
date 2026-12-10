@@ -364,18 +364,17 @@ export default function SettingsPage() {
   }
 
   async function uploadDoc(file: File) {
-    if (file.size > 400_000) {
-      setDocMessage("File too large (400 KB limit for text documents)");
+    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    const limit = isPdf ? 10_000_000 : 400_000;
+    if (file.size > limit) {
+      setDocMessage(`File too large (${isPdf ? "10 MB" : "400 KB"} limit)`);
       return;
     }
     setDocMessage(`Indexing ${file.name}…`);
     try {
-      const text = await file.text();
-      const res = await fetch("/api/documents", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: file.name, mime: file.type || "text/plain", text }),
-      });
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/documents", { method: "POST", body: form });
       const body = (await res.json().catch(() => null)) as { chunks?: number; error?: string } | null;
       setDocMessage(res.ok ? `Indexed ${file.name} (${body?.chunks} chunks)` : body?.error ?? "Upload failed");
       if (res.ok) await refreshDocs();
@@ -921,12 +920,12 @@ export default function SettingsPage() {
               <>
                 <h2 className="text-sm font-medium text-foreground">Documents</h2>
                 <p className="text-xs text-muted">
-                  Upload text documents (.txt, .md, .json) — the agent can search them with citations
+                  Upload text or PDF documents (.txt, .md, .pdf; PDFs up to 10 MB) — the agent can search them with citations
                   via the search_documents tool. Semantic search needs an embeddings model; otherwise keyword search.
                 </p>
                 <input
                   type="file"
-                  accept=".txt,.md,.json,text/plain"
+                  accept=".txt,.md,.pdf,application/pdf,text/plain"
                   multiple
                   onChange={(e) => {
                     const files = Array.from(e.target.files ?? []);
