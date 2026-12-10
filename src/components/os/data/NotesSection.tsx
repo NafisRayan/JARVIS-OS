@@ -8,9 +8,18 @@ import { FlashLine, IconButton, ListBody, Meta, PrimaryButton, TextArea, formCla
 
 export function NotesSection({ active }: { active: boolean }) {
   const { state, loading, reload, retry } = useList<Note>("/api/data/notes", "notes", active);
-  const { busy, flash, run } = useAction(reload);
+  const { busy, flash, setFlash, run } = useAction(reload);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+
+  /** Undo a delete by recreating the note (new id, same title/body/date moves). */
+  const undoDelete = (n: Note) => () => {
+    void (async () => {
+      const res = await request("/api/data/notes", jsonBody("POST", { title: n.title, body: n.body }));
+      if (!res.ok) setFlash({ tone: "error", text: "Failed to restore note" });
+      else await reload();
+    })();
+  };
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -36,7 +45,15 @@ export function NotesSection({ active }: { active: boolean }) {
               <IconButton
                 label={`Delete note: ${n.title}`}
                 disabled={busy}
-                onClick={() => void run(request(`/api/data/notes?id=${n.id}`, deleteInit), "Note deleted", "Failed to delete note")}
+                onClick={() =>
+                  void run(
+                    request(`/api/data/notes?id=${n.id}`, deleteInit),
+                    "Note deleted",
+                    "Failed to delete note",
+                    false,
+                    undoDelete(n),
+                  )
+                }
               >
                 <Trash2 aria-hidden className="size-4" />
               </IconButton>

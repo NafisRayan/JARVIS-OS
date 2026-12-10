@@ -94,7 +94,7 @@ export function useList<T>(url: string, key: string, active: boolean) {
   return { state, loading, reload, retry };
 }
 
-export type Flash = { tone: "ok" | "error"; text: string } | null;
+export type Flash = { tone: "ok" | "error"; text: string; undo?: () => void } | null;
 
 /** Message for a finished mutation, noting a failed follow-up refresh. */
 export function flashFor(r: Result<unknown>, okText: string, failText: string, refreshed = true): Flash {
@@ -104,19 +104,39 @@ export function flashFor(r: Result<unknown>, okText: string, failText: string, r
 
 /**
  * Busy flag + status line for a section's mutations. On success the section's
- * list (only) is re-fetched; `quiet` skips the success message.
+ * list (only) is re-fetched; `quiet` skips the success message. A successful
+ * flash shows for 8s (so its UNDO doesn't linger forever) and may carry an
+ * `undo` action rendered by FlashLine.
  */
 export function useAction(reload: () => Promise<boolean>) {
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<Flash>(null);
+  const flashTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
 
   const run = useCallback(
-    async <T,>(pending: Promise<Result<T>>, okText: string, failText: string, quiet = false): Promise<Result<T>> => {
+    async <T,>(
+      pending: Promise<Result<T>>,
+      okText: string,
+      failText: string,
+      quiet = false,
+      undo?: () => void | Promise<void>,
+    ): Promise<Result<T>> => {
       setBusy(true);
       const res = await pending;
       const refreshed = res.ok ? await reload() : true;
       setBusy(false);
-      setFlash(quiet && res.ok && refreshed ? null : flashFor(res, okText, failText, refreshed));
+      if (quiet && res.ok && refreshed) {
+        setFlash(null);
+        return res;
+      }
+      const next = flashFor(res, okText, failText, refreshed);
+      if (next?.tone === "ok" && undo) {
+        next.undo = () => void Promise.resolve(undo()).then(() => setFlash(null));
+      }
+      setFlash(next);
+      clearTimeout(flashTimer.current);
+      flashTimer.current = window.setTimeout(() => setFlash(null), 8000);
       return res;
     },
     [reload],

@@ -63,7 +63,7 @@ export function ToolsOverlay({ open, onClose, onPick }: Props) {
           placeholder="SEARCH TOOLS"
           aria-label="Search tools"
           autoComplete="off"
-          className="w-full border-b border-os-hairline bg-transparent px-1 py-2.5 font-os-mono text-base tracking-[0.08em] text-white outline-none placeholder:text-[#5a5a5a] focus:border-white sm:ml-auto sm:w-[280px] sm:text-[13px]"
+          className="w-full border-b border-os-hairline bg-transparent px-1 py-2.5 font-os-mono text-base tracking-[0.08em] text-white outline-none placeholder:text-os-grey focus:border-white sm:ml-auto sm:w-[280px] sm:text-[13px]"
         />
       </div>
 
@@ -90,7 +90,7 @@ export function ToolsOverlay({ open, onClose, onPick }: Props) {
                       {t.tags.map((tag) => (
                         <span
                           key={tag}
-                          className="rounded-full bg-os-tag px-2.5 pt-1 pb-[5px] font-os-mono text-[10px] tracking-[0.05em] whitespace-nowrap text-[#e8e8e8]"
+                          className="rounded-full bg-os-tag px-2.5 pt-1 pb-[5px] font-os-mono text-[10px] tracking-[0.05em] whitespace-nowrap text-os-soft"
                         >
                           {tag}
                         </span>

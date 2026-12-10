@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+/** Login in the /os design language: near-black canvas, mono micro-labels,
+ * hairline field, white pill. Serves both /os and /basic. */
 export default function LoginPage() {
   const router = useRouter();
   const [passphrase, setPassphrase] = useState("");
@@ -28,37 +30,44 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
-      <form
-        onSubmit={submit}
-        className="w-full max-w-sm space-y-4 rounded-3xl border border-border bg-surface p-8"
-      >
-        <div className="flex items-center justify-center gap-3">
-          <div className="grad-brand h-8 w-8 rounded-xl" />
-          <h1 className="text-display text-center text-foreground">JARVIS</h1>
-        </div>
-        <p className="text-center text-sm text-muted">Identify yourself to continue</p>
-        <input
-          type="password"
-          value={passphrase}
-          onChange={(e) => setPassphrase(e.target.value)}
-          placeholder="Passphrase"
-          autoFocus
-          className="w-full rounded-xl border border-border bg-input px-4 py-3 text-sm outline-none focus:border-foreground"
-        />
-        {error && (
-          <p role="alert" className="text-sm font-medium text-foreground">
-            ✕ {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={busy || !passphrase}
-          className="grad-brand w-full rounded-full py-3 text-sm font-medium text-white hover:opacity-90"
-        >
-          {busy ? "Verifying…" : "Enter"}
-        </button>
-      </form>
+    <div className="flex min-h-screen flex-col items-center justify-center overflow-hidden bg-os-bg px-4 font-os-sans text-white">
+      <div className="w-full max-w-[420px] py-10">
+        <span className="mb-3.5 block font-os-mono text-[11px] tracking-widest text-os-grey">SECURITY</span>
+        <h1 className="text-[clamp(36px,6vw,72px)] leading-[0.94] font-medium tracking-[-0.028em] uppercase">
+          Jarvis
+        </h1>
+        <p className="mt-3 text-[15px] text-os-grey-2">Identify yourself to continue.</p>
+
+        <form onSubmit={submit} className="mt-9">
+          <label className="block">
+            <span className="mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-os-soft">PASSPHRASE</span>
+            <input
+              type="password"
+              value={passphrase}
+              onChange={(e) => setPassphrase(e.target.value)}
+              autoComplete="current-password"
+              autoFocus
+              className="w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-white outline-none transition-colors duration-250 ease-os focus:border-white"
+            />
+          </label>
+          {error && (
+            <p role="alert" className="mt-3 font-os-mono text-[11px] tracking-[0.05em] text-danger">
+              ✕ {error.toUpperCase()}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={busy || !passphrase}
+            className="mt-6 w-full rounded-full bg-white py-4 text-base font-medium text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-[1.02] disabled:cursor-default disabled:opacity-35"
+          >
+            {busy ? "VERIFYING…" : "Enter"}
+          </button>
+        </form>
+      </div>
+
+      <p className="fixed inset-x-0 bottom-[max(20px,env(safe-area-inset-bottom))] text-center font-os-mono text-[10px] tracking-widest text-os-grey">
+        JARVIS · SINGLE-USER TERMINAL
+      </p>
     </div>
   );
 }

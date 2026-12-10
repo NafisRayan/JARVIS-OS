@@ -17,10 +17,13 @@ export type ChatBootstrap = {
 };
 
 /** Reads transcript, settings and the next calendar event at request time.
- * Dead or corrupted local storage must not 500 the page, so the transcript
+ * Dead or corrupted local storage must not 500 the page, so every read
  * degrades to empty with `storageError` set. */
 export async function loadChatBootstrap(): Promise<ChatBootstrap> {
   let messages: UIMessage[] = [];
+  let model = "";
+  let visionCapable = false;
+  let cloudStt = false;
   let storageError = false;
   try {
     messages = await loadChat();
@@ -28,22 +31,36 @@ export async function loadChatBootstrap(): Promise<ChatBootstrap> {
     storageError = true;
   }
 
-  const settings = await getSettings();
+  // Same dead storage backs settings and events — degrade them too, or the
+  // page 500s before the banner ever renders.
+  try {
+    const settings = await getSettings();
+    model = settings.model;
+    visionCapable = settings.visionCapable;
+    cloudStt = Boolean(settings.sttApiKey);
+  } catch {
+    storageError = true;
+  }
 
-  const upcoming = storageError
-    ? []
-    : await db
+  let upcoming: { title: string; startAt: string }[] = [];
+  if (!storageError) {
+    try {
+      upcoming = await db
         .select({ title: eventsTable.title, startAt: eventsTable.startAt })
         .from(eventsTable)
         .where(gte(eventsTable.startAt, new Date().toISOString().slice(0, 16)))
         .orderBy(asc(eventsTable.startAt))
         .limit(1);
+    } catch {
+      storageError = true;
+    }
+  }
 
   return {
     messages,
-    model: settings.model,
-    visionCapable: settings.visionCapable,
-    cloudStt: Boolean(settings.sttApiKey),
+    model,
+    visionCapable,
+    cloudStt,
     storageError,
     nextEvent: upcoming[0] ?? null,
   };

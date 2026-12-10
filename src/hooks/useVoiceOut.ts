@@ -1,12 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readSoundPref, writeSoundPref } from "@/lib/sound-pref";
 import { speechText } from "@/lib/speech";
 
 export function useVoiceOut() {
   const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  // Sound on/off is one product-wide preference, shared with the /os
+  // SoundToggle via sound-pref. Restored on mount; changed only through
+  // `setSound`, which writes storage directly — no effect, so no mount-time
+  // clobber.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- persisted UI state, browser-only
+    setMuted(!readSoundPref());
+  }, []);
+
+  /** Flip sound on/off (true = spoken) and persist the choice. */
+  const setSound = useCallback((soundOn: boolean) => {
+    setMuted(!soundOn);
+    writeSoundPref(soundOn);
+  }, []);
   // Each speak/stop bumps the epoch; stale playback is discarded instead of
   // stacking on top of newer speech.
   const epochRef = useRef(0);
@@ -87,5 +102,5 @@ export function useVoiceOut() {
     [muted],
   );
 
-  return { speak, stop, muted, setMuted, speaking };
+  return { speak, stop, muted, setSound, speaking };
 }

@@ -21,8 +21,8 @@ export function DataView({ active }: { active: boolean }) {
         active && "motion-safe:animate-os-fade-in",
       )}
     >
-      <header className="mb-8 md:mb-11 md:pr-[440px]">
-        <span className="mb-3.5 block font-os-mono text-[11px] tracking-widest text-[#cfcfcf]">PERSONAL</span>
+      <header className="mb-8 md:mb-11">
+        <span className="mb-3.5 block font-os-mono text-[11px] tracking-widest text-os-soft">PERSONAL</span>
         <h1 className="text-[clamp(36px,5vw,72px)] leading-[0.94] font-medium tracking-[-0.028em] uppercase">Data</h1>
       </header>
 

@@ -9,8 +9,17 @@ import { Description, FlashLine, IconButton, ListBody, PrimaryButton, Tag, formC
 
 export function MemoriesSection({ active }: { active: boolean }) {
   const { state, loading, reload, retry } = useList<Memory>("/api/data/memories", "memories", active);
-  const { busy, flash, run } = useAction(reload);
+  const { busy, flash, setFlash, run } = useAction(reload);
   const [content, setContent] = useState("");
+
+  /** Undo a forget by re-saving the fact (source becomes "user" — see route). */
+  const undoDelete = (m: Memory) => () => {
+    void (async () => {
+      const res = await request("/api/data/memories", jsonBody("POST", { content: m.content }));
+      if (!res.ok) setFlash({ tone: "error", text: "Failed to restore memory" });
+      else await reload();
+    })();
+  };
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -50,7 +59,13 @@ export function MemoriesSection({ active }: { active: boolean }) {
                 label={`Forget memory: ${m.content}`}
                 disabled={busy}
                 onClick={() =>
-                  void run(request(`/api/data/memories?id=${m.id}`, deleteInit), "Memory forgotten", "Failed to delete memory")
+                  void run(
+                    request(`/api/data/memories?id=${m.id}`, deleteInit),
+                    "Memory forgotten",
+                    "Failed to delete memory",
+                    false,
+                    undoDelete(m),
+                  )
                 }
               >
                 <X aria-hidden className="size-4" />

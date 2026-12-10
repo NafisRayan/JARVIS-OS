@@ -8,6 +8,7 @@ import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 import { useDragScroll } from "@/hooks/useDragScroll";
 import { useChat } from "@ai-sdk/react";
+import type { UIMessage } from "ai";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { AgentMode } from "@/lib/jarvis-agent";
@@ -86,15 +87,34 @@ function LogoTile({ className }: { className?: string }) {
 function ModelMenu({
   current,
   onSelect,
+  onClose,
   align,
 }: {
   current: string;
   onSelect: (m: string) => void;
+  onClose: () => void;
   align: "left" | "right";
 }) {
   const [query, setQuery] = useState("");
   const [models, setModels] = useState<string[] | null>(null);
   const [error, setError] = useState("");
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  // Menu mounts on open: outside-click and Escape both dismiss it.
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
 
   useEffect(() => {
     fetch("/api/models")
@@ -112,12 +132,12 @@ function ModelMenu({
 
   return (
     <div
+      ref={rootRef}
       className={`menu-elevated absolute z-30 w-72 rounded-2xl border border-border bg-surface p-2 ${
         align === "right" ? "bottom-full right-0 mb-2" : "left-0 top-full mt-2"
       }`}
     >
       <input
-        autoFocus
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search models…"
@@ -186,16 +206,8 @@ const STATUS_LABELS: Record<string, string> = {
   run_code: "Running code",
 };
 
-const TEMPLATES = [
-  { icon: Icon.News, title: "Latest news", subtitle: "headlines from around the world", prompt: "JARVIS, give me the latest news headlines" },
-  { icon: Icon.List, title: "My to-do list", subtitle: "what's left to get done", prompt: "JARVIS, what is on my todo list?" },
-  { icon: Icon.Calendar, title: "My schedule", subtitle: "upcoming events and meetings", prompt: "JARVIS, what events do I have coming up?" },
-  { icon: Icon.Mail, title: "Check my email", subtitle: "recent inbox activity", prompt: "JARVIS, check my recent emails" },
-  { icon: Icon.Quiz, title: "Quiz me", subtitle: "test your knowledge on any topic", prompt: "JARVIS, make me a quiz with 5 questions about world capitals" },
-  { icon: Icon.Idea, title: "Explore a topic", subtitle: "dive deep into anything", prompt: "JARVIS, dive deep into how commercial aviation works" },
-];
-
-/* Home tool cards: entry points into capabilities JARVIS already has. */
+/* Home tool cards: the six most-used entry points. The full catalog lives in
+ * the /os tools grid; everything here is also reachable by just asking. */
 const TOOLS: ReadonlyArray<
   | { kind: "prefill"; icon: typeof Icon.Image; title: string; subtitle: string; prefill: string }
   | { kind: "mode"; icon: typeof Icon.Idea; title: string; subtitle: string; mode: AgentMode }
@@ -220,28 +232,14 @@ const TOOLS: ReadonlyArray<
     icon: Icon.News,
     title: "News briefing",
     subtitle: "headlines from your feeds",
-    prompt: TEMPLATES[0].prompt,
+    prompt: "Give me the latest news headlines",
   },
   {
     kind: "prefill",
-    icon: Icon.Camera,
-    title: "Video generation",
-    subtitle: "short clips from text",
-    prefill: "Generate a short video of ",
-  },
-  {
-    kind: "prompt",
-    icon: Icon.Spark,
-    title: "Web search",
-    subtitle: "live sources",
-    prompt: "Search the web for ",
-  },
-  {
-    kind: "prefill",
-    icon: Icon.Compose,
-    title: "Read any page",
-    subtitle: "URL to clean text",
-    prefill: "Read this page and summarize it: ",
+    icon: Icon.Refresh,
+    title: "Reminders",
+    subtitle: "with push notifications",
+    prefill: "Remind me to ",
   },
   {
     kind: "prompt",
@@ -252,94 +250,10 @@ const TOOLS: ReadonlyArray<
   },
   {
     kind: "prefill",
-    icon: Icon.List,
-    title: "Documents",
-    subtitle: "semantic search over your files",
-    prefill: "Search my documents for ",
-  },
-  {
-    kind: "prompt",
-    icon: Icon.Spark,
-    title: "Skills",
-    subtitle: "installable playbooks",
-    prompt: "List your installed skills.",
-  },
-  {
-    kind: "prompt",
-    icon: Icon.Check,
-    title: "Todos & notes",
-    subtitle: "persistent lists",
-    prompt: "What's on my todo list?",
-  },
-  {
-    kind: "prefill",
-    icon: Icon.Refresh,
-    title: "Reminders",
-    subtitle: "with push notifications",
-    prefill: "Remind me to ",
-  },
-  {
-    kind: "prefill",
-    icon: Icon.Settings,
-    title: "Scheduled agents",
-    subtitle: "cron-driven routines",
-    prefill: "Schedule a daily digest at 9am.",
-  },
-  {
-    kind: "prefill",
-    icon: Icon.Panel,
-    title: "Automations",
-    subtitle: "when/then rules",
-    prefill: "Create an automation that ",
-  },
-  {
-    kind: "prompt",
-    icon: Icon.Mail,
-    title: "Gmail",
-    subtitle: "read inbox, draft replies",
-    prompt: "Check my recent email.",
-  },
-  {
-    kind: "prompt",
-    icon: Icon.Calendar,
-    title: "Calendar",
-    subtitle: "read and create events",
-    prompt: "What's on my calendar?",
-  },
-  {
-    kind: "prompt",
-    icon: Icon.List,
-    title: "Tasks",
-    subtitle: "list and add",
-    prompt: "What tasks do I have?",
-  },
-  {
-    kind: "prompt",
-    icon: Icon.Spark,
-    title: "Weather",
-    subtitle: "open-meteo, no key",
-    prompt: "What's the weather?",
-  },
-  {
-    kind: "prefill",
-    icon: Icon.Compose,
-    title: "Run code",
-    subtitle: "opt-in JS sandbox",
-    prefill: "Run some code to ",
-  },
-  {
-    kind: "prefill",
     icon: Icon.Quiz,
     title: "Quiz me",
     subtitle: "playable, any topic",
     prefill: "Make me a quiz about ",
-  },
-  {
-    kind: "prompt",
-    icon: Icon.Database,
-    title: "Backup & usage",
-    subtitle: "json export, 30-day stats",
-    prompt: "Show my usage for the last 30 days.",
   },
 ];
 
@@ -398,6 +312,25 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const attachRef = useRef<HTMLDivElement | null>(null);
+
+  // Attach popover: outside-click and Escape dismiss it.
+  useEffect(() => {
+    if (!attachMenuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!attachRef.current?.contains(e.target as Node)) setAttachMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAttachMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [attachMenuOpen]);
+
   const [followups, setFollowups] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -414,7 +347,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const greetedRef = useRef(false);
-  const { speak, stop: stopSpeech, muted, setMuted, speaking } = useVoiceOut();
+  const { speak, stop: stopSpeech, muted, setSound, speaking } = useVoiceOut();
 
   const chat = useChat({
     id: "jarvis",
@@ -438,6 +371,12 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
   const streaming = chatStatus === "submitted" || chatStatus === "streaming";
 
+  // Transcript-clear with a short undo window. Declared before `send` so the
+  // send path can disarm it.
+  const [cleared, setCleared] = useState<UIMessage[] | null>(null);
+  const clearTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => clearTimeout(clearTimer.current), []);
+
   const send = useCallback(
     (text: string, image?: string | null) => {
       const trimmed = text.trim();
@@ -445,6 +384,10 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       stopSpeech(); // never let an old reply keep talking over a new input
       setError("");
       clearError();
+      // A send after a clear makes the armed undo stale — restoring would
+      // clobber this message.
+      setCleared(null);
+      clearTimeout(clearTimer.current);
       setInput("");
       setImageB64(null);
       sendMessage(
@@ -640,6 +583,52 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
 
   const sessions = useMemo(() => groupSessions(bootstrap.messages), [bootstrap.messages]);
   const empty = messages.length === 0;
+
+  // Transcript-clear with a short undo window: the previous messages stay in
+  // Recent, the server rows are wiped immediately, and the pill re-persists
+  // the transcript if undone.
+  const emptyMainRef = useRef<HTMLDivElement | null>(null);
+  const clearReq = useRef<Promise<unknown> | null>(null);
+  const clearTranscript = useCallback(() => {
+    if (!messages.length) return;
+    const prev = messages;
+    setMessages([]);
+    setError("");
+    setFollowups([]);
+    setCleared(prev);
+    clearTimeout(clearTimer.current);
+    clearTimer.current = window.setTimeout(() => setCleared(null), 6000);
+    // Wipe server rows now — not lazily on the next send — so a reload before
+    // the next send can't resurrect the cleared transcript. keepalive lets the
+    // request survive an immediate navigation. The in-flight promise is kept
+    // so the undo's PATCH can be sequenced after it.
+    clearReq.current = fetch("/api/chat", { method: "DELETE", keepalive: true }).catch(() => {});
+  }, [messages, setMessages]);
+  const restoreCleared = useCallback(() => {
+    clearTimeout(clearTimer.current);
+    setCleared(null);
+    if (!cleared) return;
+    setMessages(cleared);
+    // Sequence the re-persist after any in-flight DELETE — otherwise the late
+    // delete wipes the rows the undo just re-inserted.
+    const settled = clearReq.current ?? Promise.resolve();
+    clearReq.current = settled
+      .then(() =>
+        fetch("/api/chat", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: cleared }),
+        }),
+      )
+      .catch(() => {});
+  }, [cleared, setMessages]);
+  // The transcript and empty-state <main> share one DOM node (same element
+  // position in the JSX tree), so the transcript's scroll position survives
+  // the branch flip — start the empty state at the top.
+  useEffect(() => {
+    if (empty) emptyMainRef.current?.scrollTo(0, 0);
+  }, [empty]);
+
   // Live activity steps, derived from the AI SDK's streamed tool parts
   // (input-streaming/available = tool executing; output-available = finished).
   // Finished tools stay listed dimmed; the running one pulses at the bottom.
@@ -751,7 +740,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             title={m.title}
             className={`flex h-8 items-center rounded-full px-3.5 text-[13px] font-medium transition-colors ${
               mode === m.value
-                ? "grad-brand text-white"
+                ? "grad-brand-deep text-white"
                 : "text-muted hover:bg-surface-hover hover:text-foreground"
             }`}
           >
@@ -765,7 +754,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const composerPill = (
     <div className="flex items-center gap-2 rounded-[28px] bg-surface px-2 py-2">
       {visionCapable ? (
-        <div className="relative">
+        <div ref={attachRef} className="relative">
           <button
             onClick={() => setAttachMenuOpen((o) => !o)}
             title="Add photos"
@@ -823,15 +812,15 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         }}
         ref={composerRef}
         rows={1}
-        placeholder={listening ? "Listening…" : "Type @ for connectors, skills and more"}
+        placeholder={listening ? "Listening…" : "Ask JARVIS anything"}
         className="max-h-40 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base font-normal leading-6 outline-none caret-accent placeholder:text-muted"
       />
       <button
         onClick={() => (voiceMode ? endVoiceMode() : startVoiceMode())}
         title="Voice conversation"
         aria-label="Voice conversation"
-        className={`grad-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${
-          listening ? "animate-pulse" : "opacity-90 hover:opacity-100"
+        className={`grad-brand-deep flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${
+          listening ? "motion-safe:animate-pulse" : "opacity-90 hover:opacity-100"
         }`}
       >
         <Icon.Mic className="h-5 w-5" />
@@ -840,7 +829,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         <button
           onClick={() => stopChat()}
           title="Stop"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-deep text-white hover:opacity-90"
         >
           <Icon.Square className="h-5 w-5" />
         </button>
@@ -849,7 +838,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           onClick={() => send(input, imageB64)}
           disabled={!canSend}
           title="Send"
-          className={`grad-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-opacity ${
+          className={`grad-brand-deep flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-opacity ${
             canSend ? "hover:opacity-90" : "opacity-40"
           }`}
         >
@@ -882,8 +871,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       </div>
       <button
         onClick={() => {
-          setMessages([]);
-          setError("");
+          clearTranscript();
           setSidebarOpen(false);
         }}
         title="New chat"
@@ -899,10 +887,13 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <p className="mb-2 ml-3 text-sm font-medium text-muted">Recent</p>
         )}
         <ul>
-          {sessions.slice(0, 8).map((s, i) => (
-            <li key={i}>
+          {sessions.slice(0, 8).map((s) => (
+            <li key={s.title}>
               <button
                 onClick={() => {
+                  // Opening another session invalidates the armed clear-undo.
+                  setCleared(null);
+                  clearTimeout(clearTimer.current);
                   setMessages(s.messages);
                   setError("");
                   setSidebarOpen(false);
@@ -917,6 +908,16 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
         </ul>
       </div>
       <div className={`border-t border-border p-3 ${railCollapsed ? "md:px-2" : ""}`}>
+        <Link
+          href="/os"
+          className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
+            railCollapsed ? "md:justify-center" : ""
+          }`}
+          onClick={() => setSidebarOpen(false)}
+        >
+          <Icon.ArrowUpRight className="h-5 w-5 shrink-0 text-muted" />
+          {!railCollapsed && "OS UI"}
+        </Link>
         <Link
           href="/basic/data"
           className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
@@ -967,14 +968,6 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
       {sidebar}
 
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Hero glow lives on the full-width column (not the scrolling, max-width
-            <main>) so it isn't clipped into a box; it stays put while content scrolls. */}
-        {empty && (
-          <div
-            aria-hidden
-            className="hero-aurora pointer-events-none absolute -top-8 left-1/2 h-80 w-[min(80rem,150vw)] -translate-x-1/2 blur-3xl md:-top-12 md:h-[26rem]"
-          />
-        )}
         {/* Top bar: hamburger, model, compose — per mockups */}
         <header className="flex items-center justify-between px-4 py-3 md:px-6">
           <div className="flex items-center gap-2">
@@ -996,11 +989,19 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 <Icon.ChevronDown className="h-4 w-4 text-muted" />
               </button>
               {modelMenuOpen && (
-                <ModelMenu current={model} onSelect={selectModel} align="left" />
+                <ModelMenu current={model} onSelect={selectModel} onClose={() => setModelMenuOpen(false)} align="left" />
               )}
             </div>
           </div>
           <div className="flex items-center gap-1">
+            <button
+              onClick={() => setSound(muted)}
+              aria-pressed={!muted}
+              title={muted ? "Sound off — replies are text-only" : "Sound on — replies are spoken aloud"}
+              className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-surface-hover ${muted ? "text-muted" : "text-foreground"}`}
+            >
+              <Icon.Volume className="h-5 w-5" muted={muted} />
+            </button>
             {messages.length > 0 && (
               <button
                 onClick={shareChat}
@@ -1011,10 +1012,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               </button>
             )}
             <button
-              onClick={() => {
-                setMessages([]);
-                setError("");
-              }}
+              onClick={clearTranscript}
               className="flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
               title="New chat"
             >
@@ -1022,21 +1020,35 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             </button>
             <Link
               href="/basic/settings"
-              className="grad-brand ml-1 flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white"
+              className="grad-brand-deep ml-1 flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white"
               title="Settings & help"
             >
               J
             </Link>
           </div>
         </header>
+        {cleared && (
+          <div className="flex justify-center px-4 pt-2">
+            <button
+              onClick={restoreCleared}
+              role="status"
+              className="menu-elevated flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-hover"
+            >
+              Transcript cleared <span className="font-semibold text-accent">— UNDO</span>
+            </button>
+          </div>
+        )}
 
         {empty ? (
-          <main className="no-scrollbar relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pb-6 md:px-6 [&>*]:shrink-0">
+          <main
+            ref={emptyMainRef}
+            className="no-scrollbar relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pb-6 md:px-6 [&>*]:shrink-0"
+          >
             <section className="relative pt-10 md:pt-20 md:text-center">
-              <p className="text-base font-medium text-muted">{greeting}, sir</p>
-              <h2 className="mt-2 max-w-sm text-[34px] font-extrabold leading-[1.15] tracking-tight text-foreground md:mx-auto md:text-[44px]">
-                Create, explore, be&nbsp;inspired
+              <h2 className="max-w-md text-[34px] font-extrabold leading-[1.15] tracking-tight text-foreground md:mx-auto md:text-[44px]">
+                {greeting || "Good day"}, sir
               </h2>
+              <p className="mt-2 text-base font-medium text-muted md:mx-auto">Ask anything — or start from a card below.</p>
             </section>
             <div className="relative mt-8 md:mt-10">
               {imageAttached}
@@ -1051,7 +1063,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               onPointerUp={toolDrag.onPointerUp}
               onPointerCancel={toolDrag.onPointerCancel}
               onClickCapture={toolDrag.onClickCapture}
-              className="no-scrollbar relative -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 cursor-grab select-none active:cursor-grabbing md:-mx-6 md:mt-8 md:scroll-px-6 md:justify-center-safe md:gap-4 md:px-6"
+              className="no-scrollbar relative -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 cursor-grab select-none active:cursor-grabbing md:-mx-6 md:mt-8 md:scroll-px-6 md:justify-center-safe md:gap-4 md:px-6 [mask-image:linear-gradient(to_right,transparent,black_32px,black_calc(100%-32px),transparent)]"
             >
               {TOOLS.map((t) => (
                 <button
@@ -1072,8 +1084,8 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                   className="group flex h-36 w-40 shrink-0 snap-start flex-col justify-between rounded-3xl border border-border bg-surface p-4 text-left hover:bg-surface-hover disabled:opacity-50 md:h-44 md:w-56 md:p-5"
                 >
                   <span className="block text-lg font-bold leading-6 text-foreground md:text-xl md:leading-7">{t.title}</span>
-                  <span className="flex items-end justify-between gap-2">
-                    <span className="text-[13px] leading-4 text-muted md:text-sm md:leading-5">{t.subtitle}</span>
+                  <span className="flex items-end justify-between gap-3">
+                    <span className="min-w-0 flex-1 text-[13px] leading-4 text-muted md:text-sm md:leading-5">{t.subtitle}</span>
                     <Icon.ArrowUpRight className="h-5 w-5 shrink-0 text-muted group-hover:text-foreground" />
                   </span>
                 </button>
@@ -1083,10 +1095,13 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               <section className="relative mt-8">
                 <h3 className="mb-1 text-lg font-bold text-foreground">History</h3>
                 <ul>
-                  {sessions.slice(0, 5).map((s, i) => (
-                    <li key={i}>
+                  {sessions.slice(0, 5).map((s) => (
+                    <li key={s.title}>
                       <button
                         onClick={() => {
+                          // Opening another session invalidates the armed clear-undo.
+                          setCleared(null);
+                          clearTimeout(clearTimer.current);
                           setMessages(s.messages);
                           setError("");
                           setSidebarOpen(false);
@@ -1094,10 +1109,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                         className="flex w-full items-center gap-3 rounded-2xl px-1 py-3 text-left hover:bg-surface-hover"
                         title={s.title}
                       >
-                        <span
-                          className="grad-brand flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white"
-                          style={{ filter: `hue-rotate(${(i * 67) % 360}deg)` }}
-                        >
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-muted">
                           <Icon.Chat className="h-5 w-5" />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -1175,7 +1187,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                           <img key={fi} src={p.url} alt="Attached" className="max-h-72 max-w-[85%] rounded-2xl object-contain" />
                         ))}
                       {text.trim() && (
-                        <div className="grad-brand max-w-[85%] whitespace-pre-wrap rounded-[24px] px-5 py-4 text-base leading-6 text-white">
+                        <div className="grad-brand-deep max-w-[85%] whitespace-pre-wrap rounded-[24px] px-5 py-4 text-base leading-6 text-white">
                           {text}
                         </div>
                       )}
@@ -1302,8 +1314,8 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                     </div>
                   ) : isLastAssistant && streaming && toolSteps.length === 0 ? (
                     <div className="flex items-center gap-3">
-                      <LogoTile className="h-6 w-6 animate-pulse" />
-                      <span className="text-lg font-medium text-accent">Thinking...</span>
+                      <LogoTile className="h-6 w-6 motion-safe:animate-pulse" />
+                      <span className="text-lg font-medium text-accent">Thinking…</span>
                     </div>
                   ) : null}
                 </div>
@@ -1327,7 +1339,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             )}
             {interim && (
               <div className="flex justify-end">
-                <div className="grad-brand max-w-[85%] rounded-[24px] px-5 py-4 text-base italic leading-6 text-white/90">
+                <div className="grad-brand-deep max-w-[85%] rounded-[24px] px-5 py-4 text-base italic leading-6 text-white/90">
                   {interim}
                 </div>
               </div>
@@ -1336,10 +1348,10 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
               <div className="space-y-2 px-1">
                 {toolSteps.map((s, i) => (
                   <div key={i} className="flex items-center gap-3">
-                    <LogoTile className={`h-5 w-5 ${s.running ? "animate-pulse" : "opacity-40"}`} />
+                    <LogoTile className={`h-5 w-5 ${s.running ? "motion-safe:animate-pulse" : "opacity-40"}`} />
                     <span className={`text-base font-medium ${s.running ? "text-accent" : "text-muted"}`}>
                       {s.label}
-                      {s.running ? "..." : ""}
+                      {s.running ? "…" : ""}
                     </span>
                   </div>
                 ))}
@@ -1356,7 +1368,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             )}
             {error && (
               <p className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground">
-                {error}
+                {error} — check the connection, or set the provider in Settings &rarr; AI provider.
               </p>
             )}
             <div ref={bottomRef} />
@@ -1437,7 +1449,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <div className="mx-auto mt-auto w-full max-w-sm space-y-3">
             <button
               onClick={() => setVoiceStage("picker")}
-              className="grad-brand w-full rounded-full py-4 text-base font-medium text-white hover:opacity-90"
+              className="grad-brand-deep w-full rounded-full py-4 text-base font-medium text-white hover:opacity-90"
             >
               Choose a voice
             </button>
@@ -1486,7 +1498,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           </div>
           <button
             onClick={beginVoiceSession}
-            className="grad-brand mt-auto w-full max-w-sm rounded-full py-4 text-base font-semibold text-white hover:opacity-90"
+            className="grad-brand-deep mt-auto w-full max-w-sm rounded-full py-4 text-base font-semibold text-white hover:opacity-90"
           >
             Confirm
           </button>
@@ -1549,11 +1561,11 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                setMuted(!muted);
+                setSound(muted);
               }}
               className={`flex h-14 w-14 items-center justify-center rounded-full border ${
                 muted
-                  ? "grad-brand border-transparent text-white"
+                  ? "grad-brand-deep border-transparent text-white"
                   : "border-border bg-surface text-foreground hover:bg-surface-hover"
               }`}
               title={muted ? "Unmute spoken replies" : "Mute spoken replies"}
@@ -1565,7 +1577,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
                 e.stopPropagation();
                 toggleMicPaused();
               }}
-              className={`grad-brand flex h-20 w-20 items-center justify-center rounded-full text-white ${micPaused ? "opacity-40" : ""}`}
+              className={`grad-brand-deep flex h-20 w-20 items-center justify-center rounded-full text-white ${micPaused ? "opacity-40" : ""}`}
               title={micPaused ? "Resume microphone" : "Mute microphone"}
             >
               <Icon.Mic className="h-8 w-8" />

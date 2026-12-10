@@ -118,7 +118,11 @@ async function downloadContent(
     throw new Error(`Video download failed (${res.status})`);
   }
   const buf = await readBodyBytes(res, 100_000_000);
-  return { mime: res.headers.get("content-type") ?? "video/mp4", data: buf.toString("base64") };
+  // The provider controls this header; only real video types are stored so a
+  // compromised provider can't smuggle executable content into /api/videos.
+  const rawMime = res.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+  const mime = rawMime === "video/webm" ? "video/webm" : "video/mp4";
+  return { mime, data: buf.toString("base64") };
 }
 
 /* ---------- public API ---------- */

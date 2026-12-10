@@ -8,7 +8,7 @@ export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle
       onClick={onToggle}
       aria-pressed={on}
       className={cn(
-        "flex items-center gap-2.5 font-os-mono text-xs tracking-[0.04em] whitespace-nowrap text-[#d7d7d7] hover:text-white sm:text-[13px]",
+        "flex items-center gap-2.5 font-os-mono text-xs tracking-[0.04em] whitespace-nowrap text-os-soft hover:text-white sm:text-[13px]",
         className,
       )}
     >
@@ -16,7 +16,7 @@ export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle
         {Array.from({ length: 4 }, (_, i) => (
           <i
             key={i}
-            className={cn("h-[3px] rounded-[1px] bg-[#8f8f8f]", on && "motion-safe:animate-os-eq")}
+            className={cn("h-[3px] rounded-[1px] bg-os-grey-2", on && "motion-safe:animate-os-eq")}
             style={on ? { animationDelay: `${i * 0.15}s` } : undefined}
           />
         ))}

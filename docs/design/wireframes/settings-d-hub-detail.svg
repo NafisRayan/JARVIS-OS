@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" font-family="monospace">
+  <rect width="800" height="480" fill="#0c0c10"/>
+  <text x="24" y="42" fill="#e8e8ee" font-size="26" font-weight="bold">Settings</text>
+  <text x="24" y="64" fill="#6f6f78" font-size="11">tap a topic for its own page · everything else stays out of the way</text>
+
+  <!-- daily section -->
+  <text x="24" y="94" fill="#8a8a92" font-size="11">EVERY DAY</text>
+  <rect x="24" y="102" width="366" height="64" rx="10" fill="#141419" stroke="#26262e"/>
+  <text x="40" y="126" fill="#d9d9df" font-size="13" font-weight="bold">AI provider</text>
+  <text x="40" y="144" fill="#6f6f78" font-size="11">openrouter/free · vision on</text>
+  <text x="360" y="140" fill="#6f6f78" font-size="16">▸</text>
+  <rect x="410" y="102" width="366" height="64" rx="10" fill="#141419" stroke="#26262e"/>
+  <text x="426" y="126" fill="#d9d9df" font-size="13" font-weight="bold">Voice</text>
+  <text x="426" y="144" fill="#6f6f78" font-size="11">Daniel (British male)</text>
+  <text x="746" y="140" fill="#6f6f78" font-size="16">▸</text>
+
+  <text x="24" y="196" fill="#8a8a92" font-size="11">KNOWLEDGE &amp; CONTENT</text>
+  <rect x="24" y="204" width="752" height="52" rx="10" fill="#141419" stroke="#26262e"/>
+  <text x="40" y="226" fill="#d9d9df" font-size="13">News feeds · 3</text>
+  <text x="40" y="243" fill="#6f6f78" font-size="11">headlines source for briefings</text>
+  <text x="756" y="234" fill="#6f6f78" font-size="16">▸</text>
+  <rect x="24" y="262" width="752" height="52" rx="10" fill="#141419" stroke="#26262e"/>
+  <text x="40" y="284" fill="#d9d9df" font-size="13">Documents · 0</text>
+  <text x="40" y="301" fill="#6f6f78" font-size="11">semantic search over your files</text>
+  <text x="756" y="292" fill="#6f6f78" font-size="16">▸</text>
+  <rect x="24" y="320" width="752" height="52" rx="10" fill="#141419" stroke="#26262e"/>
+  <text x="40" y="342" fill="#d9d9df" font-size="13">Skills · 3 installed</text>
+  <text x="756" y="352" fill="#6f6f78" font-size="16">▸</text>
+
+  <text x="24" y="400" fill="#8a8a92" font-size="11">CONNECTIONS &amp; OPS</text>
+  <rect x="24" y="408" width="366" height="52" rx="10" fill="#141419" stroke="#26262e"/>
+  <text x="40" y="430" fill="#d9d9df" font-size="13">Channels</text>
+  <text x="40" y="447" fill="#f87171" font-size="11">gmail unset · telegram unset</text>
+  <text x="360" y="444" fill="#6f6f78" font-size="16">▸</text>
+  <rect x="410" y="408" width="366" height="52" rx="10" fill="#141419" stroke="#26262e"/>
+  <text x="426" y="430" fill="#d9d9df" font-size="13">Automation &amp; ops</text>
+  <text x="426" y="447" fill="#6f6f78" font-size="11">agents · notifications · backup · webhooks</text>
+  <text x="746" y="444" fill="#6f6f78" font-size="16">▸</text>
+
+  <text x="24" y="478" fill="#6f6f78" font-size="10">detail pages route /basic/settings/provider · deep-linkable · status dots on the hub</text>
+</svg>

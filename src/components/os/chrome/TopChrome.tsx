@@ -57,7 +57,7 @@ export function TopChrome({ visible, soundOn, onToggleSound, onTalk }: Props) {
       <button
         type="button"
         onClick={onTalk}
-        className="ml-auto shrink-0 rounded-full bg-white px-5 py-3 text-sm font-medium tracking-[-0.01em] text-[#0a0a0a] transition-transform duration-250 ease-os hover:scale-105 sm:px-6 sm:py-3.5 sm:text-[15px] lg:ml-0 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[17px]"
+        className="ml-auto shrink-0 rounded-full bg-white px-5 py-3 text-sm font-medium tracking-[-0.01em] text-os-ink transition-transform duration-250 ease-os hover:scale-105 sm:px-6 sm:py-3.5 sm:text-[15px] lg:ml-0 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[17px]"
       >
         Let&apos;s Talk
       </button>

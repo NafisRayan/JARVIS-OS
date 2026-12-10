@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { pushSubscriptions } from "@/db/schema";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
-import { ensureVapidKeys } from "@/lib/push";
+import { assertValidPushEndpoint, ensureVapidKeys } from "@/lib/push";
 
 async function requireSession(): Promise<Response | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
@@ -37,6 +37,16 @@ export async function POST(request: Request) {
   const auth = typeof body?.keys?.auth === "string" ? body.keys.auth : "";
   if (!endpoint || !p256dh || !auth) {
     return NextResponse.json({ error: "endpoint and keys.p256dh/keys.auth are required" }, { status: 400 });
+  }
+  // The endpoint is dialed server-side on every notification — public https
+  // only, or this route becomes an SSRF vector into internal hosts.
+  try {
+    await assertValidPushEndpoint(endpoint);
+  } catch (err) {
+    return NextResponse.json(
+      { error: `rejected endpoint: ${err instanceof Error ? err.message : "invalid URL"}` },
+      { status: 400 },
+    );
   }
   await db
     .insert(pushSubscriptions)
