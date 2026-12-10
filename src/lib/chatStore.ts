@@ -72,10 +72,11 @@ export async function saveChat(messages: UIMessage[]): Promise<void> {
   await db.transaction(async (tx) => {
     const existing = await tx.select().from(messagesTable).orderBy(asc(messagesTable.id));
 
-    // A clear that landed while we awaited this read wins: skip the writes so
-    // a stale reconcile can't resurrect the wiped rows. (Callers that persist
-    // AFTER a clear on purpose — the clear-undo PATCH — go through their own
-    // request, which snapshot-checked the epoch in api/chat.)
+    // A clear that landed before this check wins: skip the writes. A clear
+    // landing after it serializes behind this transaction on the single-
+    // connection pool and wipes the rows anyway; only multi-instance
+    // deployments can hit the residual gap (DB-backed epoch needed — see
+    // the module comment above).
     if (epochAtEntry !== clearEpoch) return;
 
     const incomingIds = new Set(incoming.map((m) => m.id));

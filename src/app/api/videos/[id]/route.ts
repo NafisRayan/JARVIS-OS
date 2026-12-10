@@ -62,11 +62,15 @@ function rangeResponse(request: Request, mime: string, buf: Buffer): Response {
 }
 
 /** Decoded clips, keyed by row id. A <video> element issues several range
- * requests per playback; without this each one re-reads and re-decodes up to
- * ~133 MB of base64. Cap 2 (single user, one or two clips in play);
- * insertion-order Map eviction = least recently used. */
+ * requests per playback — often in parallel — so a cold clip must decode once
+ * per id, not once per concurrent request (each decode is ~133 MB of base64
+ * plus a ~100 MB buffer). Cap 2 (single user, one or two clips in play);
+ * insertion-order Map eviction = least recently used. No invalidation hook is
+ * needed: backup export/restore never touches generated_videos, so stored
+ * bytes for an id are immutable. */
 const decodedCache = new Map<number, { mime: string; buf: Buffer }>();
 const DECODED_CACHE_MAX = 2;
+const decodeInFlight = new Map<number, Promise<{ mime: string; buf: Buffer } | null>>();
 
 async function getDecodedVideo(id: number): Promise<{ mime: string; buf: Buffer } | null> {
   const hit = decodedCache.get(id);
@@ -76,16 +80,27 @@ async function getDecodedVideo(id: number): Promise<{ mime: string; buf: Buffer 
     decodedCache.set(id, hit);
     return hit;
   }
-  const video = await getVideo(id);
-  if (!video) return null;
-  const entry = { mime: video.mime, buf: Buffer.from(video.data, "base64") };
-  decodedCache.set(id, entry);
-  while (decodedCache.size > DECODED_CACHE_MAX) {
-    const oldest = decodedCache.keys().next().value;
-    if (oldest === undefined) break;
-    decodedCache.delete(oldest);
+  // Two concurrent cold requests share one decode.
+  const inflight = decodeInFlight.get(id);
+  if (inflight) return inflight;
+  const job = (async () => {
+    const video = await getVideo(id);
+    if (!video) return null;
+    const entry = { mime: video.mime, buf: Buffer.from(video.data, "base64") };
+    decodedCache.set(id, entry);
+    while (decodedCache.size > DECODED_CACHE_MAX) {
+      const oldest = decodedCache.keys().next().value;
+      if (oldest === undefined) break;
+      decodedCache.delete(oldest);
+    }
+    return entry;
+  })();
+  decodeInFlight.set(id, job);
+  try {
+    return await job;
+  } finally {
+    decodeInFlight.delete(id);
   }
-  return entry;
 }
 
 export async function GET(

@@ -314,7 +314,10 @@ export async function createScheduledTask(input: {
 }
 
 /** Lazily seed the default Morning digest when the table is empty
- * (idempotent — one statement, so two concurrent cron calls can't both seed). */
+ * (idempotent — one statement, so two concurrent cron calls can't both seed).
+ * Deliberately raw SQL: an atomic insert-if-absent Drizzle can't express.
+ * NOTE this bypasses schema types — if scheduled_tasks ever gains a NOT NULL
+ * column without a SQL default, this statement breaks at runtime only. */
 async function ensureSeedTask(): Promise<void> {
   await db.execute(sql`
     INSERT INTO scheduled_tasks (name, kind, cron, prompt)

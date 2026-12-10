@@ -49,6 +49,10 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
   const [errorCode, setErrorCode] = useState("");
   const recRef = useRef<SpeechRecognitionLike | null>(null);
   const finalRef = useRef("");
+  // Synchronous "a recognizer is live" flag. The `listening` state lags a
+  // render, so a rapid double-tap could pass the state guard twice and create
+  // two recognizers (the duplicate-send bug) — the ref updates immediately.
+  const liveRef = useRef(false);
   // Keep the callback in a ref so start/stop identities are stable across renders.
   const onFinalRef = useRef(onFinalTranscript);
   useEffect(() => {
@@ -90,6 +94,7 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
       if (perm.speechRecognition !== "granted") {
         const req = await NativeSpeech.requestPermissions();
         if (req.speechRecognition !== "granted") {
+          liveRef.current = false;
           setError("Microphone blocked — allow mic + speech permission for the app, then tap the mic again.");
           setErrorCode("not-allowed");
           return;
@@ -103,6 +108,7 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
       });
       await NativeSpeech.addListener("listeningState", (data) => {
         if (data.status === "stopped") {
+          liveRef.current = false;
           setListening(false);
           setInterim("");
           const text = finalRef.current.trim();
@@ -118,6 +124,7 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
       });
       setListening(true);
     } catch {
+      liveRef.current = false;
       setListening(false);
       setError("Could not start the microphone — is another app using it?");
     }
@@ -127,6 +134,7 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
     try {
       await NativeSpeech.stop(); // listeningState "stopped" finalizes the transcript
     } catch {
+      liveRef.current = false;
       setListening(false);
     }
   }, []);
@@ -134,7 +142,10 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
   const start = useCallback(() => {
     // Already live: creating a second recognizer would orphan the first, whose
     // late onend can then deliver a duplicate transcript (double send).
-    if (listening) return;
+    if (liveRef.current) return;
+    // Claim synchronously — before the async native permission dance or the
+    // first web recognizer creation — so a rapid double-tap can't pass twice.
+    liveRef.current = true;
     if (Capacitor.isNativePlatform()) {
       void startNative();
       return;
@@ -143,6 +154,7 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
     setErrorCode("");
     const rec = createRecognition();
     if (!rec) {
+      liveRef.current = false;
       setError("This browser has no speech recognition. Use Chrome or Edge, or type instead.");
       return;
     }
@@ -161,12 +173,14 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
       setInterim(interimText);
     };
     rec.onend = () => {
+      liveRef.current = false;
       setListening(false);
       setInterim("");
       const text = finalRef.current.trim();
       if (text) onFinalRef.current(text);
     };
     rec.onerror = (event) => {
+      liveRef.current = false;
       setListening(false);
       setInterim("");
       const code = event?.error ?? "unknown";
@@ -185,12 +199,14 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
     try {
       rec.start();
     } catch {
+      liveRef.current = false;
       setListening(false);
       setError("Could not start the microphone — is another app using it?");
     }
-  }, [listening, startNative]);
+  }, [startNative]);
 
   const stop = useCallback(() => {
+    liveRef.current = false;
     if (Capacitor.isNativePlatform()) {
       void stopNative();
       return;

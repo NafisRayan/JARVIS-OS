@@ -14,6 +14,15 @@ import { getSettings } from "@/lib/settings";
 
 export type AgentMode = "chat" | "research";
 
+/** Per-step tool choice for quiz-intent requests: force `make_quiz` until a
+ * step has actually called it, then release the loop. Exported for tests. */
+export function quizStepChoice(steps: Array<{ toolCalls?: Array<{ toolName: string }> }>) {
+  const called = steps.some((s) => s.toolCalls?.some((t) => t.toolName === "make_quiz"));
+  return called
+    ? { toolChoice: "auto" as const }
+    : { toolChoice: { type: "tool" as const, toolName: "make_quiz" as const } };
+}
+
 export async function createJarvisAgent(
   lastUserText?: string,
   mode: AgentMode = "chat",
@@ -58,15 +67,13 @@ export async function createJarvisAgent(
     }),
     ...(tools ? { tools } : {}),
     stopWhen: stepCountIs(6),
+    // Force make_quiz until a step has actually called it — a top-level
+    // toolChoice would re-force it on every step (up to 6 paid generations),
+    // but forcing only step 0 could let a chatty model finish quiz-less.
     ...(tools && quizIntent
       ? {
-          // Force the quiz tool for the FIRST step only; a top-level toolChoice
-          // would keep forcing make_quiz on every loop step (up to 6 paid
-          // generations for one quiz).
-          prepareStep: ({ steps }: { steps: unknown[] }) =>
-            steps.length === 0
-              ? { toolChoice: { type: "tool" as const, toolName: "make_quiz" } }
-              : { toolChoice: "auto" as const },
+          prepareStep: ({ steps }: { steps: Array<{ toolCalls?: Array<{ toolName: string }> }> }) =>
+            quizStepChoice(steps),
         }
       : {}),
   });
