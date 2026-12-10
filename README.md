@@ -21,7 +21,7 @@ Two interfaces share the same backend:
 
 ## Configure an AI provider
 
-1. Go to **Settings**.
+1. Go to **Settings** (`/os#/settings` or `/basic/settings`).
 2. Enter a base URL and API key:
    - OpenAI: `https://api.openai.com/v1`
    - OpenRouter: `https://openrouter.ai/api/v1`
@@ -29,19 +29,23 @@ Two interfaces share the same backend:
 3. Click **Fetch models**, pick a model.
 4. Manually toggle **vision capable** / **tool support** — most providers don't expose these via `/models`.
 
+All settings fields **save automatically** as you change them — there is no save button. Topics are grouped (model, knowledge, channels, automation, system): a sidebar on desktop, a drawer on mobile.
+
 ## Features
 
 **Core AI**
 - Chat with any OpenAI-compatible API (base URL + key + model picker via `/models` fetch)
-- Time-of-day greeting with live headlines on first load
+- Time-of-day greeting with live headlines on first load (regenerated whenever the transcript is empty)
 - Agent loop with tool calling — Chat mode (6 steps) and **Deep Research** mode (multi-hop search, cited sources, 12 steps)
 - Quiz generator with interactive in-chat widget
 - Code execution tool (`run_code` — real Node subprocess, 10s timeout, opt-in in Settings)
 - Usage tracking: tokens/calls per model, 30-day aggregate in Settings
+- **New chat** clears the transcript with a 6-second **Undo** in both UIs; server-side persistence is transactional and reconciles with scheduler/reminder rows (they survive clears)
 
 **Voice**
 - Voice input: Web Speech API in browsers, native `@capacitor-community/speech-recognition` in the Android app; optional Groq cloud STT fallback
-- Voice output: free Edge neural TTS (Ryan/JARVIS default, 6 voices) with browser fallback; per-message read-aloud; auto-speak replies; mute
+- Voice output: free Edge neural TTS (Ryan/JARVIS default, 6 voices) with browser fallback; per-message read-aloud; auto-speak replies
+- Sound is **on by default** and controlled by one persisted preference shared across both UIs: the `SOUND` toggle in `/os`, the speaker button in the `/basic` header, and the mute pill in voice mode all write the same setting
 
 **Tools (13+)**
 - Notes, to-dos, calendar events
@@ -57,7 +61,7 @@ Two interfaces share the same backend:
 **Memory**
 - Long-term memory: JARVIS remembers facts about you and injects them into every reply
 - Semantic search with an embeddings model; keyword fallback otherwise
-- Manage everything in **My data** (`/os#/data` or `/basic/data`): view/add/complete/delete todos and notes, view/add/**forget** memories
+- Manage everything in **My data** (`/os#/data` or `/basic/data`): view/add/complete/delete todos and notes, view/add/**forget** memories — deletes show an **Undo** for a few seconds
 
 **Skills**
 - `SKILL.md` playbooks exposed as agent tools; install from any GitHub repo; per-skill enable/disable; bundled examples included
