@@ -1,0 +1,200 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Capacitor } from "@capacitor/core";
+import { SpeechRecognition as NativeSpeech } from "@capacitor-community/speech-recognition";
+
+type RecognitionResult = {
+  isFinal: boolean;
+  0: { transcript: string };
+  length: number;
+};
+
+type SpeechRecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start: () => void;
+  stop: () => void;
+  onresult: ((event: { results: ArrayLike<RecognitionResult> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+};
+
+function hasWebSpeech(): boolean {
+  return "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
+}
+
+const noopSubscribe = () => () => {};
+
+function createRecognition(): SpeechRecognitionLike | null {
+  const w = window as unknown as {
+    SpeechRecognition?: new () => SpeechRecognitionLike;
+    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+  };
+  const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+  if (!Ctor) return null;
+  const rec = new Ctor();
+  rec.lang = "en-US";
+  rec.continuous = false;
+  rec.interimResults = true;
+  return rec;
+}
+
+export function useSpeechInput(onFinalTranscript: (text: string) => void) {
+  const [listening, setListening] = useState(false);
+  const [nativeAvailable, setNativeAvailable] = useState(true);
+  const [interim, setInterim] = useState("");
+  const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
+  const recRef = useRef<SpeechRecognitionLike | null>(null);
+  const finalRef = useRef("");
+  // Keep the callback in a ref so start/stop identities are stable across renders.
+  const onFinalRef = useRef(onFinalTranscript);
+  useEffect(() => {
+    onFinalRef.current = onFinalTranscript;
+  });
+
+  // Web: feature-detect synchronously (server assumes supported).
+  const isNative = useSyncExternalStore(noopSubscribe, () => Capacitor.isNativePlatform(), () => false);
+  const webSupported = useSyncExternalStore(noopSubscribe, hasWebSpeech, () => true);
+  // Capacitor: the plugin answers asynchronously.
+  useEffect(() => {
+    if (!isNative) return;
+    NativeSpeech.available()
+      .then(({ available }) => setNativeAvailable(available))
+      .catch(() => setNativeAvailable(false));
+  }, [isNative]);
+  const supported = isNative ? nativeAvailable : webSupported;
+
+  // Unmount: stop any live recognizer and drop plugin listeners.
+  useEffect(() => {
+    const rec = recRef; // mutable handle, read at unmount on purpose
+    return () => {
+      rec.current?.stop();
+      if (Capacitor.isNativePlatform()) {
+        NativeSpeech.stop().catch(() => {});
+        NativeSpeech.removeAllListeners().catch(() => {});
+      }
+    };
+  }, []);
+
+  // Native (Capacitor) path — plugin events; final transcript = last partial on stop.
+  const startNative = useCallback(async () => {
+    setError("");
+    setErrorCode("");
+    setInterim("");
+    finalRef.current = "";
+    try {
+      const perm = await NativeSpeech.checkPermissions();
+      if (perm.speechRecognition !== "granted") {
+        const req = await NativeSpeech.requestPermissions();
+        if (req.speechRecognition !== "granted") {
+          setError("Microphone blocked — allow mic + speech permission for the app, then tap the mic again.");
+          setErrorCode("not-allowed");
+          return;
+        }
+      }
+      await NativeSpeech.removeAllListeners();
+      await NativeSpeech.addListener("partialResults", (data) => {
+        const best = data.matches?.[0] ?? "";
+        finalRef.current = best;
+        setInterim(best);
+      });
+      await NativeSpeech.addListener("listeningState", (data) => {
+        if (data.status === "stopped") {
+          setListening(false);
+          setInterim("");
+          const text = finalRef.current.trim();
+          if (text) onFinalRef.current(text);
+        }
+      });
+      // popup: false is required on Android for partialResults to fire.
+      await NativeSpeech.start({
+        language: "en-US",
+        partialResults: true,
+        popup: false,
+        maxResults: 5,
+      });
+      setListening(true);
+    } catch {
+      setListening(false);
+      setError("Could not start the microphone — is another app using it?");
+    }
+  }, []);
+
+  const stopNative = useCallback(async () => {
+    try {
+      await NativeSpeech.stop(); // listeningState "stopped" finalizes the transcript
+    } catch {
+      setListening(false);
+    }
+  }, []);
+
+  const start = useCallback(() => {
+    if (Capacitor.isNativePlatform()) {
+      void startNative();
+      return;
+    }
+    setError("");
+    setErrorCode("");
+    const rec = createRecognition();
+    if (!rec) {
+      setError("This browser has no speech recognition. Use Chrome or Edge, or type instead.");
+      return;
+    }
+    recRef.current = rec;
+    finalRef.current = "";
+    setInterim("");
+    rec.onresult = (event) => {
+      let final = "";
+      let interimText = "";
+      for (let i = 0; i < event.results.length; i++) {
+        const result = event.results[i];
+        if (result.isFinal) final += result[0].transcript;
+        else interimText += result[0].transcript;
+      }
+      finalRef.current = final;
+      setInterim(interimText);
+    };
+    rec.onend = () => {
+      setListening(false);
+      setInterim("");
+      const text = finalRef.current.trim();
+      if (text) onFinalRef.current(text);
+    };
+    rec.onerror = (event) => {
+      setListening(false);
+      setInterim("");
+      const code = event?.error ?? "unknown";
+      const messages: Record<string, string> = {
+        "not-allowed": "Microphone blocked — allow mic access for this site, then tap the mic again.",
+        "service-not-allowed": "Speech service blocked — allow mic access in browser settings.",
+        "no-speech": "I didn't catch that — tap the mic and speak again.",
+        network: "Speech recognition needs an internet connection.",
+        "audio-capture": "No microphone found on this device.",
+        aborted: "",
+      };
+      setError(messages[code] ?? `Speech recognition error: ${code}`);
+      setErrorCode(code);
+    };
+    setListening(true);
+    try {
+      rec.start();
+    } catch {
+      setListening(false);
+      setError("Could not start the microphone — is another app using it?");
+    }
+  }, [startNative]);
+
+  const stop = useCallback(() => {
+    if (Capacitor.isNativePlatform()) {
+      void stopNative();
+      return;
+    }
+    recRef.current?.stop();
+    setListening(false);
+  }, [stopNative]);
+
+  return { listening, supported, interim, error, errorCode, start, stop };
+}

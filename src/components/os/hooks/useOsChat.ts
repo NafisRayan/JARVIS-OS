@@ -1,0 +1,148 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useChat } from "@ai-sdk/react";
+import type { UIMessage } from "ai";
+import type { AgentMode } from "@/lib/jarvis-agent";
+import type { ChatBootstrap } from "@/lib/bootstrap";
+import { firstText, groupSessions, type ChatSession } from "@/lib/chat-sessions";
+import { useVoiceOut } from "@/hooks/useVoiceOut";
+import { useVoiceInput } from "@/hooks/useVoiceInput";
+
+/** Appends messages not yet in `history` (matched by id). */
+function mergeHistory(history: UIMessage[], messages: UIMessage[]): UIMessage[] {
+  const known = new Set(history.map((m) => m.id));
+  const fresh = messages.filter((m) => !known.has(m.id));
+  return fresh.length ? [...history, ...fresh] : history;
+}
+
+async function fetchFollowups(reply: string): Promise<string[]> {
+  const res = await fetch("/api/followups", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reply }),
+  });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { suggestions?: unknown };
+  return Array.isArray(data.suggestions) ? data.suggestions.filter((s): s is string => typeof s === "string") : [];
+}
+
+/** All chat state for /os: transcript, composer, sessions, voice in/out. */
+export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
+  const [mode, setMode] = useState<AgentMode>("chat");
+  const [input, setInput] = useState("");
+  const [image, setImage] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [followups, setFollowups] = useState<string[]>([]);
+  const [history, setHistory] = useState<UIMessage[]>(bootstrap.messages);
+  const followupReq = useRef(0);
+  const soundRef = useRef(soundOn);
+  const { speak, stop: stopSpeech } = useVoiceOut();
+
+  useEffect(() => {
+    soundRef.current = soundOn;
+    if (!soundOn) stopSpeech();
+  }, [soundOn, stopSpeech]);
+
+  const chat = useChat({
+    id: "jarvis-os",
+    messages: bootstrap.messages,
+    onFinish: ({ message, messages }) => {
+      setHistory((h) => mergeHistory(h, messages));
+      const text = firstText(message).trim();
+      if (!text) return;
+      if (soundRef.current) speak(text).catch(() => {});
+      const req = ++followupReq.current;
+      fetchFollowups(text)
+        .then((s) => {
+          if (req === followupReq.current) setFollowups(s);
+        })
+        .catch(() => {});
+    },
+    onError: (e) => setError(e.message),
+  });
+  const { messages, sendMessage, status, stop, regenerate, setMessages, clearError } = chat;
+  const streaming = status === "submitted" || status === "streaming";
+
+  const resetTransient = useCallback(() => {
+    followupReq.current++;
+    setFollowups([]);
+    setError("");
+    clearError();
+  }, [clearError]);
+
+  const send = useCallback(
+    (text: string, attachment: string | null = null) => {
+      const trimmed = text.trim();
+      if ((!trimmed && !attachment) || streaming) return;
+      stopSpeech();
+      resetTransient();
+      setImage(null);
+      setInput("");
+      sendMessage(
+        {
+          text: trimmed,
+          ...(attachment ? { files: [{ type: "file" as const, mediaType: "image/jpeg", url: attachment }] } : {}),
+        },
+        { body: { mode } },
+      );
+    },
+    [streaming, stopSpeech, resetTransient, sendMessage, mode],
+  );
+
+  // Voice transcripts send immediately with whatever image is attached.
+  const imageRef = useRef(image);
+  const sendRef = useRef(send);
+  useEffect(() => {
+    imageRef.current = image;
+    sendRef.current = send;
+  });
+  const voice = useVoiceInput((text) => sendRef.current(text, imageRef.current), { cloudStt: bootstrap.cloudStt });
+
+  const newSession = useCallback(() => {
+    setMessages([]);
+    resetTransient();
+  }, [setMessages, resetTransient]);
+
+  const openSession = useCallback(
+    (s: ChatSession) => {
+      setMessages(s.messages);
+      resetTransient();
+    },
+    [setMessages, resetTransient],
+  );
+
+  const sessions = useMemo(() => groupSessions(mergeHistory(history, messages)), [history, messages]);
+  const activeSessionId = messages.find((m) => m.role === "user")?.id ?? null;
+
+  const readAloud = useCallback(
+    (m: UIMessage) => {
+      if (soundRef.current) speak(firstText(m)).catch(() => {});
+    },
+    [speak],
+  );
+
+  return {
+    messages,
+    streaming,
+    stop,
+    regenerate,
+    send,
+    input,
+    setInput,
+    image,
+    setImage,
+    mode,
+    setMode,
+    error: error || voice.error || "",
+    followups,
+    sessions,
+    activeSessionId,
+    newSession,
+    openSession,
+    readAloud,
+    voice,
+  };
+}
+
+export type OsChat = ReturnType<typeof useOsChat>;

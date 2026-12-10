@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Not app source: native shell, evidence screenshots, static worker scripts.
+    "android/**",
+    "qa-evidence/**",
+    "public/**",
   ]),
 ]);
 

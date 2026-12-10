@@ -1,12 +1,17 @@
 {
-  "name": "jarvis-tmp",
+  "name": "jarvis",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint src tests",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:push": "drizzle-kit push",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {
     "@ai-sdk/groq": "^4.0.74",

@@ -1,5 +1,4 @@
 import type { UIMessage } from "ai";
-import { getChatModel } from "@/lib/ai";
 import { createJarvisAgent, streamJarvisReply, type AgentMode } from "@/lib/jarvis-agent";
 import { getSettings } from "@/lib/settings";
 import { saveChat } from "@/lib/chatStore";

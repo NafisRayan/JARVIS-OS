@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import { ensureHookSecret, recordHookEvent } from "@/lib/hooks";
 import { getSettings } from "@/lib/settings";
+import { safeEqual } from "@/lib/auth";
 
 const MAX_BODY_BYTES = 100 * 1024;
 
@@ -10,16 +11,22 @@ export async function POST(
   { params }: { params: Promise<{ source: string }> },
 ) {
   await connection(); // request-time: external callers must never hit a prerender
+  const provided = request.headers.get("x-hook-secret");
+  if (!provided) {
+    return NextResponse.json({ error: "unauthorized: missing or invalid x-hook-secret header" }, { status: 401 });
+  }
   await ensureHookSecret();
   const settings = await getSettings();
-  const provided = request.headers.get("x-hook-secret");
-  if (!settings.hookSecret || !provided || provided !== settings.hookSecret) {
+  if (!(await safeEqual(provided, settings.hookSecret))) {
     return NextResponse.json(
       { error: "unauthorized: missing or invalid x-hook-secret header" },
       { status: 401 },
     );
   }
 
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: "payload too large (max 100 KB)" }, { status: 413 });
+  }
   const raw = await request.text();
   if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) {
     return NextResponse.json({ error: "payload too large (max 100 KB)" }, { status: 413 });

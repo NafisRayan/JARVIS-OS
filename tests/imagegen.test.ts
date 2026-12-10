@@ -4,7 +4,7 @@ vi.hoisted(() => {
 });
 
 vi.mock("@/lib/settings", () => ({
-  getSettings: async () => ({ imageMode: "programmatic" }),
+  getSettings: vi.fn(async () => ({ imageMode: "programmatic" })),
 }));
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -16,6 +16,8 @@ import {
   getImage,
   listImages,
 } from "@/lib/imagegen";
+// vi.mock below intercepts this static import; vi.hoisted set DATABASE_URL first.
+import { getSettings, type Settings } from "@/lib/settings";
 
 const DDL = `CREATE TABLE generated_images (id SERIAL PRIMARY KEY, prompt TEXT NOT NULL, mode TEXT NOT NULL, mime TEXT NOT NULL, data TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
 
@@ -89,5 +91,30 @@ describe("generateAndStoreImage", () => {
       sql`SELECT id FROM generated_images WHERE id = ${created.id}`,
     )) as unknown as { rows: Array<{ id: number }> };
     expect(rows.rows.length).toBe(0);
+  });
+});
+
+describe("model-mode image download", () => {
+  it("refuses to fetch a provider-returned internal URL (indirect SSRF)", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ data: [{ url: "http://169.254.169.254/latest/meta-data/img.png" }] }), {
+        status: 200,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    // Both getSettings() calls in the flow must see model mode:
+    // generateAndStoreImage (mode check) and generateViaModel (credentials).
+    const modelSettings = {
+      imageMode: "model",
+      imageModel: "img-1",
+      baseUrl: "https://93.184.216.34/v1", // public IP literal — no DNS in the test
+      apiKey: "sk",
+    } as Settings;
+    vi.mocked(getSettings).mockResolvedValueOnce(modelSettings).mockResolvedValueOnce(modelSettings);
+
+    await expect(generateAndStoreImage("sunset")).rejects.toThrow(/internal host/);
+    // Only the generation POST ran — the internal download was blocked pre-fetch.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });

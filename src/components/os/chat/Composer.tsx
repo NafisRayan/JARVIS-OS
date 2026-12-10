@@ -1,0 +1,166 @@
+"use client";
+
+import { useRef } from "react";
+import { ArrowUp, ImagePlus, Mic, Square, X } from "lucide-react";
+import type { AgentMode } from "@/lib/jarvis-agent";
+import { cn } from "@/lib/cn";
+import type { OsChat } from "../hooks/useOsChat";
+import { useSlidingIndicator } from "../hooks/useSlidingIndicator";
+
+const MODES: ReadonlyArray<{ value: AgentMode; label: string; short: string }> = [
+  { value: "chat", label: "CHAT", short: "CHAT" },
+  { value: "research", label: "DEEP RESEARCH", short: "RESEARCH" },
+];
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+type Props = {
+  chat: OsChat;
+  /** Extra bottom room when the floating pill nav sits over the composer. */
+  clearNav: boolean;
+};
+
+/** Directive input, mode switch, image attach, mic, send/stop. */
+export function Composer({ chat, clearNav }: Props) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { containerRef, indicatorRef } = useSlidingIndicator<HTMLDivElement, HTMLSpanElement>(chat.mode);
+  const { voice } = chat;
+  const canSend = (chat.input.trim().length > 0 || chat.image !== null) && !chat.streaming;
+  const submit = () => {
+    if (canSend) chat.send(chat.input, chat.image);
+  };
+  const pill = "flex items-center gap-1.5 rounded-full border border-os-hairline font-os-mono text-[11px] tracking-[0.08em] text-[#dcdcdc] transition-colors duration-250 hover:border-white hover:text-white";
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+      className={cn(
+        "flex flex-col gap-3.5 border-t border-os-hairline bg-os-bg px-5 pt-4 lg:px-11 lg:pt-[26px]",
+        // phones: always clear the bottom-center nav; lg: only when not docked in the sidebar
+        "pb-[calc(96px+env(safe-area-inset-bottom))] sm:pb-[calc(116px+env(safe-area-inset-bottom))]",
+        clearNav ? "lg:pb-[120px]" : "lg:pb-14",
+      )}
+    >
+      {chat.image && (
+        <span className="relative inline-block self-start">
+          {/* Local data URL preview — nothing for next/image to optimize. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={chat.image} alt="Attached image" className="size-24 rounded-[10px] border border-os-hairline object-cover" />
+          <button
+            type="button"
+            onClick={() => chat.setImage(null)}
+            aria-label="Remove image"
+            className="absolute -top-2 -right-2 flex size-[22px] items-center justify-center rounded-full bg-white text-os-ink"
+          >
+            <X className="size-3" />
+          </button>
+        </span>
+      )}
+
+      <textarea
+        rows={2}
+        value={voice.listening ? voice.interim : chat.input}
+        onChange={(e) => chat.setInput(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            submit();
+          }
+        }}
+        placeholder={voice.listening ? "LISTENING…" : "Type a directive"}
+        aria-label="Message"
+        className="max-h-[180px] w-full resize-none bg-transparent text-xl leading-[1.2] font-medium tracking-[-0.02em] text-white caret-white outline-none placeholder:text-[#4a4a4a] sm:text-[clamp(22px,2.2vw,34px)]"
+      />
+
+      <div className="flex items-center gap-2 sm:gap-[18px]">
+        <div ref={containerRef} role="radiogroup" aria-label="Mode" className="relative flex items-center rounded-full bg-os-pill p-1">
+          <span
+            ref={indicatorRef}
+            aria-hidden
+            className="absolute top-1 bottom-1 rounded-full bg-white transition-[left,width] duration-350 ease-os"
+          />
+          {MODES.map((m) => {
+            const active = chat.mode === m.value;
+            return (
+              <button
+                key={m.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                data-active={active}
+                onClick={() => chat.setMode(m.value)}
+                className={cn(
+                  "relative z-10 rounded-full px-3 py-[7px] font-os-mono text-[10px] tracking-widest whitespace-nowrap transition-colors duration-300 sm:px-4",
+                  active ? "text-os-ink" : "text-white",
+                )}
+              >
+                <span className="sm:hidden">{m.short}</span>
+                <span className="hidden sm:inline">{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button type="button" onClick={() => fileRef.current?.click()} className={cn(pill, "p-2.5 sm:px-[18px] sm:py-[9px]")}>
+          <ImagePlus aria-hidden className="size-3.5" />
+          <span className="sr-only sm:not-sr-only">IMAGE</span>
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) readAsDataUrl(f).then(chat.setImage).catch(() => {});
+          }}
+        />
+
+        <span className="flex-1" />
+
+        {voice.supported && (
+          <button
+            type="button"
+            onClick={() => (voice.listening ? voice.stop() : voice.start())}
+            aria-pressed={voice.listening}
+            className={cn(pill, "p-2.5 sm:px-[18px] sm:py-[9px]", voice.listening && "text-white motion-safe:animate-os-eq")}
+          >
+            {voice.listening ? <Square aria-hidden className="size-3" /> : <Mic aria-hidden className="size-3.5" />}
+            <span className="sr-only sm:not-sr-only">{voice.listening ? "LISTENING" : "MIC"}</span>
+          </button>
+        )}
+
+        {chat.streaming ? (
+          <button
+            type="button"
+            onClick={() => void chat.stop()}
+            aria-label="Stop generating"
+            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white text-os-ink transition-transform duration-250 ease-os hover:scale-105 sm:size-[54px]"
+          >
+            <Square className="size-3.5" />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={!canSend}
+            aria-label="Send"
+            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-105 disabled:cursor-default disabled:opacity-35 sm:size-[54px]"
+          >
+            <ArrowUp className="size-[18px]" />
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

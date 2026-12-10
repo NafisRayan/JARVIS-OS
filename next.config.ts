@@ -1,7 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
   devIndicators: false,
@@ -17,6 +16,16 @@ const nextConfig: NextConfig = {
   // must ship in standalone builds — Next can't trace a dynamic new Worker().
   outputFileTracingIncludes: {
     "/api/tts": ["./src/lib/tts-worker.mjs"],
+  },
+  // Two UIs: /os (default) and /basic. Old paths keep working.
+  async redirects() {
+    return [
+      { source: "/", destination: "/os", permanent: false },
+      { source: "/phantom", destination: "/os", permanent: true },
+      { source: "/phantom/settings", destination: "/os#/settings", permanent: true },
+      { source: "/settings", destination: "/basic/settings", permanent: true },
+      { source: "/data", destination: "/basic/data", permanent: true },
+    ];
   },
   turbopack: {
     rules: {

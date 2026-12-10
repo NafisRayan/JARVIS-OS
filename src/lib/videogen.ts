@@ -1,6 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { generatedVideos, videoJobs } from "@/db/schema";
+import { readBodyBytes, safeFetch } from "@/lib/safe-fetch";
 import { getSettings } from "@/lib/settings";
 
 export type GeneratedVideo = {
@@ -58,7 +59,8 @@ async function createJob(
   cfg: { baseUrl: string; apiKey: string; model: string },
   input: { prompt: string; seconds: string; size?: string },
 ): Promise<VideoJob> {
-  const res = await fetch(`${cfg.baseUrl}/videos`, {
+  // SSRF guard: baseUrl is user-configured; re-checked on every redirect hop.
+  const res = await safeFetch(`${cfg.baseUrl}/videos`, {
     method: "POST",
     headers: { "content-type": "application/json", ...authHeaders(cfg.apiKey) },
     body: JSON.stringify({
@@ -89,7 +91,7 @@ class JobPollError extends Error {
 async function fetchJob(cfg: { baseUrl: string; apiKey: string }, jobId: string): Promise<VideoJob> {
   let res: Response;
   try {
-    res = await fetch(`${cfg.baseUrl}/videos/${jobId}`, { headers: authHeaders(cfg.apiKey) });
+    res = await safeFetch(`${cfg.baseUrl}/videos/${jobId}`, { headers: authHeaders(cfg.apiKey) });
   } catch (err) {
     throw new JobPollError(err instanceof Error ? err.message : "job poll failed", true);
   }
@@ -104,11 +106,18 @@ async function downloadContent(
   cfg: { baseUrl: string; apiKey: string },
   jobId: string,
 ): Promise<{ mime: string; data: string }> {
-  const res = await fetch(`${cfg.baseUrl}/videos/${jobId}/content`, { headers: authHeaders(cfg.apiKey) });
+  // Provider-returned clip over an untrusted URL; 100MB covers any sane short
+  // generation without an unbounded buffer. Real timeout — the default 15s
+  // would abort mid-download on a ~45MB clip at 25Mbps, after the paid
+  // generation already completed.
+  const res = await safeFetch(`${cfg.baseUrl}/videos/${jobId}/content`, {
+    headers: authHeaders(cfg.apiKey),
+    timeoutMs: 300_000,
+  });
   if (!res.ok) {
     throw new Error(`Video download failed (${res.status})`);
   }
-  const buf = Buffer.from(await res.arrayBuffer());
+  const buf = await readBodyBytes(res, 100_000_000);
   return { mime: res.headers.get("content-type") ?? "video/mp4", data: buf.toString("base64") };
 }
 

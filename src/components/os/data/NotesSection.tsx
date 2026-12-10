@@ -1,0 +1,62 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { Trash2 } from "lucide-react";
+import { Card, Field, TextInput } from "../settings/fields";
+import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Note } from "./api";
+import { FlashLine, IconButton, ListBody, Meta, PrimaryButton, TextArea, formClass, rowClass } from "./ui";
+
+export function NotesSection({ active }: { active: boolean }) {
+  const { state, loading, reload, retry } = useList<Note>("/api/data/notes", "notes", active);
+  const { busy, flash, run } = useAction(reload);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    const res = await run(request("/api/data/notes", jsonBody("POST", { title, body })), "Note added", "Failed to add note");
+    if (res.ok) {
+      setTitle("");
+      setBody("");
+    }
+  }
+
+  return (
+    <Card title="Notes">
+      <ListBody state={state} loading={loading} retry={retry} noun="notes" empty="No notes yet.">
+        {(notes) =>
+          notes.map((n) => (
+            <li key={n.id} className={rowClass}>
+              <div className="min-w-0 flex-1 py-2">
+                <p className="text-[15px] font-medium break-words">{n.title}</p>
+                {n.body && <p className="mt-1 text-sm leading-relaxed break-words whitespace-pre-wrap text-os-soft">{n.body}</p>}
+                <Meta>{formatDate(n.createdAt)}</Meta>
+              </div>
+              <IconButton
+                label={`Delete note: ${n.title}`}
+                disabled={busy}
+                onClick={() => void run(request(`/api/data/notes?id=${n.id}`, deleteInit), "Note deleted", "Failed to delete note")}
+              >
+                <Trash2 aria-hidden className="size-4" />
+              </IconButton>
+            </li>
+          ))
+        }
+      </ListBody>
+
+      <form onSubmit={(e) => void add(e)} className={formClass}>
+        <Field label="TITLE">
+          <TextInput value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Note title…" />
+        </Field>
+        <Field label="BODY (OPTIONAL)">
+          <TextArea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write something…" rows={3} />
+        </Field>
+        <PrimaryButton type="submit" disabled={busy || !title.trim()} className="mt-4">
+          ADD NOTE
+        </PrimaryButton>
+      </form>
+      <FlashLine flash={flash} />
+    </Card>
+  );
+}

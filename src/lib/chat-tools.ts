@@ -37,10 +37,10 @@ import {
 } from "@/lib/tools/google";
 import { searchDocuments } from "@/lib/tools/documents";
 import { loadEnabledSkills, skillToolName } from "@/lib/skills";
-import { exec } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 async function requireGmail() {
   if (!(await isConnected())) {
@@ -328,8 +328,13 @@ export async function createJarvisTools() {
             inputSchema: z.object({ code: z.string().describe("JavaScript source to run.") }),
             execute: async ({ code }) => {
               try {
-                const { stdout } = await execAsync(`node --input-type=module -e ${JSON.stringify(code)}`, {
+                // execFile (no shell): the model's code can't inject shell syntax.
+                // A bare env keeps DB URLs, tokens and OAuth secrets out of reach.
+                const { stdout } = await execFileAsync(process.execPath, ["--input-type=module", "-e", code], {
                   timeout: 10_000,
+                  maxBuffer: 1024 * 1024,
+                  env: { PATH: process.env.PATH ?? "", NODE_ENV: "production" },
+                  windowsHide: true,
                 });
                 return { output: stdout.trim() || "(no output)" };
               } catch (err) {

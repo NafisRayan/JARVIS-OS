@@ -1,4 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
+import { safeFetchText } from "@/lib/safe-fetch";
 
 export type NewsItem = {
   title: string;
@@ -54,12 +55,15 @@ export function parseFeed(xml: string, fallbackSource: string): NewsItem[] {
 export async function fetchFeeds(urls: string[], limit = 12): Promise<NewsItem[]> {
   const results = await Promise.allSettled(
     urls.map(async (url) => {
-      const res = await fetch(url, {
+      // SSRF guard: feed URLs are user-configured (Settings) — a private or
+      // cloud-metadata target is rejected; failures are skipped per-feed.
+      const { res, text } = await safeFetchText(url, {
         headers: { "User-Agent": "Mozilla/5.0 (JARVIS assistant)" },
-        signal: AbortSignal.timeout(10_000),
+        timeoutMs: 10_000,
+        maxBytes: 5_000_000,
       });
       if (!res.ok) throw new Error(`feed ${url}: ${res.status}`);
-      return parseFeed(await res.text(), new URL(url).hostname);
+      return parseFeed(text, new URL(url).hostname);
     }),
   );
   const items = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));

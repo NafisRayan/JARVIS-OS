@@ -42,7 +42,7 @@
   --color-danger: var(--danger);
   --color-warning: var(--warning);
 
-  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
 
   /* Generous, smooth radius scale. */
   --radius-sm: 8px;
@@ -55,6 +55,68 @@
   /* Uniform motion: every transition is 250ms ease. */
   --default-transition-duration: 250ms;
   --default-transition-timing-function: ease;
+}
+
+/*
+ * /os theme: near-black canvas, white type, hairlines, pill chrome.
+ * Utilities: bg-os-bg, text-os-grey, border-os-hairline, bg-os-pill,
+ * font-os-sans / font-os-mono, ease-os, animate-os-eq / animate-os-pulse.
+ */
+@theme {
+  --color-os-bg: #030303;
+  --color-os-panel: #121212;
+  --color-os-field: #0c0c0c;
+  --color-os-tag: #242424;
+  --color-os-chrome: rgb(46 46 46 / 0.72);
+  --color-os-chrome-hover: rgb(70 70 70 / 0.85);
+  --color-os-pill: rgb(255 255 255 / 0.16);
+  --color-os-hairline: rgb(255 255 255 / 0.14);
+  --color-os-grey: #6f6f6f;
+  --color-os-grey-2: #9a9a9a;
+  --color-os-soft: #d9d9d9;
+  --color-os-ink: #0d0d0d;
+
+  --font-os-sans: -apple-system, "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
+  --font-os-mono: var(--font-plex-mono), "Courier New", monospace;
+
+  --ease-os: cubic-bezier(0.22, 0.9, 0.28, 1);
+
+  --animate-os-eq: os-eq 0.9s ease-in-out infinite;
+  --animate-os-pulse: os-pulse 1.4s ease-in-out infinite;
+  --animate-os-fade-in: os-fade-in 0.35s ease-out both;
+
+  @keyframes os-eq {
+    0%,
+    100% {
+      opacity: 0.25;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes os-pulse {
+    0%,
+    100% {
+      opacity: 0.35;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes os-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+/* Thin dark scrollbar used by /os scroll areas. */
+@utility os-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3a3a transparent;
 }
 
 /* Type scale. */
@@ -90,7 +152,7 @@ body {
 body {
   background: var(--background);
   color: var(--foreground); /* default text */
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
 }

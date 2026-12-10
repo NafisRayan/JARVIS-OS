@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { memories } from "@/db/schema";
-import { desc, ilike } from "drizzle-orm";
+import { desc } from "drizzle-orm";
 import { embed, cosine } from "@/lib/embeddings";
 
 /** Persist a long-term memory; stores an embedding when an embeddings model is configured. */

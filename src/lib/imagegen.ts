@@ -1,6 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { generatedImages } from "@/db/schema";
+import { readBodyBytes, safeFetch } from "@/lib/safe-fetch";
 import { getSettings } from "@/lib/settings";
 
 export type GeneratedImage = {
@@ -96,7 +97,10 @@ async function generateViaModel(prompt: string, size: string): Promise<{ mime: s
       "Image model is not configured. Set an image model in Settings (and pick 'model' as the generation mode).",
     );
   }
-  const res = await fetch(`${settings.baseUrl}/images/generations`, {
+  // SSRF guards: baseUrl is user-configured; first.url is provider-response-
+  // controlled (a malicious/compromised provider must not turn the server into
+  // an internal fetcher). Both re-checked on every redirect hop.
+  const res = await safeFetch(`${settings.baseUrl}/images/generations`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -114,9 +118,11 @@ async function generateViaModel(prompt: string, size: string): Promise<{ mime: s
   const first = json.data?.[0];
   if (first?.b64_json) return { mime: "image/png", data: first.b64_json };
   if (first?.url) {
-    const img = await fetch(first.url);
+    // Provider-returned image over an untrusted URL: generous timeout (media,
+    // not JSON) — the 15s default covers body reads too.
+    const img = await safeFetch(first.url, { timeoutMs: 120_000 });
     if (!img.ok) throw new Error(`Failed to download generated image (${img.status})`);
-    const buf = Buffer.from(await img.arrayBuffer());
+    const buf = await readBodyBytes(img, 25_000_000);
     return { mime: img.headers.get("content-type") ?? "image/png", data: buf.toString("base64") };
   }
   throw new Error("Image endpoint returned no image data.");

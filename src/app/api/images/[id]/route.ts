@@ -27,6 +27,9 @@ export async function GET(
   const headers = new Headers({
     "content-type": image.mime,
     "cache-control": "private, max-age=3600",
+    "x-content-type-options": "nosniff",
+    // SVG can carry script; opened directly it must not run same-origin.
+    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
   });
   if (image.mime === "image/svg+xml") {
     // SVG data is raw markup, not base64.

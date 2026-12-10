@@ -1,0 +1,137 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Trash2, Upload } from "lucide-react";
+import { Card, Hint, IconPill, List, Status } from "../fields";
+import { JSON_HEADERS, errorText, isAbort, readJson } from "./api";
+
+type Doc = { id: number; name: string; size: number; chunkCount?: number };
+type Load = { state: "loading" | "error" } | { state: "ready"; docs: Doc[] };
+
+const MAX_BYTES = 400_000;
+
+async function fetchDocs(signal?: AbortSignal): Promise<Doc[]> {
+  const res = await fetch("/api/documents", { signal });
+  const body = await readJson<{ documents?: Doc[]; error?: string }>(res);
+  if (!res.ok || !body) throw new Error(errorText(body, `HTTP ${res.status}`));
+  return body.documents ?? [];
+}
+
+/** Text documents indexed for RAG (search_documents tool): upload + delete. */
+export function DocumentsSection() {
+  const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [uploading, setUploading] = useState(false);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetchDocs(ctrl.signal)
+      .then((docs) => setLoad({ state: "ready", docs }))
+      .catch((err: unknown) => {
+        if (!isAbort(err)) setLoad({ state: "error" });
+      });
+    return () => ctrl.abort();
+  }, []);
+
+  async function refresh() {
+    try {
+      setLoad({ state: "ready", docs: await fetchDocs() });
+    } catch {
+      setStatus("Failed to reload documents");
+    }
+  }
+
+  async function upload(file: File) {
+    if (file.size > MAX_BYTES) {
+      setStatus(`${file.name}: too large (400 KB limit for text documents)`);
+      return;
+    }
+    setStatus(`Indexing ${file.name}…`);
+    try {
+      const text = await file.text();
+      const res = await fetch("/api/documents", {
+        method: "POST",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ name: file.name, mime: file.type || "text/plain", text }),
+      });
+      const body = await readJson<{ chunks?: number; error?: string }>(res);
+      setStatus(res.ok ? `Indexed ${file.name} (${body?.chunks ?? 0} chunks)` : errorText(body, "Upload failed"));
+    } catch (err) {
+      setStatus(`Could not read or upload ${file.name}: ${err instanceof Error ? err.message : "unknown error"}`);
+    }
+  }
+
+  async function remove(d: Doc) {
+    if (!window.confirm(`Delete document “${d.name}”?`)) return;
+    setBusyId(d.id);
+    try {
+      const res = await fetch(`/api/documents?id=${d.id}`, { method: "DELETE" });
+      setStatus(res.ok ? `Deleted ${d.name}` : errorText(await readJson<{ error?: string }>(res), "Delete failed"));
+      await refresh();
+    } catch {
+      setStatus("Delete failed — network error");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <Card title="Documents">
+      <Hint>
+        Upload text documents (.txt, .md, .json) — the agent can search them with citations via the search_documents
+        tool. Semantic search needs an embeddings model; otherwise keyword search.
+      </Hint>
+
+      <label className="mt-5 flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 font-os-mono text-[11px] font-semibold tracking-[0.06em] text-os-ink transition-[scale,opacity] duration-250 ease-os hover:scale-[1.02] has-[:disabled]:pointer-events-none has-[:disabled]:opacity-40 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white sm:w-fit">
+        <Upload aria-hidden className="size-4" />
+        {uploading ? "INDEXING…" : "UPLOAD DOCUMENTS"}
+        <input
+          type="file"
+          accept=".txt,.md,.json,text/plain,text/markdown,application/json"
+          multiple
+          disabled={uploading}
+          className="sr-only"
+          onChange={(e) => {
+            const input = e.currentTarget;
+            const files = Array.from(input.files ?? []);
+            if (files.length === 0) return;
+            // Clear the input only after the files are fully read — resetting
+            // first invalidates the File handles in some Chromium builds.
+            setUploading(true);
+            void (async () => {
+              for (const f of files) await upload(f);
+              input.value = "";
+              await refresh();
+              setUploading(false);
+            })();
+          }}
+        />
+      </label>
+
+      {load.state === "loading" && <p className="mt-5 font-os-mono text-xs text-os-grey-2">LOADING DOCUMENTS…</p>}
+      {load.state === "error" && <p className="mt-5 font-os-mono text-xs text-os-grey-2">FAILED TO LOAD DOCUMENTS</p>}
+      {load.state === "ready" && load.docs.length === 0 && (
+        <p className="mt-5 font-os-mono text-xs text-os-grey-2">NO DOCUMENTS UPLOADED</p>
+      )}
+      {load.state === "ready" && load.docs.length > 0 && (
+        <List>
+          {load.docs.map((d) => (
+            <li key={d.id} className="flex items-center gap-3 border-b border-white/[0.08] py-2 pr-2 pl-4 last:border-b-0">
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] break-all">{d.name}</p>
+                <p className="mt-0.5 font-os-mono text-[10px] tracking-[0.05em] text-os-grey-2">
+                  {(d.size / 1024).toFixed(1)} KB{typeof d.chunkCount === "number" ? ` · ${d.chunkCount} CHUNKS` : ""}
+                </p>
+              </div>
+              <IconPill label={`Delete document ${d.name}`} onClick={() => void remove(d)} disabled={busyId === d.id}>
+                <Trash2 aria-hidden className="size-4" />
+              </IconPill>
+            </li>
+          ))}
+        </List>
+      )}
+      <Status>{status}</Status>
+    </Card>
+  );
+}

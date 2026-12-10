@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 process.env.DATABASE_URL = "pglite:";
 
@@ -110,5 +110,22 @@ describe("checkPendingVideos poll-error handling", () => {
     expect(out.stillRunning).toBe(2);
     expect(await pendingCount()).toBe(2);
     expect(calls).toBeGreaterThanOrEqual(4); // both jobs polled AND attempted
+  });
+});
+
+describe("SSRF guard wiring", () => {
+  it("rejects an internal provider baseUrl before any fetch fires", async () => {
+    const { db } = await import("@/db");
+    const { settings } = await import("@/db/schema");
+    await db.update(settings).set({ baseUrl: "http://127.0.0.1:9/v1" }).where(eq(settings.id, 1));
+
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { generateAndStoreVideo } = await import("@/lib/videogen");
+    await expect(generateAndStoreVideo("a clip")).rejects.toThrow(/internal host/);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await db.update(settings).set({ baseUrl: "https://prov.example/v1" }).where(eq(settings.id, 1));
+    vi.unstubAllGlobals();
   });
 });
