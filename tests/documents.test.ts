@@ -168,10 +168,19 @@ describe("extractDocumentText", () => {
     expect(text).toContain("second line");
   });
 
+  it("accepts JSON uploads (pre-multipart contract kept)", async () => {
+    const raw = new TextEncoder().encode('{"key": "indexed config"}');
+    const byMime = await extractDocumentText("config.json", "application/json", raw);
+    expect(byMime.text).toContain("indexed config");
+    // Extension fallback: browsers that report an empty/generic mime.
+    const byExt = await extractDocumentText("data.json", "", raw);
+    expect(byExt.text).toContain("indexed config");
+  });
+
   it("rejects unsupported mime types", async () => {
     await expect(
       extractDocumentText("photo.png", "image/png", new Uint8Array([1, 2, 3])),
-    ).rejects.toThrow("Unsupported document type. Upload text or PDF files.");
+    ).rejects.toThrow("Unsupported document type. Upload text, JSON or PDF files.");
   });
 
   it("rejects garbage PDF bytes with the scanned/corrupted error", async () => {

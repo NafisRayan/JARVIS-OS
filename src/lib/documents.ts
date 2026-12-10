@@ -19,8 +19,11 @@ export async function extractDocumentText(
       throw new Error("Could not read PDF — it may be scanned images or corrupted.");
     }
   }
-  if (mime.startsWith("text/")) {
+  // application/json (and .json without a mime) decodes as UTF-8: the pre-
+  // multipart flow indexed JSON uploads, and dropping them silently would be
+  // a regression.
+  if (mime.startsWith("text/") || mime === "application/json" || name.toLowerCase().endsWith(".json")) {
     return { text: new TextDecoder().decode(raw).trim() };
   }
-  throw new Error("Unsupported document type. Upload text or PDF files.");
+  throw new Error("Unsupported document type. Upload text, JSON or PDF files.");
 }

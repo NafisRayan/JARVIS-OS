@@ -10,7 +10,7 @@ type Load = { state: "loading" | "error" } | { state: "ready"; docs: Doc[] };
 
 const MAX_PDF_BYTES = 10_000_000; // 10 MB
 const MAX_TEXT_BYTES = 400_000; // 400 KB
-const FILE_ACCEPT = ".txt,.md,.pdf,application/pdf,text/plain";
+const FILE_ACCEPT = ".txt,.md,.json,.pdf,application/pdf,text/plain,application/json";
 
 async function fetchDocs(signal?: AbortSignal): Promise<Doc[]> {
   const res = await fetch("/api/documents", { signal });

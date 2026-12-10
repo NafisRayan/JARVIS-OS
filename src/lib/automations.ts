@@ -157,7 +157,10 @@ export async function runTriggeredRules(
   const out: Array<{ id: number; name: string; ok: boolean; result: string }> = [];
   for (const r of rows) {
     // Claim atomically (CAS on lastCheckedAt) so overlapping webhook deliveries
-    // can't both pass the gate and execute the rule twice.
+    // can't both pass the gate and execute the rule twice. NOTE: this claim
+    // advances lastCheckedAt, which also feeds runEnabledRules' hourly gate —
+    // a webhook delivery counts as the rule's check for the next hour BY
+    // DESIGN (the rule just acted on the freshest possible signal).
     const claimed = await db
       .update(automationRules)
       .set({ lastCheckedAt: new Date() })

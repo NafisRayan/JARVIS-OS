@@ -5,6 +5,11 @@ import { getSettings } from "@/lib/settings";
 import { clearChat, lastClearEpoch, saveChat } from "@/lib/chatStore";
 import { logUsage } from "@/lib/usage";
 
+// Tools like sync_email_history run inside this streaming request; a 200-email
+// sync can take tens of seconds. 60s is the Vercel Hobby function cap — this
+// export requests the maximum rather than the 10s default.
+export const maxDuration = 60;
+
 const messageSchema = z.object({
   id: z.string().optional(),
   role: z.enum(["user", "assistant", "system"]),

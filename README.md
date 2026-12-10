@@ -87,9 +87,9 @@ Skills are folders under `skills/<name>/` containing a `SKILL.md` — `---` fron
 
 ## Documents (RAG)
 
-Upload documents in Settings (`.txt`/`.md` up to 400 KB, `.pdf` up to 10 MB — text is extracted server-side, so scanned-image PDFs without a text layer are rejected); they are chunked, embedded, and retrieved semantically during chat, so the agent can answer from your own files. Embeddings go through the provider's OpenAI-compatible `/embeddings` endpoint — pick the **embeddings model** in Settings (default `text-embedding-3-small`; any embedding model your provider serves works).
+Upload documents in Settings (`.txt`/`.md`/`.json` up to 400 KB, `.pdf` up to 10 MB — text is extracted server-side, so scanned-image PDFs without a text layer are rejected); they are chunked, embedded, and retrieved semantically during chat, so the agent can answer from your own files. Embeddings go through the provider's OpenAI-compatible `/embeddings` endpoint — pick the **embeddings model** in Settings (default `text-embedding-3-small`; any embedding model your provider serves works).
 
-Gmail can join the same store: ask JARVIS to sync your email (or use the agent's `sync_email_history` tool) and recent messages are indexed as `gmail-<id>` documents, so `search_documents` ("what did that email about X say") covers your inbox too. Syncing is idempotent — already-indexed mail is skipped.
+Gmail can join the same store: ask JARVIS to sync your email (or use the agent's `sync_email_history` tool) and recent messages are indexed as `gmail-<id>` documents, so `search_documents` ("what did that email about X say") covers your inbox too. Syncing is idempotent — already-indexed mail is skipped. On Vercel Hobby the chat function is capped at 60 s, so prefer smaller sync counts there (the tool takes a `count`, 10–200).
 
 ## Google Calendar & Tasks
 
@@ -212,4 +212,4 @@ curl -X POST https://<your-app>/api/hooks/github \
 
 The body may be a single JSON object or an array (one event per item); responses return `{"accepted": n}`. Payloads over 100 KB are rejected with 413, non-JSON bodies with 400.
 
-Recent hook events are visible in **My data → Automations** context. Automation rules can also declare a **webhook source**: when an event with a matching `source` arrives, the rule runs immediately (instead of waiting for the next cron tick), and every execution is recorded — see **My data → Automations → Recent runs**.
+Recent hook events are visible in **My data → Automations** context. Automation rules can also declare a **webhook source**: when an event with a matching `source` arrives, the rule runs immediately after the webhook response (via Next's post-response `after()`, which works on Vercel and self-hosted Node), and every execution is recorded — see **My data → Automations → Recent runs**. Note the delivery also counts as that rule's check for the next hour, so the hourly cron evaluation skips it.

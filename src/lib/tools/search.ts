@@ -67,6 +67,10 @@ function delay(ms: number): Promise<void> {
 async function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   const { promise: timedOut, reject } = Promise.withResolvers<never>();
   const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  // The race loser must never go unhandled: a scraper that rejects AFTER the
+  // timer won would crash the process (Node treats unhandled rejections as
+  // fatal). The timer's own rejection is disarmed by clearTimeout below.
+  p.catch(() => {});
   try {
     return await Promise.race([p, timedOut]);
   } finally {

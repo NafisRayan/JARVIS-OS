@@ -1,5 +1,4 @@
-import { NextResponse } from "next/server";
-import { connection } from "next/server";
+import { NextResponse, after, connection } from "next/server";
 import { ensureHookSecret, recordHookEvent } from "@/lib/hooks";
 import { getSettings } from "@/lib/settings";
 import { safeEqual } from "@/lib/auth";
@@ -44,5 +43,15 @@ export async function POST(
   for (const item of items) {
     await recordHookEvent(source, item);
   }
+  // Run webhook-triggered automation rules AFTER the response: the agent loop
+  // takes seconds and the sender shouldn't wait. Next's after() keeps the work
+  // alive post-response (it counts toward the function's duration), so it
+  // survives Vercel's post-response freeze. Dynamic import: keeps the heavy
+  // automations → chat-tools graph out of this route's module load. Failures
+  // are swallowed — hook ingestion must never break.
+  after(async () => {
+    const { runTriggeredRules } = await import("@/lib/automations");
+    await runTriggeredRules(source).catch(() => {});
+  });
   return NextResponse.json({ accepted: items.length });
 }

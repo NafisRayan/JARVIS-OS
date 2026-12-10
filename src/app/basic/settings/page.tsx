@@ -925,7 +925,7 @@ export default function SettingsPage() {
                 </p>
                 <input
                   type="file"
-                  accept=".txt,.md,.pdf,application/pdf,text/plain"
+                  accept=".txt,.md,.json,.pdf,application/pdf,text/plain,application/json"
                   multiple
                   onChange={(e) => {
                     const files = Array.from(e.target.files ?? []);
