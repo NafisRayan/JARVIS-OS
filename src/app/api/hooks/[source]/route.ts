@@ -5,6 +5,11 @@ import { safeEqual } from "@/lib/auth";
 
 const MAX_BODY_BYTES = 100 * 1024;
 
+// Webhook-triggered automation rules run in `after()` and count toward this
+// function's duration — a multi-step agent loop needs the room. 60s is the
+// Vercel Hobby cap (10s default would kill the run mid-loop).
+export const maxDuration = 60;
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ source: string }> },
