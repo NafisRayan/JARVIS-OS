@@ -7,7 +7,7 @@ import remarkGfm from "remark-gfm";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { firstText, quizFromMessage, toolChips } from "@/lib/chat-sessions";
-import QuizPlayer from "@/components/basic/QuizPlayer";
+import QuizPlayer from "@/components/chat/QuizPlayer";
 
 type Props = {
   messages: UIMessage[];

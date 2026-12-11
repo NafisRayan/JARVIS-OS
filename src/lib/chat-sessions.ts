@@ -25,16 +25,30 @@ export function quizFromMessage(m: UIMessage): QuizData | null {
     if (p.type !== "tool-make_quiz" || p.state !== "output-available") continue;
     const output: unknown = p.output;
     if (output !== null && typeof output === "object" && "quiz" in output) {
-      const quiz = output.quiz;
-      if (quiz !== null && typeof quiz === "object" && "title" in quiz && "questions" in quiz) {
-        const { title, questions } = quiz;
-        if (typeof title === "string" && Array.isArray(questions) && questions.length > 0) {
-          return { title, questions };
-        }
-      }
+      const quiz = validQuiz(output.quiz);
+      if (quiz) return quiz;
     }
   }
   return null;
+}
+
+/** Structural guard for the quiz payload: every field QuizPlayer reads must
+ * be present and well-typed, so a malformed tool result can't crash the
+ * renderer mid-render. */
+function validQuiz(value: unknown): QuizData | null {
+  if (value === null || typeof value !== "object") return null;
+  const { title, questions } = value as Record<string, unknown>;
+  if (typeof title !== "string" || !Array.isArray(questions) || questions.length === 0) return null;
+  const checked: QuizData["questions"] = [];
+  for (const q of questions) {
+    if (q === null || typeof q !== "object") return null;
+    const { question, options, answerIndex, explanation } = q as Record<string, unknown>;
+    if (typeof question !== "string" || typeof explanation !== "string") return null;
+    if (!Array.isArray(options) || options.length === 0 || options.some((o) => typeof o !== "string")) return null;
+    if (typeof answerIndex !== "number" || !Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex >= options.length) return null;
+    checked.push({ question, options, answerIndex, explanation });
+  }
+  return { title, questions: checked };
 }
 
 /** Appends messages not yet in `history` (matched by id). Shared by the /os

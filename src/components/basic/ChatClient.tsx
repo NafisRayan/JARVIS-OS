@@ -12,7 +12,7 @@ import type { UIMessage } from "ai";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { AgentMode } from "@/lib/jarvis-agent";
-import QuizPlayer, { type QuizData } from "@/components/basic/QuizPlayer";
+import QuizPlayer from "@/components/chat/QuizPlayer";
 import { VOICE_OPTIONS } from "@/lib/voices";
 import { firstText, groupSessions, isImagePart, mergeHistory, quizFromMessage } from "@/lib/chat-sessions";
 import type { ChatBootstrap } from "@/lib/bootstrap";

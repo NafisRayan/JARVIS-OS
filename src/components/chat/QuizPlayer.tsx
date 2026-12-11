@@ -3,21 +3,17 @@
 import { useState } from "react";
 import type { QuizData } from "@/lib/chat-sessions";
 
-export type { QuizData };
-
-type QuizQuestion = QuizData["questions"][number];
-
 const LETTERS = ["A", "B", "C", "D"];
 
 /**
- * Two independent theme skins — the /basic and /os design languages are kept
- * strictly separate (no shared/global token leakage). The DOM structure is
- * identical in both; only classes differ. /os: hairline panels, white primary
- * pills, mono micro-labels. /basic: its own border/accent tokens.
+ * Shared quiz renderer for both chat UIs, themed per design language — the
+ * /basic and /os skins stay strictly separate (no shared/global token
+ * leakage). The DOM structure is identical in both; only classes differ.
+ * /os: hairline panels, white primary pills, mono micro-labels. /basic: its
+ * own border/accent tokens.
  */
 const THEMES = {
   basic: {
-    title: "text-lg font-medium text-foreground",
     card: "rounded-2xl border border-border bg-surface p-6",
     progressDone: "bg-accent",
     progressTodo: "bg-border",
@@ -39,7 +35,6 @@ const THEMES = {
     again: "bg-accent-deep px-6 py-2.5 text-sm font-medium text-white hover:opacity-90",
   },
   os: {
-    title: "text-lg font-medium text-white",
     card: "rounded-[18px] border border-os-hairline bg-os-panel p-5",
     progressDone: "bg-white",
     progressTodo: "bg-os-hairline",
@@ -47,7 +42,7 @@ const THEMES = {
     scoreWrong: "bg-os-tag text-os-soft",
     scoreRight: "bg-white text-os-ink",
     question: "text-base font-medium leading-6 text-white",
-    option: "border-os-hairline text-white hover:bg-white/[0.07]",
+    option: "border-os-hairline bg-transparent text-white hover:bg-white/[0.07]",
     optionCorrectRing: "ring-2 ring-white",
     optionPickedRing: "ring-2 ring-white/40",
     explanation: "text-os-soft",
@@ -124,7 +119,7 @@ export default function QuizPlayer({ quiz, variant = "basic" }: { quiz: QuizData
         </p>
         <button
           onClick={restart}
-          className={`rounded-full py-2.5 text-sm font-medium ${t.again}`}
+          className={`rounded-full ${t.again}`}
         >
           Try again
         </button>
@@ -144,7 +139,7 @@ export default function QuizPlayer({ quiz, variant = "basic" }: { quiz: QuizData
             />
           ))}
         </div>
-        <span className={`text-sm font-medium ${t.counter}`}>
+        <span className={t.counter}>
           {index + 1} / {quiz.questions.length}
         </span>
         {score.wrong > 0 && (
@@ -156,7 +151,7 @@ export default function QuizPlayer({ quiz, variant = "basic" }: { quiz: QuizData
       </div>
 
       {/* question */}
-      <p className={`mt-5 font-medium leading-6 ${t.question}`}>
+      <p className={`mt-5 ${t.question}`}>
         <span className="mr-3">{index + 1}.</span>
         {q.question}
       </p>
@@ -167,7 +162,7 @@ export default function QuizPlayer({ quiz, variant = "basic" }: { quiz: QuizData
           const isAnswer = i === q.answerIndex;
           const isPicked = picked === i;
           let ring = "";
-          const cls = `${t.option} border bg-transparent`;
+          const cls = t.option;
           if (answered && isAnswer) {
             ring = t.optionCorrectRing;
           } else if (answered && isPicked) {
