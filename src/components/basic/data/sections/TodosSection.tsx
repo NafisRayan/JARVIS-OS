@@ -34,7 +34,7 @@ export function TodosSection({ active }: { active: boolean }) {
       if (!value) return;
       const res = await run(request("/api/data/todos", jsonBody("POST", { text: value })), "To-do added", "Failed to add to-do");
       if (res.ok) setText("");
-      });
+    });
   }
 
   return (

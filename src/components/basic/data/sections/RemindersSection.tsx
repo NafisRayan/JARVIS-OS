@@ -41,7 +41,7 @@ export function RemindersSection({ active }: { active: boolean }) {
         setText("");
         setDue("");
       }
-      });
+    });
   }
 
   return (

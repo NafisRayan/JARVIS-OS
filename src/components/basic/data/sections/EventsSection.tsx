@@ -40,7 +40,7 @@ export function EventsSection({ active }: { active: boolean }) {
         setTitle("");
         setStart("");
       }
-      });
+    });
   }
 
   return (

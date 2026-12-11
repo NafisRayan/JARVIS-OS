@@ -34,7 +34,7 @@ export function MemoriesSection({ active }: { active: boolean }) {
         "Failed to save memory",
       );
       if (res.ok) setContent("");
-      });
+    });
   }
 
   return (

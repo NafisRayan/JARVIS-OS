@@ -32,7 +32,7 @@ export function NotesSection({ active }: { active: boolean }) {
         setTitle("");
         setBody("");
       }
-      });
+    });
   }
 
   return (
