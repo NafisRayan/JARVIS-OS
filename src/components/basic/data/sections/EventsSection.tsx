@@ -3,12 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { Field, TextInput } from "../../settings/fields";
-import { deleteInit, formatDate, jsonBody, request, useAction, useList, type CalendarEvent } from "@/lib/data-api";
+import { deleteInit, formatDate, jsonBody, request, useAction, useSubmitGuard, useList, type CalendarEvent } from "@/lib/data-api";
 import { Description, FlashLine, IconButton, ListBody, Meta, PrimaryButton, formClass, rowClass } from "../ui";
 
 export function EventsSection({ active }: { active: boolean }) {
   const { state, loading, reload, retry } = useList<CalendarEvent>("/api/data/events", "events", active);
   const { busy, flash, setFlash, run } = useAction(reload);
+  const guard = useSubmitGuard();
   const [title, setTitle] = useState("");
   const [start, setStart] = useState("");
 
@@ -23,20 +24,23 @@ export function EventsSection({ active }: { active: boolean }) {
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    const startDate = new Date(start);
-    if (!title.trim() || !start || Number.isNaN(startDate.getTime())) {
-      setFlash({ tone: "error", text: "Pick an event title and time" });
-      return;
-    }
-    const res = await run(
-      request("/api/data/events", jsonBody("POST", { title, startAt: startDate.toISOString() })),
-      "Event added",
-      "Failed to add event",
-    );
-    if (res.ok) {
-      setTitle("");
-      setStart("");
-    }
+    // Synchronous guard: two same-tick submits must not double-POST (QA-15).
+    await guard(async () => {
+      const startDate = new Date(start);
+      if (!title.trim() || !start || Number.isNaN(startDate.getTime())) {
+        setFlash({ tone: "error", text: "Pick an event title and time" });
+        return;
+      }
+      const res = await run(
+        request("/api/data/events", jsonBody("POST", { title, startAt: startDate.toISOString() })),
+        "Event added",
+        "Failed to add event",
+      );
+      if (res.ok) {
+        setTitle("");
+        setStart("");
+      }
+    });
   }
 
   return (

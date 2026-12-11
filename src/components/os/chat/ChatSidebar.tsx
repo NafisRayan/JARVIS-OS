@@ -80,10 +80,12 @@ export function ChatSidebar(p: Props) {
           <p className="px-2.5 pb-2 font-os-mono text-[10px] tracking-[0.05em] text-os-grey">NO SESSIONS YET</p>
         )}
         <ul className="flex flex-col gap-0.5">
-          {p.sessions.map((s) => {
+          {p.sessions.map((s, i) => {
             const active = s.messages[0]?.id === p.activeSessionId;
             return (
-              <li key={s.messages[0]?.id ?? s.title}>
+              // Key by first-message id with an index tiebreaker (QA-10): two
+              // sessions can share a title, and legacy rows can share ids.
+              <li key={`${s.messages[0]?.id ?? s.title}-${i}`}>
                 <button
                   type="button"
                   title={s.title || "Untitled"}

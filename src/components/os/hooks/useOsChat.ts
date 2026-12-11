@@ -71,6 +71,32 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   const { messages, sendMessage, status, stop, regenerate, setMessages, clearError } = chat;
   const streaming = status === "submitted" || status === "streaming";
 
+  // Time-of-day greeting + starter chips on an empty transcript (QA-08) —
+  // matches /basic so the default surface doesn't open on a dead screen.
+  // Skipped when history exists or once any message arrives (e.g. right after
+  // a clear-undo racing this fetch).
+  useEffect(() => {
+    if (bootstrap.messages.length) return;
+    let cancelled = false;
+    const local = new Date().toISOString();
+    fetch(`/api/greeting?local=${encodeURIComponent(local)}&headlines=1`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((g: { text?: string } | null) => {
+        if (cancelled || !g?.text) return;
+        setMessages((prev) =>
+          prev.length
+            ? prev
+            : [{ id: "greeting", role: "assistant" as const, parts: [{ type: "text" as const, text: g.text as string }] }],
+        );
+        setFollowups(["Latest news", "My to-do list", "My schedule", "Check my email", "Quiz me", "Explore a topic"]);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-time mount hydration
+  }, []);
+
   // Transcript-clear with a short undo window (matches /basic's New chat).
   const [cleared, setCleared] = useState<UIMessage[] | null>(null);
   const clearTimer = useRef<number | undefined>(undefined);

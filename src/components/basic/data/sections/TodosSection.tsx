@@ -4,12 +4,13 @@ import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { TextInput } from "../../settings/fields";
-import { deleteInit, jsonBody, request, useAction, useList, type Todo } from "@/lib/data-api";
+import { deleteInit, jsonBody, request, useAction, useSubmitGuard, useList, type Todo } from "@/lib/data-api";
 import { FlashLine, IconButton, ListBody, PrimaryButton, formClass, rowClass } from "../ui";
 
 export function TodosSection({ active }: { active: boolean }) {
   const { state, loading, reload, retry } = useList<Todo>("/api/data/todos", "todos", active);
   const { busy, flash, setFlash, run } = useAction(reload);
+  const guard = useSubmitGuard();
   const [text, setText] = useState("");
 
   /** Undo a delete by recreating the item (new id, same content + done state). */
@@ -27,10 +28,13 @@ export function TodosSection({ active }: { active: boolean }) {
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    const value = text.trim();
-    if (!value) return;
-    const res = await run(request("/api/data/todos", jsonBody("POST", { text: value })), "To-do added", "Failed to add to-do");
-    if (res.ok) setText("");
+    // Synchronous guard: two same-tick submits must not double-POST (QA-15).
+    await guard(async () => {
+      const value = text.trim();
+      if (!value) return;
+      const res = await run(request("/api/data/todos", jsonBody("POST", { text: value })), "To-do added", "Failed to add to-do");
+      if (res.ok) setText("");
+    });
   }
 
   return (

@@ -23,12 +23,18 @@ function ViewPane({ id, active, children }: { id: OsView; active: boolean; child
     <section
       id={`view-${id}`}
       aria-label={id}
+      aria-hidden={!active}
       inert={!active}
       className={cn(
         "fixed inset-0 transition-[opacity,translate] duration-450 ease-os will-change-[opacity,translate]",
         active
-          ? "translate-none opacity-100"
-          : cn("pointer-events-none opacity-0", id === "settings" || id === "data" ? "translate-x-[30px] -translate-y-6" : "translate-x-10 -translate-y-[30px]"),
+          ? "visible translate-none opacity-100"
+          : cn(
+              // `invisible` (visibility:hidden) drops inactive views — and their
+              // headings — from the accessibility tree, unlike opacity alone (QA-14).
+              "invisible pointer-events-none opacity-0",
+              id === "settings" || id === "data" ? "translate-x-[30px] -translate-y-6" : "translate-x-10 -translate-y-[30px]",
+            ),
       )}
     >
       {children}

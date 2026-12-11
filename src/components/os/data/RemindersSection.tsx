@@ -4,12 +4,13 @@ import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Card, Field, TextInput } from "../settings/fields";
-import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Reminder } from "@/lib/data-api";
+import { deleteInit, formatDate, jsonBody, request, useAction, useSubmitGuard, useList, type Reminder } from "@/lib/data-api";
 import { Description, FlashLine, IconButton, ListBody, Meta, PrimaryButton, formClass, rowClass } from "./ui";
 
 export function RemindersSection({ active }: { active: boolean }) {
   const { state, loading, reload, retry } = useList<Reminder>("/api/data/reminders", "reminders", active);
   const { busy, flash, setFlash, run } = useAction(reload);
+  const guard = useSubmitGuard();
   const [text, setText] = useState("");
   const [due, setDue] = useState("");
 
@@ -24,20 +25,23 @@ export function RemindersSection({ active }: { active: boolean }) {
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    const dueDate = new Date(due);
-    if (!text.trim() || !due || Number.isNaN(dueDate.getTime())) {
-      setFlash({ tone: "error", text: "Pick a reminder text and time" });
-      return;
-    }
-    const res = await run(
-      request("/api/data/reminders", jsonBody("POST", { text, dueAt: dueDate.toISOString() })),
-      "Reminder set",
-      "Failed to set reminder",
-    );
-    if (res.ok) {
-      setText("");
-      setDue("");
-    }
+    // Synchronous guard: two same-tick submits must not double-POST (QA-15).
+    await guard(async () => {
+      const dueDate = new Date(due);
+      if (!text.trim() || !due || Number.isNaN(dueDate.getTime())) {
+        setFlash({ tone: "error", text: "Pick a reminder text and time" });
+        return;
+      }
+      const res = await run(
+        request("/api/data/reminders", jsonBody("POST", { text, dueAt: dueDate.toISOString() })),
+        "Reminder set",
+        "Failed to set reminder",
+      );
+      if (res.ok) {
+        setText("");
+        setDue("");
+      }
+      });
   }
 
   return (

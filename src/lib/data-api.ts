@@ -111,6 +111,22 @@ export function flashFor(r: Result<unknown>, okText: string, failText: string, r
   return refreshed ? { tone: "ok", text: okText } : { tone: "error", text: `${okText} — refresh failed` };
 }
 
+/** Synchronous double-submit guard (QA-15): React state (`busy`) updates one
+ * render late, so two clicks in the same tick both pass `disabled`. Wrap an
+ * add/submit handler with this to make repeats within a tick no-ops. */
+export function useSubmitGuard() {
+  const pending = useRef(false);
+  return useCallback(async <T,>(fn: () => Promise<T>): Promise<T | null> => {
+    if (pending.current) return null;
+    pending.current = true;
+    try {
+      return await fn();
+    } finally {
+      pending.current = false;
+    }
+  }, []);
+}
+
 /**
  * Busy flag + status line for a section's mutations. On success the section's
  * list (only) is re-fetched; `quiet` skips the success message. A successful

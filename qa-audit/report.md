@@ -1,5 +1,15 @@
 # QA Report — JARVIS Assistant comprehensive audit
 
+> **FIX PASS 2026-12-11 (post-audit):** QA-08 ✓ fixed (OS greeting + chips ported to `useOsChat`, gated
+> on empty bootstrap, live-verified), QA-09 ✓ phase-1 mitigation (save failure now logged
+> `console.error("[chat] transcript save failed:")`), QA-10 ✓ fixed (sidebar keys `id-index`),
+> QA-11 ✓ fixed (legacy voice migrates to `bm_daniel` on first synthesis), QA-12 ✓ fixed (share shows
+> Shared/Copied/failed note), QA-14 ✓ fixed (inactive views `visibility:hidden` + `aria-hidden` — only
+> one exposed h1, live-verified; file inputs labeled), QA-15 ✓ fixed (synchronous `useSubmitGuard` in
+> all 10 data add-forms, triple-click → 1 row, live-verified). `tsc` clean, `eslint --max-warnings=0`
+> clean, 265/265 unit tests green. QA-09 remains "mitigated not diagnosed" — phase 2 should add a
+> persistence e2e and a save-failure UI indicator.
+
 **Date:** 2026-12-11 · **Branch:** working tree at audit time (post-wave, elle-rebrand OS UI)
 **Env:** `next dev` :3000 (Turbopack, PID 28640), Neon Postgres, OpenRouter `nvidia/nemotron-3.5-lightning:free`
 (vision+tools), programmatic image mode, 4 live RSS feeds, Kokoro TTS.

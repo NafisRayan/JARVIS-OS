@@ -146,6 +146,7 @@ export function Composer({ input, setInput, onSend, streaming, onStop, imageB64,
             <input
               ref={fileInputRef}
               type="file"
+              aria-label="Add photos"
               accept="image/*"
               hidden
               onChange={(e) => {

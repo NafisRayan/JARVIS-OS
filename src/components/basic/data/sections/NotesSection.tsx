@@ -3,12 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { Field, TextArea, TextInput } from "../../settings/fields";
-import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Note } from "@/lib/data-api";
+import { deleteInit, formatDate, jsonBody, request, useAction, useSubmitGuard, useList, type Note } from "@/lib/data-api";
 import { FlashLine, IconButton, ListBody, Meta, PrimaryButton, formClass, rowClass } from "../ui";
 
 export function NotesSection({ active }: { active: boolean }) {
   const { state, loading, reload, retry } = useList<Note>("/api/data/notes", "notes", active);
   const { busy, flash, setFlash, run } = useAction(reload);
+  const guard = useSubmitGuard();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
 
@@ -23,12 +24,15 @@ export function NotesSection({ active }: { active: boolean }) {
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
-    const res = await run(request("/api/data/notes", jsonBody("POST", { title, body })), "Note added", "Failed to add note");
-    if (res.ok) {
-      setTitle("");
-      setBody("");
-    }
+    // Synchronous guard: two same-tick submits must not double-POST (QA-15).
+    await guard(async () => {
+      if (!title.trim()) return;
+      const res = await run(request("/api/data/notes", jsonBody("POST", { title, body })), "Note added", "Failed to add note");
+      if (res.ok) {
+        setTitle("");
+        setBody("");
+      }
+    });
   }
 
   return (
