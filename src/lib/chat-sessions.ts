@@ -3,6 +3,40 @@ import type { UIMessage } from "ai";
 /** A run of messages starting at one user turn — what the history lists show. */
 export type ChatSession = { title: string; messages: UIMessage[] };
 
+/** Interactive quiz payload produced by the make_quiz tool; rendered by
+ * QuizPlayer in both chat UIs. Defined here so the extraction helper and the
+ * renderer share one shape. */
+export type QuizData = {
+  title: string;
+  questions: Array<{
+    question: string;
+    options: string[];
+    answerIndex: number;
+    explanation: string;
+  }>;
+};
+
+/** Pull the rendered quiz out of an assistant message: the make_quiz tool's
+ * output-available part carries `{ quiz }`. Returns null while the tool is
+ * running, when absent, or when the payload is malformed. */
+export function quizFromMessage(m: UIMessage): QuizData | null {
+  if (m.role !== "assistant") return null;
+  for (const p of m.parts) {
+    if (p.type !== "tool-make_quiz" || p.state !== "output-available") continue;
+    const output: unknown = p.output;
+    if (output !== null && typeof output === "object" && "quiz" in output) {
+      const quiz = output.quiz;
+      if (quiz !== null && typeof quiz === "object" && "title" in quiz && "questions" in quiz) {
+        const { title, questions } = quiz;
+        if (typeof title === "string" && Array.isArray(questions) && questions.length > 0) {
+          return { title, questions };
+        }
+      }
+    }
+  }
+  return null;
+}
+
 /** Appends messages not yet in `history` (matched by id). Shared by the /os
  * and /basic chat clients so finished exchanges land in the history lists in
  * both UIs without double-inserting across reloads. */

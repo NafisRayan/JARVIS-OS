@@ -14,7 +14,7 @@ import remarkGfm from "remark-gfm";
 import type { AgentMode } from "@/lib/jarvis-agent";
 import QuizPlayer, { type QuizData } from "@/components/basic/QuizPlayer";
 import { VOICE_OPTIONS } from "@/lib/voices";
-import { firstText, groupSessions, isImagePart, mergeHistory } from "@/lib/chat-sessions";
+import { firstText, groupSessions, isImagePart, mergeHistory, quizFromMessage } from "@/lib/chat-sessions";
 import type { ChatBootstrap } from "@/lib/bootstrap";
 
 
@@ -1173,14 +1173,7 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
           <main className="no-scrollbar mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-y-auto px-4 pb-44 pt-2 md:px-6">
             {messages.map((m) => {
               const text = firstText(m);
-              const quizPart =
-                m.role === "assistant"
-                  ? (m.parts.find(
-                      (p): p is Extract<typeof p, { type: "tool-make_quiz"; state: "output-available" }> =>
-                        p.type === "tool-make_quiz" && p.state === "output-available",
-                    ) as { output?: { quiz?: QuizData } } | undefined)
-                  : undefined;
-              const quiz = quizPart?.output?.quiz;
+              const quiz = quizFromMessage(m);
               const sources =
                 m.role === "assistant"
                   ? (() => {

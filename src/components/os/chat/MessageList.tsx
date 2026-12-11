@@ -6,7 +6,8 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { firstText, toolChips } from "@/lib/chat-sessions";
+import { firstText, quizFromMessage, toolChips } from "@/lib/chat-sessions";
+import QuizPlayer from "@/components/basic/QuizPlayer";
 
 type Props = {
   messages: UIMessage[];
@@ -122,6 +123,7 @@ export function MessageList(p: Props) {
           }
 
           const chips = toolChips(m);
+          const quiz = quizFromMessage(m);
           return (
             <article key={m.id} className="max-w-[820px] border-t border-os-hairline pt-8 pb-2.5 sm:pt-11">
               {chips.length > 0 && (
@@ -144,6 +146,12 @@ export function MessageList(p: Props) {
                   {text}
                 </ReactMarkdown>
               </div>
+              {quiz && (
+                <div className="mb-4 mt-4">
+                  <p className="mb-3 text-lg font-medium text-white">{quiz.title}</p>
+                  <QuizPlayer quiz={quiz} variant="os" />
+                </div>
+              )}
               {!p.streaming && text && (
                 <div className="flex flex-wrap gap-x-[26px] gap-y-2 pt-1.5 pb-[18px] font-os-mono text-[11px] tracking-[0.05em] text-os-soft">
                   <CopyButton text={text} />
