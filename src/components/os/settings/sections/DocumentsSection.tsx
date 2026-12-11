@@ -89,6 +89,7 @@ export function DocumentsSection() {
         {uploading ? "INDEXING…" : "UPLOAD DOCUMENTS"}
         <input
           type="file"
+          aria-label="Upload documents"
           accept={FILE_ACCEPT}
           multiple
           disabled={uploading}

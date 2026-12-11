@@ -21,6 +21,7 @@ export function DocumentsSection({ docs, message, onUpload, onDelete }: Props) {
       </p>
       <input
         type="file"
+        aria-label="Upload documents"
         accept=".txt,.md,.json,.pdf,application/pdf,text/plain,application/json"
         multiple
         onChange={(e) => {

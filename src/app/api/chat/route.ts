@@ -120,8 +120,12 @@ export async function POST(request: Request) {
     },
     onEnd: ({ messages: updated }) => {
       // Fire-and-forget persistence of the final UI messages — skipped when a
-      // transcript clear happened during this request.
-      if (lastClearEpoch() === startEpoch) void saveChat(updated).catch(() => {});
+      // transcript clear happened during this request. Failures ARE logged
+      // (QA-09): a swallowed save silently loses the user's transcript.
+      if (lastClearEpoch() === startEpoch)
+        void saveChat(updated).catch((err: unknown) =>
+          console.error("[chat] transcript save failed:", err),
+        );
       // Fire-and-forget usage telemetry from the finished stream.
       void (async () => {
         try {

@@ -463,14 +463,30 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
     };
   }, [streaming, messages]);
 
+  const [shareNote, setShareNote] = useState("");
+  const shareTimer = useRef<number | undefined>(undefined);
   const shareChat = useCallback(() => {
     const text = messages
       .map((m) => `${m.role === "user" ? "You" : "JARVIS"}: ${m.parts.filter((p): p is { type: "text"; text: string } => p.type === "text").map((p) => p.text).join(" ")}`)
       .join("\n\n");
+    // QA-12: always surface an outcome — a swallowed share/copy looks like a
+    // dead button. Clipboard fallback covers contexts without a share sheet.
+    const note = (msg: string) => {
+      setShareNote(msg);
+      clearTimeout(shareTimer.current);
+      shareTimer.current = window.setTimeout(() => setShareNote(""), 2500);
+    };
+    const copy = () =>
+      navigator.clipboard
+        ? navigator.clipboard.writeText(text).then(
+            () => note("Copied to clipboard"),
+            () => note("Couldn't share"),
+          )
+        : note("Couldn't share");
     if (navigator.share) {
-      navigator.share({ title: "JARVIS conversation", text }).catch(() => {});
+      navigator.share({ title: "JARVIS conversation", text }).then(() => note("Shared"), copy);
     } else {
-      navigator.clipboard.writeText(text).catch(() => {});
+      copy();
     }
   }, [messages]);
 
@@ -540,6 +556,7 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
                 <Icon.Share className="h-5 w-5" />
               </button>
             )}
+            {shareNote && <span className="text-xs text-muted">{shareNote}</span>}
             <button
               onClick={clearTranscript}
               className="flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"

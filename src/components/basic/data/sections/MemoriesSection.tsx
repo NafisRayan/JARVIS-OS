@@ -4,12 +4,13 @@ import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { TextInput } from "../../settings/fields";
-import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Memory } from "@/lib/data-api";
+import { deleteInit, formatDate, jsonBody, request, useAction, useSubmitGuard, useList, type Memory } from "@/lib/data-api";
 import { Description, FlashLine, IconButton, ListBody, PrimaryButton, Tag, formClass, rowClass } from "../ui";
 
 export function MemoriesSection({ active }: { active: boolean }) {
   const { state, loading, reload, retry } = useList<Memory>("/api/data/memories", "memories", active);
   const { busy, flash, setFlash, run } = useAction(reload);
+  const guard = useSubmitGuard();
   const [content, setContent] = useState("");
 
   /** Undo a forget by re-saving the fact (source becomes "user" — see route). */
@@ -23,14 +24,17 @@ export function MemoriesSection({ active }: { active: boolean }) {
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    const value = content.trim();
-    if (!value) return;
-    const res = await run(
-      request("/api/data/memories", jsonBody("POST", { content: value })),
-      "Memory saved",
-      "Failed to save memory",
-    );
-    if (res.ok) setContent("");
+    // Synchronous guard: two same-tick submits must not double-POST (QA-15).
+    await guard(async () => {
+      const value = content.trim();
+      if (!value) return;
+      const res = await run(
+        request("/api/data/memories", jsonBody("POST", { content: value })),
+        "Memory saved",
+        "Failed to save memory",
+      );
+      if (res.ok) setContent("");
+      });
   }
 
   return (
