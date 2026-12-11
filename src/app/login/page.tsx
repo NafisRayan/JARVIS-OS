@@ -37,7 +37,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center overflow-hidden bg-os-bg px-4 font-os-sans text-white">
+    <div className="flex min-h-screen flex-col items-center justify-center overflow-hidden bg-os-bg px-4 font-os-sans text-os-bright">
       <div className="w-full max-w-[420px] py-10">
         <span className="mb-3.5 block font-os-mono text-[11px] tracking-widest text-os-grey">SECURITY</span>
         <h1 className="text-[clamp(36px,6vw,72px)] leading-[0.94] font-medium tracking-[-0.028em] uppercase">
@@ -54,7 +54,7 @@ export default function LoginPage() {
               onChange={(e) => setPassphrase(e.target.value)}
               autoComplete="current-password"
               autoFocus
-              className="w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-white outline-none transition-colors duration-250 ease-os focus:border-white"
+              className="w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none transition-colors duration-250 ease-os focus:border-os-bright"
             />
           </label>
           {error && (
@@ -65,7 +65,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={busy || !passphrase}
-            className="mt-6 w-full rounded-full bg-white py-4 text-base font-medium text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-[1.02] disabled:cursor-default disabled:opacity-35"
+            className="mt-6 w-full rounded-full bg-os-bright py-4 text-base font-medium text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-[1.02] disabled:cursor-default disabled:opacity-35"
           >
             {busy ? "VERIFYING…" : "Enter"}
           </button>

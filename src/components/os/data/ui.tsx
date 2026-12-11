@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { RotateCw } from "lucide-react";
 import { cn } from "@/lib/cn";
-import type { Flash, ListState } from "./api";
+import type { Flash, ListState } from "@/lib/data-api";
 
 const pillBase =
   "inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 font-os-mono text-[11px] tracking-[0.06em] whitespace-nowrap transition-[transform,background-color,border-color,color] duration-250 ease-os disabled:cursor-not-allowed disabled:opacity-50";

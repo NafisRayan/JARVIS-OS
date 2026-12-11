@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { Card, Field, TextInput } from "../settings/fields";
-import { deleteInit, formatDate, jsonBody, request, useAction, useList, type CalendarEvent } from "./api";
+import { deleteInit, formatDate, jsonBody, request, useAction, useList, type CalendarEvent } from "@/lib/data-api";
 import { Description, FlashLine, IconButton, ListBody, Meta, PrimaryButton, formClass, rowClass } from "./ui";
 
 export function EventsSection({ active }: { active: boolean }) {

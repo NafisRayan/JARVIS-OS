@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Card, TextInput } from "../settings/fields";
-import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Memory } from "./api";
+import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Memory } from "@/lib/data-api";
 import { Description, FlashLine, IconButton, ListBody, PrimaryButton, Tag, formClass, rowClass } from "./ui";
 
 export function MemoriesSection({ active }: { active: boolean }) {

@@ -4,7 +4,7 @@ import { useCallback, useState, type FormEvent } from "react";
 import { Play, Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Card, Field, TextInput } from "../settings/fields";
-import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Automation, type AutomationRun } from "./api";
+import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Automation, type AutomationRun } from "@/lib/data-api";
 import { Description, FlashLine, GhostButton, IconButton, ListBody, Meta, PrimaryButton, Tag, formClass, rowClass } from "./ui";
 
 type RunResult = { ok?: boolean; result?: string; id: number };

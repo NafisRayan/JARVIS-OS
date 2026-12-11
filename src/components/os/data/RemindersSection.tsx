@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Card, Field, TextInput } from "../settings/fields";
-import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Reminder } from "./api";
+import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Reminder } from "@/lib/data-api";
 import { Description, FlashLine, IconButton, ListBody, Meta, PrimaryButton, formClass, rowClass } from "./ui";
 
 export function RemindersSection({ active }: { active: boolean }) {
