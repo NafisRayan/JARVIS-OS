@@ -86,7 +86,7 @@ export function ModelMenu({ model, onChange, onError }: Props) {
         aria-haspopup="listbox"
         aria-expanded={open}
         title="Change model"
-        className="flex max-w-full items-center gap-1 border-b border-dashed border-white/40 pb-px text-white hover:border-solid"
+        className="flex max-w-full items-center gap-1 border-b border-dashed border-os-bright/40 pb-px text-os-bright hover:border-solid"
       >
         <span className="truncate">{model || "NO MODEL"}</span>
         <ChevronDown aria-hidden className="size-3.5 shrink-0" />
@@ -101,7 +101,7 @@ export function ModelMenu({ model, onChange, onError }: Props) {
             aria-label="Search models"
             autoComplete="off"
             autoFocus
-            className="mx-3 my-1.5 w-[calc(100%-24px)] border-b border-os-hairline bg-transparent px-1.5 py-2.5 font-os-mono text-base tracking-[0.05em] text-white outline-none placeholder:text-os-grey sm:mx-[22px] sm:w-[calc(100%-44px)] sm:text-[13px]"
+            className="mx-3 my-1.5 w-[calc(100%-24px)] border-b border-os-hairline bg-transparent px-1.5 py-2.5 font-os-mono text-base tracking-[0.05em] text-os-bright outline-none placeholder:text-os-grey sm:mx-[22px] sm:w-[calc(100%-44px)] sm:text-[13px]"
           />
           <div role="listbox" aria-label="Models" className="mt-1 max-h-[300px] overflow-y-auto px-3 pb-3 os-scrollbar sm:px-[22px]">
             {loading && <p className={cn(item, "text-os-grey")}>LOADING…</p>}
@@ -117,7 +117,7 @@ export function ModelMenu({ model, onChange, onError }: Props) {
                 className={cn(
                   item,
                   "mb-0.5 transition-colors duration-150",
-                  m === model ? "bg-white text-os-ink" : "text-os-soft hover:bg-white/[0.07] hover:text-white",
+                  m === model ? "bg-os-bright text-os-ink" : "text-os-soft hover:bg-os-bright/[0.07] hover:text-os-bright",
                 )}
               >
                 {m}

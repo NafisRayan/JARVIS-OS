@@ -121,7 +121,7 @@ export function SkillsSection() {
       {load.state === "ready" && load.skills.length > 0 && (
         <List>
           {load.skills.map((s) => (
-            <li key={s.name} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-white/[0.08] px-4 py-3 last:border-b-0">
+            <li key={s.name} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-os-bright/[0.08] px-4 py-3 last:border-b-0">
               <div className="min-w-0 flex-1 basis-[160px]">
                 <p className="font-os-mono text-[13px] break-all">{s.name}</p>
                 {s.description && <p className="mt-0.5 text-[13px] leading-snug break-words text-os-grey-2">{s.description}</p>}

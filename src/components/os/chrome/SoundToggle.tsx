@@ -8,7 +8,7 @@ export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle
       onClick={onToggle}
       aria-pressed={on}
       className={cn(
-        "flex items-center gap-2.5 font-os-mono text-xs tracking-[0.04em] whitespace-nowrap text-os-soft hover:text-white sm:text-[13px]",
+        "flex items-center gap-2.5 font-os-mono text-xs tracking-[0.04em] whitespace-nowrap text-os-soft hover:text-os-bright sm:text-[13px]",
         className,
       )}
     >

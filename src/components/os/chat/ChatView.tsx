@@ -49,13 +49,13 @@ export function ChatView({ chat, initialModel, storageError, visionCapable, soun
             }}
             aria-label="Show chat history"
             className={cn(
-              "flex size-10 shrink-0 items-center justify-center rounded-full bg-os-chrome text-white backdrop-blur-md transition-colors hover:bg-os-chrome-hover lg:size-11",
+              "flex size-10 shrink-0 items-center justify-center rounded-full bg-os-chrome text-os-bright backdrop-blur-md transition-colors hover:bg-os-chrome-hover lg:size-11",
               desktopSidebar && "lg:hidden",
             )}
           >
             <History className="size-[18px]" />
           </button>
-          <span aria-hidden className="size-[7px] shrink-0 rounded-full bg-white" />
+          <span aria-hidden className="size-[7px] shrink-0 rounded-full bg-os-bright" />
           <span className="hidden sm:inline">CHAT —</span>
           <ModelMenu model={model} onChange={setModel} onError={setModelError} />
           <span className="hidden shrink-0 sm:inline">— {chat.mode.toUpperCase()}</span>
@@ -68,9 +68,9 @@ export function ChatView({ chat, initialModel, storageError, visionCapable, soun
               type="button"
               onClick={chat.restoreCleared}
               role="status"
-              className="flex items-center gap-3 rounded-full border border-os-hairline bg-os-panel px-4 py-2 font-os-mono text-[11px] tracking-[0.08em] text-os-soft transition-colors duration-250 ease-os hover:border-white hover:text-white"
+              className="flex items-center gap-3 rounded-full border border-os-hairline bg-os-panel px-4 py-2 font-os-mono text-[11px] tracking-[0.08em] text-os-soft transition-colors duration-250 ease-os hover:border-os-bright hover:text-os-bright"
             >
-              TRANSCRIPT CLEARED <span className="text-white">— UNDO</span>
+              TRANSCRIPT CLEARED <span className="text-os-bright">— UNDO</span>
             </button>
           </div>
         )}

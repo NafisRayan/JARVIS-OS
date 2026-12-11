@@ -53,7 +53,7 @@ export function UsageSection() {
           {routes.length > 0 && (
             <List className="max-h-[260px]">
               {routes.map((r) => (
-                <li key={r.route} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-white/[0.08] px-4 py-2.5 last:border-b-0">
+                <li key={r.route} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-os-bright/[0.08] px-4 py-2.5 last:border-b-0">
                   <span className="min-w-0 font-os-mono text-[12px] break-all">{r.route}</span>
                   <span className="font-os-mono text-[11px] tracking-[0.04em] text-os-grey-2">
                     {fmt(r.requests)} CALLS · {fmt(r.promptTokens + r.completionTokens)} TOK · {fmt(r.avgDurationMs)} MS

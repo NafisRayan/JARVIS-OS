@@ -84,7 +84,7 @@ export function DocumentsSection() {
         the search_documents tool. Semantic search needs an embeddings model; otherwise keyword search.
       </Hint>
 
-      <label className="mt-5 flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 font-os-mono text-[11px] font-semibold tracking-[0.06em] text-os-ink transition-[scale,opacity] duration-250 ease-os hover:scale-[1.02] has-[:disabled]:pointer-events-none has-[:disabled]:opacity-40 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white sm:w-fit">
+      <label className="mt-5 flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-os-bright px-4 py-2.5 font-os-mono text-[11px] font-semibold tracking-[0.06em] text-os-ink transition-[scale,opacity] duration-250 ease-os hover:scale-[1.02] has-[:disabled]:pointer-events-none has-[:disabled]:opacity-40 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-os-bright sm:w-fit">
         <Upload aria-hidden className="size-4" />
         {uploading ? "INDEXING…" : "UPLOAD DOCUMENTS"}
         <input
@@ -118,7 +118,7 @@ export function DocumentsSection() {
       {load.state === "ready" && load.docs.length > 0 && (
         <List>
           {load.docs.map((d) => (
-            <li key={d.id} className="flex items-center gap-3 border-b border-white/[0.08] py-2 pr-2 pl-4 last:border-b-0">
+            <li key={d.id} className="flex items-center gap-3 border-b border-os-bright/[0.08] py-2 pr-2 pl-4 last:border-b-0">
               <div className="min-w-0 flex-1">
                 <p className="text-[14px] break-all">{d.name}</p>
                 <p className="mt-0.5 font-os-mono text-[10px] tracking-[0.05em] text-os-grey-2">

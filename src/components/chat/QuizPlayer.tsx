@@ -2,65 +2,12 @@
 
 import { useState } from "react";
 import type { QuizData } from "@/lib/chat-sessions";
+import { QUIZ_SKINS, type QuizSkinName } from "@/lib/quiz-skins";
 
 const LETTERS = ["A", "B", "C", "D"];
 
-/**
- * Shared quiz renderer for both chat UIs, themed per design language — the
- * /basic and /os skins stay strictly separate (no shared/global token
- * leakage). The DOM structure is identical in both; only classes differ.
- * /os: hairline panels, white primary pills, mono micro-labels. /basic: its
- * own border/accent tokens.
- */
-const THEMES = {
-  basic: {
-    card: "rounded-2xl border border-border bg-surface p-6",
-    progressDone: "bg-accent",
-    progressTodo: "bg-border",
-    counter: "text-sm font-medium text-muted",
-    scoreWrong: "bg-accent-soft text-muted",
-    scoreRight: "bg-foreground/10 text-foreground",
-    question: "text-base font-medium leading-6 text-foreground",
-    option: "border-border bg-background text-foreground hover:bg-surface-hover",
-    optionCorrectRing: "ring-2 ring-foreground",
-    optionPickedRing: "ring-2 ring-accent",
-    explanation: "text-muted",
-    wrongLabel: "text-muted",
-    rightLabel: "text-foreground",
-    back: "border-border py-3 text-sm font-medium text-foreground hover:bg-surface-hover",
-    next: "bg-accent-deep py-3 text-sm font-medium text-white hover:opacity-90",
-    finished: "rounded-2xl border border-border bg-surface p-8",
-    finishedScore: "text-xl font-semibold text-foreground",
-    finishedSub: "text-sm text-muted",
-    again: "bg-accent-deep px-6 py-2.5 text-sm font-medium text-white hover:opacity-90",
-  },
-  os: {
-    card: "rounded-[18px] border border-os-hairline bg-os-panel p-5",
-    progressDone: "bg-white",
-    progressTodo: "bg-os-hairline",
-    counter: "font-os-mono text-[11px] tracking-[0.08em] text-os-soft",
-    scoreWrong: "bg-os-tag text-os-soft",
-    scoreRight: "bg-white text-os-ink",
-    question: "text-base font-medium leading-6 text-white",
-    option: "border-os-hairline bg-transparent text-white hover:bg-white/[0.07]",
-    optionCorrectRing: "ring-2 ring-white",
-    optionPickedRing: "ring-2 ring-white/40",
-    explanation: "text-os-soft",
-    wrongLabel: "text-os-soft",
-    rightLabel: "text-white",
-    back: "border-os-hairline py-3 text-sm font-medium text-os-soft hover:border-white hover:text-white",
-    next: "bg-white py-3 text-sm font-medium text-os-ink hover:opacity-90",
-    finished: "rounded-[18px] border border-os-hairline bg-os-panel p-8",
-    finishedScore: "text-xl font-semibold text-white",
-    finishedSub: "text-sm text-os-soft",
-    again: "bg-white px-6 py-2.5 text-sm font-medium text-os-ink hover:opacity-90",
-  },
-} as const;
-
-export type QuizVariant = keyof typeof THEMES;
-
-export default function QuizPlayer({ quiz, variant = "basic" }: { quiz: QuizData; variant?: QuizVariant }) {
-  const t = THEMES[variant];
+export default function QuizPlayer({ quiz, variant = "basic" }: { quiz: QuizData; variant?: QuizSkinName }) {
+  const t = QUIZ_SKINS[variant];
   const [index, setIndex] = useState(0);
   // One chosen option per question index: navigating Back shows the earlier
   // answer and can never re-count it (score is derived, not incremented).

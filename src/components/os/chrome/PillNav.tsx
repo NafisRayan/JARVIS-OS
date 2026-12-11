@@ -38,7 +38,7 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
       <span
         ref={indicatorRef}
         aria-hidden
-        className="absolute top-1 bottom-1 z-0 rounded-full bg-white transition-[left,width] duration-400 ease-os"
+        className="absolute top-1 bottom-1 z-0 rounded-full bg-os-bright transition-[left,width] duration-400 ease-os"
       />
       {OS_VIEWS.map((v) => {
         const active = v.id === view;
@@ -53,7 +53,7 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
               "sm:px-[33px] sm:text-[17px] sm:leading-[56px]",
               compactLg && "lg:px-[22px] lg:text-[15px] lg:leading-[54px]",
               compactMd && "md:px-[26px] md:text-[15px] md:leading-[52px]",
-              active ? "text-os-ink" : "text-white",
+              active ? "text-os-ink" : "text-os-bright",
             )}
           >
             {v.label}

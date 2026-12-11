@@ -38,7 +38,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
   const submit = () => {
     if (canSend) chat.send(chat.input, chat.image);
   };
-  const pill = "flex items-center gap-1.5 rounded-full border border-os-hairline font-os-mono text-[11px] tracking-[0.08em] text-os-soft transition-colors duration-250 hover:border-white hover:text-white";
+  const pill = "flex items-center gap-1.5 rounded-full border border-os-hairline font-os-mono text-[11px] tracking-[0.08em] text-os-soft transition-colors duration-250 hover:border-os-bright hover:text-os-bright";
 
   return (
     <form
@@ -62,7 +62,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
             type="button"
             onClick={() => chat.setImage(null)}
             aria-label="Remove image"
-            className="absolute -top-2 -right-2 flex size-[22px] items-center justify-center rounded-full bg-white text-os-ink"
+            className="absolute -top-2 -right-2 flex size-[22px] items-center justify-center rounded-full bg-os-bright text-os-ink"
           >
             <X className="size-3" />
           </button>
@@ -81,7 +81,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
         }}
         placeholder={voice.listening ? "LISTENING…" : "Type a directive"}
         aria-label="Message"
-        className="max-h-[180px] w-full resize-none bg-transparent text-xl leading-[1.2] font-medium tracking-[-0.02em] text-white caret-white outline-none placeholder:text-os-grey sm:text-[clamp(22px,2.2vw,34px)]"
+        className="max-h-[180px] w-full resize-none bg-transparent text-xl leading-[1.2] font-medium tracking-[-0.02em] text-os-bright caret-white outline-none placeholder:text-os-grey sm:text-[clamp(22px,2.2vw,34px)]"
       />
 
       <div className="flex items-center gap-2 sm:gap-[18px]">
@@ -89,7 +89,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
           <span
             ref={indicatorRef}
             aria-hidden
-            className="absolute top-1 bottom-1 rounded-full bg-white transition-[left,width] duration-350 ease-os"
+            className="absolute top-1 bottom-1 rounded-full bg-os-bright transition-[left,width] duration-350 ease-os"
           />
           {MODES.map((m) => {
             const active = chat.mode === m.value;
@@ -103,7 +103,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
                 onClick={() => chat.setMode(m.value)}
                 className={cn(
                   "relative z-10 rounded-full px-3 py-[7px] font-os-mono text-[10px] tracking-widest whitespace-nowrap transition-colors duration-300 sm:px-4",
-                  active ? "text-os-ink" : "text-white",
+                  active ? "text-os-ink" : "text-os-bright",
                 )}
               >
                 <span className="sm:hidden">{m.short}</span>
@@ -142,7 +142,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
             type="button"
             onClick={() => (voice.listening ? voice.stop() : voice.start())}
             aria-pressed={voice.listening}
-            className={cn(pill, "p-2.5 sm:px-[18px] sm:py-[9px]", voice.listening && "text-white motion-safe:animate-os-eq")}
+            className={cn(pill, "p-2.5 sm:px-[18px] sm:py-[9px]", voice.listening && "text-os-bright motion-safe:animate-os-eq")}
           >
             {voice.listening ? <Square aria-hidden className="size-3" /> : <Mic aria-hidden className="size-3.5" />}
             <span className="sr-only sm:not-sr-only">{voice.listening ? "LISTENING" : "MIC"}</span>
@@ -154,7 +154,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
             type="button"
             onClick={() => void chat.stop()}
             aria-label="Stop generating"
-            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white text-os-ink transition-transform duration-250 ease-os hover:scale-105 sm:size-[54px]"
+            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-os-bright text-os-ink transition-transform duration-250 ease-os hover:scale-105 sm:size-[54px]"
           >
             <Square className="size-3.5" />
           </button>
@@ -163,7 +163,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
             type="submit"
             disabled={!canSend}
             aria-label="Send"
-            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-105 disabled:cursor-default disabled:opacity-35 sm:size-[54px]"
+            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-os-bright text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-105 disabled:cursor-default disabled:opacity-35 sm:size-[54px]"
           >
             <ArrowUp className="size-[18px]" />
           </button>

@@ -57,7 +57,7 @@ export function ChatSidebar(p: Props) {
           <button
             type="button"
             onClick={pickAndClose(p.onNew)}
-            className="flex flex-1 items-center gap-2 rounded-full border border-os-hairline px-[18px] py-3 text-left font-os-mono text-xs tracking-[0.08em] whitespace-nowrap transition-colors duration-250 hover:border-white"
+            className="flex flex-1 items-center gap-2 rounded-full border border-os-hairline px-[18px] py-3 text-left font-os-mono text-xs tracking-[0.08em] whitespace-nowrap transition-colors duration-250 hover:border-os-bright"
           >
             <Plus aria-hidden className="size-3.5" /> NEW SESSION
           </button>
@@ -69,7 +69,7 @@ export function ChatSidebar(p: Props) {
               p.onCloseDesktop();
               p.onCloseDrawer();
             }}
-            className="flex size-[38px] shrink-0 items-center justify-center rounded-full border border-os-hairline text-os-grey-2 transition-colors hover:border-white hover:text-white"
+            className="flex size-[38px] shrink-0 items-center justify-center rounded-full border border-os-hairline text-os-grey-2 transition-colors hover:border-os-bright hover:text-os-bright"
           >
             <ChevronLeft className="size-4" />
           </button>
@@ -91,7 +91,7 @@ export function ChatSidebar(p: Props) {
                   onClick={pickAndClose(() => p.onOpen(s))}
                   className={cn(
                     "w-full truncate rounded-lg px-2.5 py-[9px] text-left text-[15px] transition-colors duration-200",
-                    active ? "bg-white/10 text-white" : "text-os-soft hover:bg-white/[0.06]",
+                    active ? "bg-os-bright/10 text-os-bright" : "text-os-soft hover:bg-os-bright/[0.06]",
                   )}
                 >
                   {s.title || "Untitled"}
@@ -112,7 +112,7 @@ export function ChatSidebar(p: Props) {
                   router.refresh();
                 });
             }}
-            className="w-full rounded-lg px-2.5 py-2 text-left font-os-mono text-[11px] tracking-[0.08em] text-os-grey-2 transition-colors duration-250 hover:text-white"
+            className="w-full rounded-lg px-2.5 py-2 text-left font-os-mono text-[11px] tracking-[0.08em] text-os-grey-2 transition-colors duration-250 hover:text-os-bright"
           >
             LOG OUT
           </button>

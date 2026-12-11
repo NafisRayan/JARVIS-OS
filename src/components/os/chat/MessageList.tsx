@@ -49,7 +49,7 @@ const md: Components = {
     </div>
   ),
   th: (props) => <th className="border-b border-os-hairline px-3 py-2 font-medium" {...dom(props)} />,
-  td: (props) => <td className="border-b border-white/10 px-3 py-2" {...dom(props)} />,
+  td: (props) => <td className="border-b border-os-bright/10 px-3 py-2" {...dom(props)} />,
 };
 
 function CopyButton({ text }: { text: string }) {
@@ -63,7 +63,7 @@ function CopyButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
-      className="hover:text-white hover:underline hover:underline-offset-[3px]"
+      className="hover:text-os-bright hover:underline hover:underline-offset-[3px]"
     >
       {copied ? "COPIED" : "COPY"}
     </button>
@@ -133,7 +133,7 @@ export function MessageList(p: Props) {
                       key={i}
                       className={cn(
                         "rounded-full px-2.5 pt-1 pb-[5px] font-os-mono text-[10px] tracking-[0.05em] whitespace-nowrap",
-                        c.running ? "bg-white text-os-ink" : "bg-os-tag text-os-soft",
+                        c.running ? "bg-os-bright text-os-ink" : "bg-os-tag text-os-soft",
                       )}
                     >
                       {c.label}
@@ -148,20 +148,20 @@ export function MessageList(p: Props) {
               </div>
               {quiz && (
                 <div className="mb-4 mt-4">
-                  <p className="mb-3 text-lg font-medium text-white">{quiz.title}</p>
+                  <p className="mb-3 text-lg font-medium text-os-bright">{quiz.title}</p>
                   <QuizPlayer quiz={quiz} variant="os" />
                 </div>
               )}
               {!p.streaming && text && (
                 <div className="flex flex-wrap gap-x-[26px] gap-y-2 pt-1.5 pb-[18px] font-os-mono text-[11px] tracking-[0.05em] text-os-soft">
                   <CopyButton text={text} />
-                  <button type="button" onClick={p.onRegenerate} className="hover:text-white hover:underline hover:underline-offset-[3px]">
+                  <button type="button" onClick={p.onRegenerate} className="hover:text-os-bright hover:underline hover:underline-offset-[3px]">
                     REGENERATE
                   </button>
                   <button
                     type="button"
                     onClick={() => p.onReadAloud(m)}
-                    className="hover:text-white hover:underline hover:underline-offset-[3px]"
+                    className="hover:text-os-bright hover:underline hover:underline-offset-[3px]"
                   >
                     READ ALOUD
                   </button>
@@ -180,7 +180,7 @@ export function MessageList(p: Props) {
                 <button
                   type="button"
                   onClick={() => p.onFollowup(f)}
-                  className="flex w-full items-center justify-between gap-4 border-b border-white/10 py-3 text-left text-base font-medium tracking-[-0.015em] transition-colors duration-250 hover:bg-white/[0.045] sm:text-[17px]"
+                  className="flex w-full items-center justify-between gap-4 border-b border-os-bright/10 py-3 text-left text-base font-medium tracking-[-0.015em] transition-colors duration-250 hover:bg-os-bright/[0.045] sm:text-[17px]"
                 >
                   {f}
                   <ArrowRight aria-hidden className="size-5 shrink-0 text-os-soft" />

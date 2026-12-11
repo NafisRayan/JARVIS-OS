@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-white outline-none transition-colors duration-250 ease-os focus:border-white disabled:opacity-40 sm:text-[15px]";
+  "w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none transition-colors duration-250 ease-os focus:border-os-bright disabled:opacity-40 sm:text-[15px]";
 
 export function Card({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
@@ -84,8 +84,8 @@ export function Pill({
       className={cn(
         pillBase,
         variant === "primary"
-          ? "bg-white font-semibold text-os-ink hover:scale-[1.04]"
-          : "border border-os-hairline text-os-soft hover:border-white hover:text-white",
+          ? "bg-os-bright font-semibold text-os-ink hover:scale-[1.04]"
+          : "border border-os-hairline text-os-soft hover:border-os-bright hover:text-os-bright",
         className,
       )}
     />
@@ -101,7 +101,7 @@ export function IconPill({ label, className, type = "button", ...props }: { labe
       title={label}
       {...props}
       className={cn(
-        "inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-os-hairline text-os-soft transition-colors duration-250 ease-os hover:border-white hover:text-white disabled:pointer-events-none disabled:opacity-40",
+        "inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-os-hairline text-os-soft transition-colors duration-250 ease-os hover:border-os-bright hover:text-os-bright disabled:pointer-events-none disabled:opacity-40",
         className,
       )}
     />

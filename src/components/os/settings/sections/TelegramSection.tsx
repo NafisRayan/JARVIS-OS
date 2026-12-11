@@ -13,7 +13,7 @@ export function TelegramSection({ configured }: { configured: boolean }) {
         . Conversations are stateless per message (long-term memories still apply).
       </Hint>
       <p className="mt-5 flex items-center gap-2 font-os-mono text-[11px] tracking-[0.05em] text-os-soft">
-        <span aria-hidden className={configured ? "size-2 rounded-full bg-white" : "size-2 rounded-full bg-os-grey"} />
+        <span aria-hidden className={configured ? "size-2 rounded-full bg-os-bright" : "size-2 rounded-full bg-os-grey"} />
         STATUS: {configured ? "CONFIGURED" : "NOT CONFIGURED (ENV VARS MISSING)"}
       </p>
     </Card>

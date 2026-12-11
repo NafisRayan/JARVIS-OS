@@ -113,7 +113,7 @@ export function AutomationsSection({ active }: { active: boolean }) {
       <ListBody state={state} loading={loading} retry={retry} noun="automations" empty="No automations yet.">
         {(rules) =>
           rules.map((r) => (
-            <li key={r.id} className="border-b border-white/[0.08] py-3 last:border-b-0">
+            <li key={r.id} className="border-b border-os-bright/[0.08] py-3 last:border-b-0">
               <p className={cn("text-[15px] font-medium break-words", !r.enabled && "text-os-grey-2")}>{r.name}</p>
               <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-1.5 text-sm text-os-soft">
                 <dt>
@@ -145,13 +145,13 @@ export function AutomationsSection({ active }: { active: boolean }) {
                       "Toggle failed",
                     )
                   }
-                  className="inline-flex min-h-10 items-center gap-2.5 rounded-full border border-os-hairline px-4 font-os-mono text-[11px] tracking-[0.06em] text-os-soft transition-colors duration-250 ease-os hover:border-white hover:text-white disabled:opacity-50"
+                  className="inline-flex min-h-10 items-center gap-2.5 rounded-full border border-os-hairline px-4 font-os-mono text-[11px] tracking-[0.06em] text-os-soft transition-colors duration-250 ease-os hover:border-os-bright hover:text-os-bright disabled:opacity-50"
                 >
                   <span
                     aria-hidden
                     className={cn(
                       "relative h-4 w-7 rounded-full transition-colors duration-250 ease-os",
-                      r.enabled ? "bg-white" : "bg-os-tag",
+                      r.enabled ? "bg-os-bright" : "bg-os-tag",
                     )}
                   >
                     <span

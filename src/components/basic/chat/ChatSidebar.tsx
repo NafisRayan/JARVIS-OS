@@ -1,0 +1,123 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { ChatSession } from "@/lib/chat-sessions";
+import { Icon } from "./icons";
+
+type Props = {
+  sessions: ChatSession[];
+  sidebarOpen: boolean;
+  railCollapsed: boolean;
+  onToggleRail: () => void;
+  onNewChat: () => void;
+  onOpenSession: (s: ChatSession) => void;
+  onClose: () => void;
+};
+
+/** History rail: new chat, recent sessions, links, logout. Fixed drawer on
+ * mobile, collapsible rail on desktop. */
+export function ChatSidebar({ sessions, sidebarOpen, railCollapsed, onToggleRail, onNewChat, onOpenSession, onClose }: Props) {
+  const router = useRouter();
+  return (
+    <nav
+      className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-background transition-all md:static md:translate-x-0 ${
+        railCollapsed ? "md:w-16" : "md:w-72"
+      } border-r border-border ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
+    >
+      <div className="flex h-14 items-center gap-1 px-3 pt-3">
+        <button
+          onClick={onToggleRail}
+          className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-hover md:flex"
+          title={railCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          <Icon.Panel className="h-5 w-5" />
+        </button>
+        {!railCollapsed && (
+          <span className="flex items-center gap-2 pl-1 text-lg font-medium text-foreground">
+            <Icon.Spark className="h-6 w-6 text-accent" />
+            JARVIS
+          </span>
+        )}
+      </div>
+      <button
+        onClick={onNewChat}
+        title="New chat"
+        className={`mx-3 mt-2 flex h-10 items-center gap-3 rounded-full border border-border px-4 text-sm font-medium text-foreground hover:bg-surface-hover ${
+          railCollapsed ? "md:mx-auto md:w-10 md:justify-center md:px-0" : ""
+        }`}
+      >
+        <Icon.Compose className="h-5 w-5 shrink-0" />
+        {!railCollapsed && "New chat"}
+      </button>
+      <div className={`mt-6 flex-1 overflow-y-auto px-3 ${railCollapsed ? "md:hidden" : ""}`}>
+        {sessions.length > 0 && (
+          <p className="mb-2 ml-3 text-sm font-medium text-muted">Recent</p>
+        )}
+        <ul>
+          {sessions.slice(0, 8).map((s) => (
+            <li key={s.title}>
+              <button
+                onClick={() => onOpenSession(s)}
+                className="mb-1 w-full truncate rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
+                title={s.title}
+              >
+                {s.title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className={`border-t border-border p-3 ${railCollapsed ? "md:px-2" : ""}`}>
+        <Link
+          href="/os"
+          className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
+            railCollapsed ? "md:justify-center" : ""
+          }`}
+          onClick={onClose}
+        >
+          <Icon.ArrowUpRight className="h-5 w-5 shrink-0 text-muted" />
+          {!railCollapsed && "OS UI"}
+        </Link>
+        <Link
+          href="/basic/data"
+          className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
+            railCollapsed ? "md:justify-center" : ""
+          }`}
+          onClick={onClose}
+        >
+          <Icon.Database className="h-5 w-5 shrink-0 text-muted" />
+          {!railCollapsed && "My data"}
+        </Link>
+        <Link
+          href="/basic/settings"
+          className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
+            railCollapsed ? "md:justify-center" : ""
+          }`}
+          onClick={onClose}
+        >
+          <Icon.Settings className="h-5 w-5 shrink-0 text-muted" />
+          {!railCollapsed && "Settings & help"}
+        </Link>
+        <button
+          onClick={() => {
+            // Navigate regardless: a network failure during logout must still
+            // return the user to the login screen.
+            void fetch("/api/auth/logout", { method: "POST" })
+              .catch(() => {})
+              .finally(() => {
+                router.replace("/login");
+                router.refresh();
+              });
+          }}
+          className={`flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm text-muted hover:bg-surface-hover hover:text-foreground ${
+            railCollapsed ? "md:justify-center" : ""
+          }`}
+        >
+          <Icon.Close className="h-5 w-5 shrink-0 text-muted" />
+          {!railCollapsed && "Logout"}
+        </button>
+      </div>
+    </nav>
+  );
+}
