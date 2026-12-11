@@ -25,10 +25,12 @@ type Props = {
   chat: OsChat;
   /** Extra bottom room when the floating pill nav sits over the composer. */
   clearNav: boolean;
+  /** Image attach is only offered when the model can actually see images. */
+  visionCapable: boolean;
 };
 
 /** Directive input, mode switch, image attach, mic, send/stop. */
-export function Composer({ chat, clearNav }: Props) {
+export function Composer({ chat, clearNav, visionCapable }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const { containerRef, indicatorRef } = useSlidingIndicator<HTMLDivElement, HTMLSpanElement>(chat.mode);
   const { voice } = chat;
@@ -111,23 +113,27 @@ export function Composer({ chat, clearNav }: Props) {
           })}
         </div>
 
-        <button type="button" onClick={() => fileRef.current?.click()} className={cn(pill, "p-2.5 sm:px-[18px] sm:py-[9px]")}>
-          <ImagePlus aria-hidden className="size-3.5" />
-          <span className="sr-only sm:not-sr-only">IMAGE</span>
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            // Reset only after the read finishes: resetting first invalidates
-            // the File handle in some Chromium builds (see DocumentsSection).
-            if (f) readAsDataUrl(f).then(chat.setImage).catch(() => {}).finally(() => { e.target.value = ""; });
-            else e.target.value = "";
-          }}
-        />
+        {visionCapable && (
+          <>
+            <button type="button" onClick={() => fileRef.current?.click()} className={cn(pill, "p-2.5 sm:px-[18px] sm:py-[9px]")}>
+              <ImagePlus aria-hidden className="size-3.5" />
+              <span className="sr-only sm:not-sr-only">IMAGE</span>
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                // Reset only after the read finishes: resetting first invalidates
+                // the File handle in some Chromium builds (see DocumentsSection).
+                if (f) readAsDataUrl(f).then(chat.setImage).catch(() => {}).finally(() => { e.target.value = ""; });
+                else e.target.value = "";
+              }}
+            />
+          </>
+        )}
 
         <span className="flex-1" />
 

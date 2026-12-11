@@ -14,7 +14,7 @@ import remarkGfm from "remark-gfm";
 import type { AgentMode } from "@/lib/jarvis-agent";
 import QuizPlayer, { type QuizData } from "@/components/basic/QuizPlayer";
 import { VOICE_OPTIONS } from "@/lib/voices";
-import { firstText, groupSessions, mergeHistory } from "@/lib/chat-sessions";
+import { firstText, groupSessions, isImagePart, mergeHistory } from "@/lib/chat-sessions";
 import type { ChatBootstrap } from "@/lib/bootstrap";
 
 
@@ -350,6 +350,9 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
   const { speak, stop: stopSpeech, muted, setSound, speaking } = useVoiceOut();
 
   const [history, setHistory] = useState<UIMessage[]>(bootstrap.messages);
+  // Latest transcript for the onError callback (registered with the hook below
+  // but firing later); synced in an effect after `messages` exists.
+  const messagesRef = useRef<UIMessage[]>([]);
 
   const chat = useChat({
     id: "jarvis",
@@ -369,10 +372,27 @@ export default function ChatClient({ bootstrap }: { bootstrap: ChatBootstrap }) 
     },
     onError: (e) => {
       setError(e.message);
+      // A provider that rejects image input leaves the attachment in the
+      // transcript — every later send would replay it into the same error
+      // ("image not supported" loop). Salvage: drop image parts so the next
+      // turn works. Gated on an image actually being present and matched
+      // narrowly ("unsupported" alone appears in unrelated provider errors):
+      // a false positive here would permanently strip attachments.
+      if (
+        /vision|image|multimodal/i.test(e.message) &&
+        messagesRef.current.some((m) => m.parts.some(isImagePart))
+      ) {
+        setMessages(messagesRef.current.map((m) => ({ ...m, parts: m.parts.filter((p) => !isImagePart(p)) })));
+      }
     },
   });
   const { messages, sendMessage, status: chatStatus, stop: stopChat, regenerate: regenerateChat, setMessages, clearError } =
     chat;
+
+  // Keep the ref in sync for callbacks registered above (onError salvage).
+  useEffect(() => {
+    messagesRef.current = messages;
+  });
 
   const streaming = chatStatus === "submitted" || chatStatus === "streaming";
 

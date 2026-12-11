@@ -14,13 +14,14 @@ type Props = {
   chat: OsChat;
   initialModel: string;
   storageError: boolean;
+  visionCapable: boolean;
   soundOn: boolean;
   onToggleSound: () => void;
   desktopSidebar: boolean;
   onDesktopSidebar: (open: boolean) => void;
 };
 
-export function ChatView({ chat, initialModel, storageError, soundOn, onToggleSound, desktopSidebar, onDesktopSidebar }: Props) {
+export function ChatView({ chat, initialModel, storageError, visionCapable, soundOn, onToggleSound, desktopSidebar, onDesktopSidebar }: Props) {
   const [model, setModel] = useState(initialModel);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [modelError, setModelError] = useState("");
@@ -85,7 +86,7 @@ export function ChatView({ chat, initialModel, storageError, soundOn, onToggleSo
           onReadAloud={chat.readAloud}
         />
 
-        <Composer chat={chat} clearNav={!desktopSidebar} />
+        <Composer chat={chat} clearNav={!desktopSidebar} visionCapable={visionCapable} />
       </div>
     </div>
   );

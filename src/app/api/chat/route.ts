@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
-import { createJarvisAgent, streamJarvisReply, type AgentMode } from "@/lib/jarvis-agent";
+import { createJarvisAgent, streamJarvisReply, stripImageParts, type AgentMode } from "@/lib/jarvis-agent";
 import { getSettings } from "@/lib/settings";
 import { clearChat, lastClearEpoch, saveChat } from "@/lib/chatStore";
 import { logUsage } from "@/lib/usage";
@@ -47,6 +47,11 @@ export async function POST(request: Request) {
   const messages = body.messages as UIMessage[];
   // Unknown/absent values fall back to chat so existing clients behave as before.
   const mode: AgentMode = body.mode === "research" ? "research" : "chat";
+  // A non-vision-capable model must never see an image part: providers reject
+  // the whole request, and the failed user message replays on every later
+  // turn (the "image not supported" error loop). Strip for the model; keep
+  // the originals for persistence so the user still sees their attachment.
+  const sendable = settings.visionCapable ? messages : stripImageParts(messages);
   const lastUserText = [...(messages.at(-1)?.parts ?? [])]
     .reverse()
     .find((p) => p.type === "text");
@@ -75,7 +80,7 @@ export async function POST(request: Request) {
   // the transcript.
   let result;
   try {
-    result = await streamJarvisReply(agent, messages);
+    result = await streamJarvisReply(agent, sendable);
   } catch (err) {
     return Response.json(
       { error: err instanceof Error ? err.message : "Invalid messages." },

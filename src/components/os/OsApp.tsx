@@ -99,6 +99,7 @@ export function OsApp({ bootstrap }: { bootstrap: ChatBootstrap }) {
             chat={chat}
             initialModel={bootstrap.model}
             storageError={bootstrap.storageError}
+            visionCapable={bootstrap.visionCapable}
             soundOn={soundOn}
             onToggleSound={toggleSound}
             desktopSidebar={desktopSidebar}

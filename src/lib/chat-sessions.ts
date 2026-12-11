@@ -20,6 +20,13 @@ export function firstText(m: UIMessage): string {
     .join(" ");
 }
 
+/** One predicate everywhere an image attachment is detected or removed —
+ * server-side stripping (non-vision models) and client-side error salvage
+ * must agree on what counts as an image, or they drift apart. */
+export function isImagePart(p: UIMessage["parts"][number]): boolean {
+  return p.type === "file" && p.mediaType?.startsWith("image/");
+}
+
 /** Splits a flat transcript into sessions, newest first. A session starts at
  * each user message; anything before the first user message is dropped. */
 export function groupSessions(all: UIMessage[]): ChatSession[] {
