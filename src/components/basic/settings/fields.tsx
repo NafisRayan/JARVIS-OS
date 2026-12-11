@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { useEffect } from "react";
 import { cn } from "@/lib/cn";
 import type { Dot } from "./sections/api";
 
@@ -60,6 +61,52 @@ export function TopicList<T extends { id: string; label: string; sub: string; do
           </span>
         </button>
       ))}
+    </>
+  );
+}
+
+/** Mobile topic drawer shared by the settings and data views. Escape closes
+ * it; `inert` keeps the offscreen drawer out of the a11y tree so its buttons
+ * can't take focus while hidden. Desktop uses the sticky sidebar instead. */
+export function TopicsDrawer<T extends { id: string; label: string; sub: string; dot?: Dot }>({
+  open,
+  onClose,
+  label,
+  topics,
+  active,
+  onPick,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** Accessible name for the nav landmark, e.g. "Settings topics". */
+  label: string;
+  topics: T[];
+  active: T["id"];
+  onPick: (id: T["id"]) => void;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  return (
+    <>
+      {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={onClose} />}
+      <nav
+        aria-label={label}
+        inert={!open}
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-background p-3 transition-transform md:hidden",
+          open ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <p className="mb-2 px-3 text-sm font-medium text-muted">Topics</p>
+        <TopicList topics={topics} active={active} onPick={onPick} />
+      </nav>
     </>
   );
 }

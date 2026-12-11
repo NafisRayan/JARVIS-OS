@@ -4,8 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Menu } from "lucide-react";
 import { VOICE_OPTIONS, DEFAULT_VOICE } from "@/lib/voices";
-import { cn } from "@/lib/cn";
-import { Pane, TopicList } from "./fields";
+import { Pane, TopicList, TopicsDrawer } from "./fields";
 import {
   loadDocs,
   loadPushPublicKey,
@@ -556,26 +555,17 @@ export default function SettingsView() {
         )}
       </div>
 
-      {drawerOpen && (
-        <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setDrawerOpen(false)} />
-      )}
-      <nav
-        aria-label="Settings topics"
-        className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-background p-3 transition-transform md:hidden",
-          drawerOpen ? "translate-x-0" : "-translate-x-full",
-        )}
-      >
-        <p className="mb-2 px-3 text-sm font-medium text-muted">Topics</p>
-        <TopicList
-          topics={topics}
-          active={topic}
-          onPick={(id) => {
-            setTopic(id);
-            setDrawerOpen(false);
-          }}
-        />
-      </nav>
+      <TopicsDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        label="Settings topics"
+        topics={topics}
+        active={topic}
+        onPick={(id) => {
+          setTopic(id);
+          setDrawerOpen(false);
+        }}
+      />
 
       <div className="mt-4 flex flex-col gap-5 md:mt-6 md:flex-row md:gap-8">
         {/* desktop sidebar */}
