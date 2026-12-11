@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { Card, Field, TextInput } from "../../settings/fields";
+import { Field, TextInput } from "../../settings/fields";
 import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Reminder } from "@/lib/data-api";
 import { Description, FlashLine, IconButton, ListBody, Meta, PrimaryButton, formClass, rowClass } from "../ui";
 
@@ -41,7 +41,8 @@ export function RemindersSection({ active }: { active: boolean }) {
   }
 
   return (
-    <Card title="Reminders">
+    <>
+      <h2 className="text-sm font-medium text-foreground">Reminders</h2>
       <Description>
         One-shot reminders — JARVIS pushes a notification and posts here when due (a per-minute scheduler is needed for
         precision; Vercel&apos;s free cron checks daily). You can also say &quot;remind me at 5pm to…&quot; in chat.
@@ -92,6 +93,6 @@ export function RemindersSection({ active }: { active: boolean }) {
         </div>
       </form>
       <FlashLine flash={flash} />
-    </Card>
+    </>
   );
 }

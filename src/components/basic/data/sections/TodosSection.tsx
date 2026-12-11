@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { Card, TextInput } from "../../settings/fields";
+import { TextInput } from "../../settings/fields";
 import { deleteInit, jsonBody, request, useAction, useList, type Todo } from "@/lib/data-api";
 import { FlashLine, IconButton, ListBody, PrimaryButton, formClass, rowClass } from "../ui";
 
@@ -34,7 +34,8 @@ export function TodosSection({ active }: { active: boolean }) {
   }
 
   return (
-    <Card title="To-dos">
+    <>
+      <h2 className="text-sm font-medium text-foreground">To-dos</h2>
       <ListBody state={state} loading={loading} retry={retry} noun="to-dos" empty="No to-dos yet — add one below or ask JARVIS in chat.">
         {(todos) =>
           todos.map((t) => (
@@ -89,6 +90,6 @@ export function TodosSection({ active }: { active: boolean }) {
         </PrimaryButton>
       </form>
       <FlashLine flash={flash} />
-    </Card>
+    </>
   );
 }

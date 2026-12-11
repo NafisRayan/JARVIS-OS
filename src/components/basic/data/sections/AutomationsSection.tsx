@@ -3,7 +3,7 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { Play, Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { Card, Field, TextInput } from "../../settings/fields";
+import { Field, TextInput } from "../../settings/fields";
 import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Automation, type AutomationRun } from "@/lib/data-api";
 import { Description, FlashLine, GhostButton, IconButton, ListBody, Meta, PrimaryButton, Tag, formClass, rowClass } from "../ui";
 
@@ -104,7 +104,8 @@ export function AutomationsSection({ active }: { active: boolean }) {
   }
 
   return (
-    <Card title="Automations">
+    <>
+      <h2 className="text-sm font-medium text-foreground">Automations</h2>
       <Description>
         IF-THEN rules the agent evaluates on every scheduler tick (at most hourly per rule) using its tools — e.g. WHEN
         &quot;an email from AWS arrived&quot; THEN &quot;add a todo to pay it&quot;. Trigger them anytime with Run now,
@@ -222,6 +223,6 @@ export function AutomationsSection({ active }: { active: boolean }) {
         </div>
       </section>
       <FlashLine flash={flash} />
-    </Card>
+    </>
   );
 }

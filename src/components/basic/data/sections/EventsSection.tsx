@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
-import { Card, Field, TextInput } from "../../settings/fields";
+import { Field, TextInput } from "../../settings/fields";
 import { deleteInit, formatDate, jsonBody, request, useAction, useList, type CalendarEvent } from "@/lib/data-api";
 import { Description, FlashLine, IconButton, ListBody, Meta, PrimaryButton, formClass, rowClass } from "../ui";
 
@@ -40,7 +40,8 @@ export function EventsSection({ active }: { active: boolean }) {
   }
 
   return (
-    <Card title="Events">
+    <>
+      <h2 className="text-sm font-medium text-foreground">Events</h2>
       <Description>Your calendar events (Google Calendar events appear via chat, not here).</Description>
       <ListBody state={state} loading={loading} retry={retry} noun="events" empty="No events yet.">
         {(events) =>
@@ -86,6 +87,6 @@ export function EventsSection({ active }: { active: boolean }) {
         </div>
       </form>
       <FlashLine flash={flash} />
-    </Card>
+    </>
   );
 }

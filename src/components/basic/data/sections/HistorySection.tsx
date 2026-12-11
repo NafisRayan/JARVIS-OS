@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Download, Search } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { Card, TextInput } from "../../settings/fields";
+import { TextInput } from "../../settings/fields";
 import { formatDate, request, type Flash, type HistoryHit } from "@/lib/data-api";
 import { Description, FlashLine, PrimaryButton, Tag, ghostLinkClass, listClass, rowClass } from "../ui";
 
@@ -35,7 +35,8 @@ export function HistorySection() {
   }
 
   return (
-    <Card title="Chat history">
+    <>
+      <h2 className="text-sm font-medium text-foreground">Chat history</h2>
       <Description>Search past conversations, or download everything as Markdown or JSON.</Description>
       <form onSubmit={(e) => void search(e)} className="flex gap-2">
         <TextInput
@@ -78,6 +79,6 @@ export function HistorySection() {
           ))}
         </ul>
       )}
-    </Card>
+    </>
   );
 }

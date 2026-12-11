@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import type { Dot, Topic, TopicId } from "./sections/api";
+import type { Dot } from "./sections/api";
 
 /** Shared control styles for the /basic settings skin. Mirrors the role of
  * os/settings/fields.tsx: one place defines the skin's field/button look so
@@ -27,8 +27,17 @@ export function StatusDotSlot({ dot }: { dot: Dot }) {
   );
 }
 
-/** The topic list, shared by the desktop sidebar and the mobile drawer. */
-export function TopicList({ topics, active, onPick }: { topics: Topic[]; active: TopicId; onPick: (id: TopicId) => void }) {
+/** The topic list, shared by the desktop sidebar and the mobile drawer.
+ * Generic so the data view reuses the exact same chrome with its own ids. */
+export function TopicList<T extends { id: string; label: string; sub: string; dot?: Dot }>({
+  topics,
+  active,
+  onPick,
+}: {
+  topics: T[];
+  active: T["id"];
+  onPick: (id: T["id"]) => void;
+}) {
   return (
     <>
       {topics.map((t) => (
@@ -41,7 +50,7 @@ export function TopicList({ topics, active, onPick }: { topics: Topic[]; active:
             active === t.id ? "bg-surface-hover text-foreground" : "text-muted hover:bg-surface-hover hover:text-foreground",
           )}
         >
-          <StatusDotSlot dot={t.dot} />
+          <StatusDotSlot dot={t.dot ?? null} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm">{t.label}</span>
             <span className="block truncate text-xs text-muted">{t.sub}</span>

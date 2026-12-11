@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { Card, TextInput } from "../../settings/fields";
+import { TextInput } from "../../settings/fields";
 import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Memory } from "@/lib/data-api";
 import { Description, FlashLine, IconButton, ListBody, PrimaryButton, Tag, formClass, rowClass } from "../ui";
 
@@ -34,7 +34,8 @@ export function MemoriesSection({ active }: { active: boolean }) {
   }
 
   return (
-    <Card title="JARVIS's memory">
+    <>
+      <h2 className="text-sm font-medium text-foreground">JARVIS&apos;s memory</h2>
       <Description>
         Facts JARVIS remembers about you across conversations. Forgotten memories stop influencing replies immediately.
       </Description>
@@ -88,6 +89,6 @@ export function MemoriesSection({ active }: { active: boolean }) {
         </PrimaryButton>
       </form>
       <FlashLine flash={flash} />
-    </Card>
+    </>
   );
 }

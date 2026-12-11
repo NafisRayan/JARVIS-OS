@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
-import { Card, Field, TextArea, TextInput } from "../../settings/fields";
+import { Field, TextArea, TextInput } from "../../settings/fields";
 import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Note } from "@/lib/data-api";
 import { FlashLine, IconButton, ListBody, Meta, PrimaryButton, formClass, rowClass } from "../ui";
 
@@ -32,7 +32,8 @@ export function NotesSection({ active }: { active: boolean }) {
   }
 
   return (
-    <Card title="Notes">
+    <>
+      <h2 className="text-sm font-medium text-foreground">Notes</h2>
       <ListBody state={state} loading={loading} retry={retry} noun="notes" empty="No notes yet.">
         {(notes) =>
           notes.map((n) => (
@@ -74,6 +75,6 @@ export function NotesSection({ active }: { active: boolean }) {
         </PrimaryButton>
       </form>
       <FlashLine flash={flash} />
-    </Card>
+    </>
   );
 }
