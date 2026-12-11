@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
+import type { UIMessage } from "ai";
 
 process.env.DATABASE_URL = "pglite:";
 
@@ -85,5 +86,44 @@ describe("createJarvisAgent", () => {
     const agent = await jarvisAgent.createJarvisAgent("hello");
     expect(agent.id).toBe("jarvis");
     await updateSettings({ toolCapable: true });
+  });
+});
+
+describe("stripImageParts (non-vision model guard)", () => {
+  const img = { type: "file" as const, mediaType: "image/png", url: "data:image/png;base64,AAAA" };
+
+  it("removes image parts, keeps everything else", () => {
+    const messages: UIMessage[] = [
+      { id: "u1", role: "user", parts: [{ type: "text", text: "what is this?" }, img] },
+      { id: "a1", role: "assistant", parts: [{ type: "text", text: "a reply" }] },
+    ];
+    const out = jarvisAgent.stripImageParts(messages);
+    expect(out[0].parts.some((p) => p.type === "file")).toBe(false);
+    expect(out[0].parts).toEqual([{ type: "text", text: "what is this?" }]);
+    expect(out[1].parts).toHaveLength(1);
+  });
+
+  it("leaves an explanatory placeholder when a message was image-only", () => {
+    // An empty user message would 400 at the provider — the turn must stay
+    // valid so the conversation keeps working after the attachment.
+    const messages: UIMessage[] = [{ id: "u1", role: "user", parts: [img] }];
+    const out = jarvisAgent.stripImageParts(messages);
+    expect(out[0].parts).toEqual([{ type: "text", text: "[image attachment omitted — this model cannot see images]" }]);
+  });
+
+  it("does not mutate the input messages", () => {
+    const messages: UIMessage[] = [{ id: "u1", role: "user", parts: [img] }];
+    jarvisAgent.stripImageParts(messages);
+    expect(messages[0].parts).toEqual([img]);
+  });
+
+  it("keeps non-image file parts (they don't trip vision limits)", () => {
+    const pdfPart = { type: "file" as const, mediaType: "application/pdf", url: "data:application/pdf;base64,AAAA" };
+    const messages: UIMessage[] = [
+      { id: "u1", role: "user", parts: [pdfPart, { type: "text", text: "summarize" }] },
+    ];
+    const out = jarvisAgent.stripImageParts(messages);
+    expect(out[0].parts).toHaveLength(2);
+    expect(out[0].parts.some((p) => p.type === "file")).toBe(true);
   });
 });

@@ -24,7 +24,12 @@ export async function GET() {
   });
 }
 
-const MAX_BACKUP_BYTES = 5_000_000;
+// 50 MB: backups now carry generated images (small SVG/PNG payloads), so a
+// heavy library can legitimately exceed the old 5 MB. Videos remain excluded
+// by design (see exportBackup) — but note Vercel's serverless request body
+// limit is ~4.5 MB regardless, so huge restores must go through the local
+// server or a direct DB path; don't expect this route to accept them there.
+const MAX_BACKUP_BYTES = 50_000_000;
 
 /** POST /api/backup — restore user data from a previously exported backup. */
 export async function POST(request: Request) {

@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { RotateCw } from "lucide-react";
 import { cn } from "@/lib/cn";
-import type { Flash, ListState } from "./api";
+import type { Flash, ListState } from "@/lib/data-api";
 
 const pillBase =
   "inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 font-os-mono text-[11px] tracking-[0.06em] whitespace-nowrap transition-[transform,background-color,border-color,color] duration-250 ease-os disabled:cursor-not-allowed disabled:opacity-50";
@@ -12,7 +12,7 @@ export function PrimaryButton({ className, type = "button", ...props }: Componen
     <button
       type={type}
       {...props}
-      className={cn(pillBase, "bg-white font-semibold text-os-ink enabled:hover:scale-105", className)}
+      className={cn(pillBase, "bg-os-bright font-semibold text-os-ink enabled:hover:scale-105", className)}
     />
   );
 }
@@ -23,12 +23,12 @@ export function GhostButton({ className, type = "button", ...props }: ComponentP
     <button
       type={type}
       {...props}
-      className={cn(pillBase, "border border-os-hairline text-os-soft enabled:hover:border-white enabled:hover:text-white", className)}
+      className={cn(pillBase, "border border-os-hairline text-os-soft enabled:hover:border-os-bright enabled:hover:text-os-bright", className)}
     />
   );
 }
 
-export const ghostLinkClass = cn(pillBase, "border border-os-hairline text-os-soft hover:border-white hover:text-white");
+export const ghostLinkClass = cn(pillBase, "border border-os-hairline text-os-soft hover:border-os-bright hover:text-os-bright");
 
 /** Round icon-only button; `label` becomes the accessible name. */
 export function IconButton({
@@ -44,7 +44,7 @@ export function IconButton({
       title={label}
       {...props}
       className={cn(
-        "flex size-10 shrink-0 items-center justify-center rounded-full text-os-grey-2 transition-colors duration-250 ease-os hover:bg-white/[0.08] hover:text-white disabled:opacity-40",
+        "flex size-10 shrink-0 items-center justify-center rounded-full text-os-grey-2 transition-colors duration-250 ease-os hover:bg-os-bright/[0.08] hover:text-os-bright disabled:opacity-40",
         className,
       )}
     >
@@ -59,7 +59,7 @@ export function TextArea({ className, ...props }: ComponentProps<"textarea">) {
     <textarea
       {...props}
       className={cn(
-        "block w-full resize-y rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-white outline-none transition-colors duration-250 ease-os focus:border-white disabled:opacity-40 sm:text-[15px]",
+        "block w-full resize-y rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none transition-colors duration-250 ease-os focus:border-os-bright disabled:opacity-40 sm:text-[15px]",
         className,
       )}
     />
@@ -110,7 +110,7 @@ export function FlashLine({ flash }: { flash: Flash }) {
         <button
           type="button"
           onClick={flash.undo}
-          className="rounded-full border border-os-hairline px-3 py-1 tracking-[0.08em] text-os-soft transition-colors duration-250 ease-os hover:border-white hover:text-white"
+          className="rounded-full border border-os-hairline px-3 py-1 tracking-[0.08em] text-os-soft transition-colors duration-250 ease-os hover:border-os-bright hover:text-os-bright"
         >
           UNDO
         </button>
@@ -125,7 +125,7 @@ export const formClass = "mt-5 border-t border-os-hairline pt-5";
 /** Scrollable item list inside a card. */
 export const listClass = "-mx-1 max-h-[360px] overflow-y-auto px-1 os-scrollbar";
 
-export const rowClass = "flex items-start gap-2 border-b border-white/[0.08] py-2 last:border-b-0";
+export const rowClass = "flex items-start gap-2 border-b border-os-bright/[0.08] py-2 last:border-b-0";
 
 /** Loading / error / empty states around a section's list. */
 export function ListBody<T>({

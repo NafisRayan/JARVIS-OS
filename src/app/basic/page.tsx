@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import ChatClient from "@/components/basic/ChatClient";
+import ChatView from "@/components/basic/chat/ChatView";
 import { loadChatBootstrap } from "@/lib/bootstrap";
 
 // Blocking dynamic route: transcript + settings are read from the DB at
@@ -8,5 +8,5 @@ export const instant = false;
 
 export default async function BasicPage() {
   await connection();
-  return <ChatClient bootstrap={await loadChatBootstrap()} />;
+  return <ChatView bootstrap={await loadChatBootstrap()} />;
 }

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Download, Search } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Card, TextInput } from "../settings/fields";
-import { formatDate, request, type Flash, type HistoryHit } from "./api";
+import { formatDate, request, type Flash, type HistoryHit } from "@/lib/data-api";
 import { Description, FlashLine, PrimaryButton, Tag, ghostLinkClass, listClass, rowClass } from "./ui";
 
 /** Search past conversations and export the full history. */

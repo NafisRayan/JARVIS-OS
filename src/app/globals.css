@@ -23,6 +23,12 @@
   --danger: #f87171;
   --warning: #fbbf24;
   --grad-brand: linear-gradient(135deg, #ff8ae0 0%, #ec4899 45%, #a855f7 100%);
+  /* Text sitting on brand gradients/solid accents — white, tokenized so it
+   * can't drift from the gradient definition. */
+  --on-brand: #ffffff;
+  /* Solid control knobs (voice FABs): white circle, near-black icon. */
+  --knob: #ffffff;
+  --on-knob: #000000;
   /* Decorative gradient (orbs, halos). Not safe for white text. */
   --grad-brand-deep: linear-gradient(135deg, #db2777 0%, #c026d3 50%, #7c3aed 100%); /* AA-safe under white text */
   --glow: 0 10px 40px -12px rgba(236, 72, 153, 0.5);
@@ -41,6 +47,9 @@
   --color-accent-deep: var(--accent-deep);
   --color-accent-soft: var(--accent-soft);
   --color-on-accent-soft: var(--on-accent-soft);
+  --color-on-brand: var(--on-brand);
+  --color-knob: var(--knob);
+  --color-on-knob: var(--on-knob);
   --color-link: var(--link);
   --color-success: var(--success);
   --color-danger: var(--danger);
@@ -80,6 +89,9 @@
   --color-os-grey-2: #a8a8a8;
   --color-os-soft: #d9d9d9;
   --color-os-ink: #0d0d0d;
+  /* Pure-white accents (primary pills, bright borders) — tokenized so the
+   * 100+ components using them follow one definition. */
+  --color-os-bright: #ffffff;
 
   --font-os-sans: -apple-system, "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
   --font-os-mono: var(--font-plex-mono), "Courier New", monospace;

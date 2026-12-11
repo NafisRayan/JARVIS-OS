@@ -16,6 +16,7 @@ import {
   listRecentEmails,
   readEmail,
   createDraft,
+  syncEmailHistory,
   isConnected,
 } from "@/lib/tools/gmail";
 import { getSettings } from "@/lib/settings";
@@ -133,7 +134,7 @@ export async function createJarvisTools() {
     }),
     search_documents: tool({
       description:
-        "Search the user's uploaded documents (PDFs, notes, references) for relevant passages. Use when the user asks about their documents or something likely covered by them.",
+        "Search the user's uploaded documents and indexed email (PDFs, notes, synced Gmail) for relevant passages. Use when the user asks about their documents, their email history (after syncing), or something likely covered by them.",
       inputSchema: z.object({
         query: z.string(),
         k: z.number().min(1).max(10).default(5),
@@ -205,6 +206,19 @@ export async function createJarvisTools() {
       execute: async ({ to, subject, body }) => {
         await requireGmail();
         return createDraft({ to, subject, body });
+      },
+    }),
+    sync_email_history: tool({
+      description:
+        "Index the user's recent Gmail into the searchable document store. Use once before searching emails, or when the user asks to sync/index their email. Emails already indexed are skipped.",
+      inputSchema: z.object({ count: z.number().min(10).max(200).default(100) }),
+      execute: async ({ count }) => {
+        await requireGmail();
+        try {
+          return await syncEmailHistory(count);
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : "Email sync failed" };
+        }
       },
     }),
     make_quiz: tool({
@@ -324,7 +338,7 @@ export async function createJarvisTools() {
       ? {
           run_code: tool({
             description:
-              "Execute JavaScript (Node.js) to compute, transform or analyze data. console.log output and the last expression are returned. Use only when the user asks for a calculation or code task.",
+              "Execute JavaScript (Node.js) to compute, transform or analyze data. console.log output and the last expression are returned. Limits: Node builtins only (no npm packages), 10 s timeout, capped output, no API keys/secrets in scope. Not a full sandbox — only run code you asked for. Use only when the user asks for a calculation or code task.",
             inputSchema: z.object({ code: z.string().describe("JavaScript source to run.") }),
             execute: async ({ code }) => {
               try {

@@ -22,6 +22,10 @@ export async function recordHookEvent(source: string, payload: unknown) {
     .insert(hookEvents)
     .values({ source, payload: payload as Record<string, unknown> })
     .returning();
+  // Webhook-triggered automation rules are dispatched by the hooks ROUTE via
+  // Next's post-response `after()` — not here: a bare fire-and-forget dies
+  // when a serverless function freezes after its response. The route owns
+  // the trigger so one run covers a whole multi-event payload.
   return row;
 }
 

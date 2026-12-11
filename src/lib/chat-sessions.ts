@@ -3,12 +3,76 @@ import type { UIMessage } from "ai";
 /** A run of messages starting at one user turn — what the history lists show. */
 export type ChatSession = { title: string; messages: UIMessage[] };
 
+/** Interactive quiz payload produced by the make_quiz tool; rendered by
+ * QuizPlayer in both chat UIs. Defined here so the extraction helper and the
+ * renderer share one shape. */
+export type QuizData = {
+  title: string;
+  questions: Array<{
+    question: string;
+    options: string[];
+    answerIndex: number;
+    explanation: string;
+  }>;
+};
+
+/** Pull the rendered quiz out of an assistant message: the make_quiz tool's
+ * output-available part carries `{ quiz }`. Returns null while the tool is
+ * running, when absent, or when the payload is malformed. */
+export function quizFromMessage(m: UIMessage): QuizData | null {
+  if (m.role !== "assistant") return null;
+  for (const p of m.parts) {
+    if (p.type !== "tool-make_quiz" || p.state !== "output-available") continue;
+    const output: unknown = p.output;
+    if (output !== null && typeof output === "object" && "quiz" in output) {
+      const quiz = validQuiz(output.quiz);
+      if (quiz) return quiz;
+    }
+  }
+  return null;
+}
+
+/** Structural guard for the quiz payload: every field QuizPlayer reads must
+ * be present and well-typed, so a malformed tool result can't crash the
+ * renderer mid-render. */
+function validQuiz(value: unknown): QuizData | null {
+  if (value === null || typeof value !== "object") return null;
+  const { title, questions } = value as Record<string, unknown>;
+  if (typeof title !== "string" || !Array.isArray(questions) || questions.length === 0) return null;
+  const checked: QuizData["questions"] = [];
+  for (const q of questions) {
+    if (q === null || typeof q !== "object") return null;
+    const { question, options, answerIndex, explanation } = q as Record<string, unknown>;
+    if (typeof question !== "string" || typeof explanation !== "string") return null;
+    if (!Array.isArray(options) || options.length === 0 || options.some((o) => typeof o !== "string")) return null;
+    if (typeof answerIndex !== "number" || !Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex >= options.length) return null;
+    checked.push({ question, options, answerIndex, explanation });
+  }
+  return { title, questions: checked };
+}
+
+/** Appends messages not yet in `history` (matched by id). Shared by the /os
+ * and /basic chat clients so finished exchanges land in the history lists in
+ * both UIs without double-inserting across reloads. */
+export function mergeHistory(history: UIMessage[], messages: UIMessage[]): UIMessage[] {
+  const known = new Set(history.map((m) => m.id));
+  const fresh = messages.filter((m) => !known.has(m.id));
+  return fresh.length ? [...history, ...fresh] : history;
+}
+
 /** Joined text of a message's text parts (tool/file parts are skipped). */
 export function firstText(m: UIMessage): string {
   return m.parts
     .filter((p): p is { type: "text"; text: string } => p.type === "text")
     .map((p) => p.text)
     .join(" ");
+}
+
+/** One predicate everywhere an image attachment is detected or removed —
+ * server-side stripping (non-vision models) and client-side error salvage
+ * must agree on what counts as an image, or they drift apart. */
+export function isImagePart(p: UIMessage["parts"][number]): boolean {
+  return p.type === "file" && p.mediaType?.startsWith("image/");
 }
 
 /** Splits a flat transcript into sessions, newest first. A session starts at

@@ -46,7 +46,7 @@ export function ToolsOverlay({ open, onClose, onPick }: Props) {
         type="button"
         onClick={onClose}
         aria-label="Close tools list"
-        className="fixed top-[max(16px,env(safe-area-inset-top))] right-4 z-10 flex size-11 items-center justify-center rounded-full bg-os-chrome text-white backdrop-blur-md transition-[background-color,scale] duration-200 ease-os hover:scale-105 hover:bg-os-chrome-hover sm:top-6 sm:right-6 sm:size-[52px]"
+        className="fixed top-[max(16px,env(safe-area-inset-top))] right-4 z-10 flex size-11 items-center justify-center rounded-full bg-os-chrome text-os-bright backdrop-blur-md transition-[background-color,scale] duration-200 ease-os hover:scale-105 hover:bg-os-chrome-hover sm:top-6 sm:right-6 sm:size-[52px]"
       >
         <X className="size-5" />
       </button>
@@ -63,7 +63,7 @@ export function ToolsOverlay({ open, onClose, onPick }: Props) {
           placeholder="SEARCH TOOLS"
           aria-label="Search tools"
           autoComplete="off"
-          className="w-full border-b border-os-hairline bg-transparent px-1 py-2.5 font-os-mono text-base tracking-[0.08em] text-white outline-none placeholder:text-os-grey focus:border-white sm:ml-auto sm:w-[280px] sm:text-[13px]"
+          className="w-full border-b border-os-hairline bg-transparent px-1 py-2.5 font-os-mono text-base tracking-[0.08em] text-os-bright outline-none placeholder:text-os-grey focus:border-os-bright sm:ml-auto sm:w-[280px] sm:text-[13px]"
         />
       </div>
 
@@ -79,7 +79,7 @@ export function ToolsOverlay({ open, onClose, onPick }: Props) {
                     type="button"
                     onClick={() => onPick(t)}
                     className={cn(
-                      "grid w-full grid-cols-[1fr_auto] gap-y-2.5 border-b border-white/10 py-3.5 text-left transition-colors duration-250 hover:bg-white/[0.045]",
+                      "grid w-full grid-cols-[1fr_auto] gap-y-2.5 border-b border-os-bright/10 py-3.5 text-left transition-colors duration-250 hover:bg-os-bright/[0.045]",
                       "md:grid-cols-[19.6%_21.5%_1fr_14%] md:items-center md:gap-y-0",
                     )}
                   >

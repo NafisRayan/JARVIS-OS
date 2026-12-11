@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 
 process.env.DATABASE_URL = "pglite:";
 
 const DDL = [
   `CREATE TABLE video_jobs (id SERIAL PRIMARY KEY, job_id TEXT NOT NULL, prompt TEXT NOT NULL, model TEXT NOT NULL DEFAULT '', seconds TEXT NOT NULL DEFAULT '', size TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
-  `CREATE TABLE generated_videos (id SERIAL PRIMARY KEY, prompt TEXT NOT NULL, model TEXT NOT NULL DEFAULT '', seconds TEXT NOT NULL DEFAULT '', mime TEXT NOT NULL DEFAULT 'video/mp4', data TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `CREATE TABLE generated_videos (id SERIAL PRIMARY KEY, prompt TEXT NOT NULL, model TEXT NOT NULL DEFAULT '', seconds TEXT NOT NULL DEFAULT '', mime TEXT NOT NULL DEFAULT 'video/mp4', data TEXT NOT NULL DEFAULT '', bytes BYTEA, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   `CREATE TABLE settings (id INTEGER PRIMARY KEY DEFAULT 1, base_url TEXT NOT NULL DEFAULT '', api_key TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', vision_capable BOOLEAN NOT NULL DEFAULT FALSE, tool_capable BOOLEAN NOT NULL DEFAULT TRUE, tts_voice TEXT NOT NULL DEFAULT '', stt_api_key TEXT NOT NULL DEFAULT '', code_execution BOOLEAN NOT NULL DEFAULT FALSE, rss_feeds TEXT NOT NULL DEFAULT '[]', location TEXT NOT NULL DEFAULT '', embeddings_model TEXT NOT NULL DEFAULT '', image_mode TEXT NOT NULL DEFAULT 'programmatic', image_model TEXT NOT NULL DEFAULT '', video_model TEXT NOT NULL DEFAULT 'vid-1', hook_secret TEXT NOT NULL DEFAULT '', vapid_public_key TEXT NOT NULL DEFAULT '', vapid_private_key TEXT NOT NULL DEFAULT '', disabled_skills TEXT NOT NULL DEFAULT '[]', updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
 ];
 
@@ -176,5 +176,52 @@ describe("download mime sanitization", () => {
       rows: Array<{ mime: string }>;
     };
     expect(res.rows[0].mime).toBe("video/webm");
+  });
+});
+
+describe("video storage", () => {
+  it("stores downloaded clips as raw bytes (no base64 text)", async () => {
+    await seedJob("jb");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown) => {
+        const url = String(input);
+        if (url.includes("/videos/jb/content")) {
+          return new Response("raw-clip-bytes", { status: 200, headers: { "content-type": "video/mp4" } });
+        }
+        return jobResponse("completed");
+      }),
+    );
+    const { checkPendingVideos, getVideo } = await import("@/lib/videogen");
+    await checkPendingVideos();
+    const { db } = await import("@/db");
+    const { generatedVideos } = await import("@/db/schema");
+    const rows = await db
+      .select({ bytes: generatedVideos.bytes, data: generatedVideos.data })
+      .from(generatedVideos)
+      .orderBy(desc(generatedVideos.id))
+      .limit(1);
+    expect(rows[0].bytes).not.toBeNull();
+    expect(rows[0].bytes!.toString()).toBe("raw-clip-bytes");
+    expect(rows[0].data).toBe(""); // no base64 text for new rows
+
+    // Serving path returns the same raw bytes.
+    const row = (await db.execute(sql`SELECT id FROM generated_videos ORDER BY id DESC LIMIT 1`)) as unknown as {
+      rows: Array<{ id: number }>;
+    };
+    const video = await getVideo(row.rows[0].id);
+    expect(video?.data.toString()).toBe("raw-clip-bytes");
+  });
+
+  it("serves legacy base64-text rows by decoding them", async () => {
+    const { getVideo } = await import("@/lib/videogen");
+    const { db } = await import("@/db");
+    const legacy = Buffer.from("LEGACY-CLIP").toString("base64");
+    const res = (await db.execute(
+      sql`INSERT INTO generated_videos (prompt, model, mime, data) VALUES ('p', 'm', 'video/mp4', ${legacy}) RETURNING id`,
+    )) as unknown as { rows: Array<{ id: number }> };
+    const video = await getVideo(res.rows[0].id);
+    expect(video?.data.toString()).toBe("LEGACY-CLIP");
+    expect(video?.mime).toBe("video/mp4");
   });
 });

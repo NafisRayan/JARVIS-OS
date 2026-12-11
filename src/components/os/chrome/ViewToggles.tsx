@@ -26,7 +26,7 @@ export function ViewToggles({ visible, listOpen, onShowGrid, onShowList }: Props
       <span
         aria-hidden
         className={cn(
-          "absolute top-0.5 left-0.5 size-11 rounded-full bg-white transition-transform duration-350 ease-os sm:top-[3px] sm:left-[3px] sm:size-[54px]",
+          "absolute top-0.5 left-0.5 size-11 rounded-full bg-os-bright transition-transform duration-350 ease-os sm:top-[3px] sm:left-[3px] sm:size-[54px]",
           listOpen && "translate-x-full",
         )}
       />
@@ -44,7 +44,7 @@ export function ViewToggles({ visible, listOpen, onShowGrid, onShowList }: Props
         onClick={onShowList}
         aria-pressed={listOpen}
         aria-label="List view"
-        className={cn(btn, listOpen ? "text-os-ink" : "text-os-grey hover:text-white")}
+        className={cn(btn, listOpen ? "text-os-ink" : "text-os-grey hover:text-os-bright")}
       >
         <List className="size-4 sm:size-5" />
       </button>

@@ -42,7 +42,7 @@ export function Clocks({ className }: { className?: string }) {
             c.dim && "text-os-grey",
           )}
         >
-          <span aria-hidden className={cn("size-[7px] rounded-full", c.dim ? "bg-os-grey" : "bg-white")} />
+          <span aria-hidden className={cn("size-[7px] rounded-full", c.dim ? "bg-os-grey" : "bg-os-bright")} />
           <span>{c.city}</span>
           <time className="font-semibold">
             {now ? time(c.tz, now) : "--:--"}

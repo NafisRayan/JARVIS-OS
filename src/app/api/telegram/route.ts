@@ -1,6 +1,53 @@
 import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
+import type { ModelMessage } from "ai";
 import { createJarvisAgent } from "@/lib/jarvis-agent";
 import { safeEqual } from "@/lib/auth";
+import { db } from "@/db";
+import { telegramSessions } from "@/db/schema";
+
+const TELEGRAM_HISTORY_LIMIT = 12;
+
+type TelegramHistoryEntry = { role: "user" | "assistant"; content: string };
+
+/** Load this chat's saved conversation history (last 12 turns).
+ * Degrades to no history when the table is missing (pre drizzle-kit push). */
+async function loadTelegramHistory(chatId: string): Promise<TelegramHistoryEntry[]> {
+  try {
+    const [session] = await db
+      .select()
+      .from(telegramSessions)
+      .where(eq(telegramSessions.chatId, chatId));
+    if (!session || !Array.isArray(session.history)) return [];
+    return session.history.filter(
+      (e): e is TelegramHistoryEntry =>
+        e !== null &&
+        typeof e === "object" &&
+        (e.role === "user" || e.role === "assistant") &&
+        typeof e.content === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** Persist the updated turn list, capped to the last 12 entries. Awaited (so
+ * the next message sees this reply) but never allowed to fail the webhook. */
+async function saveTelegramHistory(chatId: string, history: TelegramHistoryEntry[]) {
+  const capped = history.slice(-TELEGRAM_HISTORY_LIMIT);
+  const updatedAt = new Date();
+  try {
+    await db
+      .insert(telegramSessions)
+      .values({ chatId, history: capped, updatedAt })
+      .onConflictDoUpdate({
+        target: telegramSessions.chatId,
+        set: { history: capped, updatedAt },
+      });
+  } catch {
+    // Table missing or transient DB error — the reply still goes out.
+  }
+}
 
 function telegramSendUrl(): string | null {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -60,9 +107,25 @@ export async function POST(req: Request) {
   }
 
   try {
+    // Thread the saved prior turns into the model call as proper messages so
+    // the bot keeps per-chat context across messages.
+    const prior: ModelMessage[] = (await loadTelegramHistory(String(chatId)))
+      .slice(-TELEGRAM_HISTORY_LIMIT)
+      .map((e) => ({ role: e.role, content: e.content }));
+    const prompt: ModelMessage[] = [...prior, { role: "user", content: text }];
+
     const agent = await createJarvisAgent(text);
-    const result = await agent.generate({ prompt: text });
+    const result = await agent.generate({ prompt });
     const reply = result.text ?? "Sorry, I could not generate a reply.";
+
+    await saveTelegramHistory(String(chatId), [
+      ...prior.map((m) => ({
+        role: m.role as "user" | "assistant",
+        content: typeof m.content === "string" ? m.content : text,
+      })),
+      { role: "user" as const, content: text },
+      { role: "assistant" as const, content: reply },
+    ]);
 
     const url = telegramSendUrl();
     if (url) {

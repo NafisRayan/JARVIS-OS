@@ -232,7 +232,7 @@ export function ScheduledAgentsSection() {
             const busy = busyId === t.id;
             const editing = editingId === t.id;
             return (
-              <li key={t.id} className="border-b border-white/[0.08] px-4 py-3.5 last:border-b-0">
+              <li key={t.id} className="border-b border-os-bright/[0.08] px-4 py-3.5 last:border-b-0">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                   <div className="min-w-0 flex-1 basis-[200px]">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -261,7 +261,7 @@ export function ScheduledAgentsSection() {
                       label={editing ? `Close editor for ${t.name}` : `Edit ${t.name}`}
                       onClick={() => (editing ? setEditingId(null) : startEdit(t))}
                       aria-expanded={editing}
-                      className={cn(editing && "border-white text-white")}
+                      className={cn(editing && "border-os-bright text-os-bright")}
                     >
                       {editing ? <X aria-hidden className="size-4" /> : <Pencil aria-hidden className="size-4" />}
                     </IconPill>
@@ -271,7 +271,7 @@ export function ScheduledAgentsSection() {
                   </div>
                 </div>
                 {editing && (
-                  <div className="mt-4 border-t border-white/[0.08] pt-4">
+                  <div className="mt-4 border-t border-os-bright/[0.08] pt-4">
                     <Field label="Cron (5 fields, UTC)">
                       <TextInput value={editCron} onChange={(e) => setEditCron(e.target.value)} className="font-os-mono" spellCheck={false} />
                     </Field>

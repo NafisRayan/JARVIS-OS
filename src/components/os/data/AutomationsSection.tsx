@@ -1,21 +1,74 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { Play, Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Card, Field, TextInput } from "../settings/fields";
-import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Automation } from "./api";
-import { Description, FlashLine, GhostButton, IconButton, ListBody, Meta, PrimaryButton, Tag, formClass } from "./ui";
+import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Automation, type AutomationRun } from "@/lib/data-api";
+import { Description, FlashLine, GhostButton, IconButton, ListBody, Meta, PrimaryButton, Tag, formClass, rowClass } from "./ui";
 
 type RunResult = { ok?: boolean; result?: string; id: number };
 
+/** Per-rule webhook source: local draft, saved through the rule's PATCH on
+ * blur / Enter when it actually changed. */
+function TriggerSourceInput({
+  initial,
+  disabled,
+  onSave,
+}: {
+  initial: string | null;
+  disabled: boolean;
+  onSave: (value: string, initial: string | null) => Promise<void>;
+}) {
+  const [value, setValue] = useState(initial ?? "");
+  const save = () => {
+    if (value.trim().toLowerCase() === (initial ?? "")) return;
+    void onSave(value, initial);
+  };
+  return (
+    <TextInput
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+      placeholder="webhook source, e.g. github"
+      aria-label="Webhook trigger source"
+      disabled={disabled}
+      className="min-h-0 border-0 bg-transparent px-0 py-0 text-sm focus:border-0"
+    />
+  );
+}
+
 export function AutomationsSection({ active }: { active: boolean }) {
   const { state, loading, reload, retry } = useList<Automation>("/api/data/automations", "rules", active);
-  const { busy, flash, setFlash, run } = useAction(reload);
+  const {
+    state: runState,
+    loading: runsLoading,
+    reload: reloadRuns,
+    retry: retryRuns,
+  } = useList<AutomationRun>("/api/data/automations/runs", "runs", active);
+  // Mutations refresh the rules and the run history they append to.
+  const reloadAll = useCallback(
+    () => Promise.all([reload(), reloadRuns()]).then(([rules, runs]) => rules && runs),
+    [reload, reloadRuns],
+  );
+  const { busy, flash, setFlash, run } = useAction(reloadAll);
   const [runningId, setRunningId] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [whenText, setWhenText] = useState("");
   const [thenText, setThenText] = useState("");
+
+  async function saveTriggerSource(ruleId: number, raw: string, initial: string | null) {
+    const next = raw.trim().toLowerCase().slice(0, 64);
+    if (next === (initial ?? "")) return;
+    await run(
+      request("/api/data/automations", jsonBody("PATCH", { id: ruleId, triggerSource: next })),
+      "Webhook source saved",
+      "Save failed",
+    );
+  }
 
   async function runNow(id: number) {
     setRunningId(id);
@@ -54,12 +107,13 @@ export function AutomationsSection({ active }: { active: boolean }) {
     <Card title="Automations">
       <Description>
         IF-THEN rules the agent evaluates on every scheduler tick (at most hourly per rule) using its tools — e.g. WHEN
-        &quot;an email from AWS arrived&quot; THEN &quot;add a todo to pay it&quot;. Trigger them anytime with Run now.
+        &quot;an email from AWS arrived&quot; THEN &quot;add a todo to pay it&quot;. Trigger them anytime with Run now,
+        or set a rule&apos;s HOOK source to fire it seconds after a matching webhook event arrives.
       </Description>
       <ListBody state={state} loading={loading} retry={retry} noun="automations" empty="No automations yet.">
         {(rules) =>
           rules.map((r) => (
-            <li key={r.id} className="border-b border-white/[0.08] py-3 last:border-b-0">
+            <li key={r.id} className="border-b border-os-bright/[0.08] py-3 last:border-b-0">
               <p className={cn("text-[15px] font-medium break-words", !r.enabled && "text-os-grey-2")}>{r.name}</p>
               <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-1.5 text-sm text-os-soft">
                 <dt>
@@ -71,6 +125,10 @@ export function AutomationsSection({ active }: { active: boolean }) {
                 </dt>
                 <dd className="break-words">{r.thenText}</dd>
               </dl>
+              <div className="mt-2 flex items-center gap-2.5">
+                <Tag>HOOK</Tag>
+                <TriggerSourceInput initial={r.triggerSource} disabled={busy} onSave={(v, init) => saveTriggerSource(r.id, v, init)} />
+              </div>
               {r.lastResult && <Meta>LAST: {r.lastResult.slice(0, 160)}</Meta>}
               {r.lastCheckedAt && <Meta>CHECKED {formatDate(r.lastCheckedAt).toUpperCase()}</Meta>}
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -87,13 +145,13 @@ export function AutomationsSection({ active }: { active: boolean }) {
                       "Toggle failed",
                     )
                   }
-                  className="inline-flex min-h-10 items-center gap-2.5 rounded-full border border-os-hairline px-4 font-os-mono text-[11px] tracking-[0.06em] text-os-soft transition-colors duration-250 ease-os hover:border-white hover:text-white disabled:opacity-50"
+                  className="inline-flex min-h-10 items-center gap-2.5 rounded-full border border-os-hairline px-4 font-os-mono text-[11px] tracking-[0.06em] text-os-soft transition-colors duration-250 ease-os hover:border-os-bright hover:text-os-bright disabled:opacity-50"
                 >
                   <span
                     aria-hidden
                     className={cn(
                       "relative h-4 w-7 rounded-full transition-colors duration-250 ease-os",
-                      r.enabled ? "bg-white" : "bg-os-tag",
+                      r.enabled ? "bg-os-bright" : "bg-os-tag",
                     )}
                   >
                     <span
@@ -142,6 +200,35 @@ export function AutomationsSection({ active }: { active: boolean }) {
           CREATE AUTOMATION
         </PrimaryButton>
       </form>
+
+      <section aria-label="Recent automation runs" className="mt-5 border-t border-os-hairline pt-5">
+        <h3 className="font-os-mono text-[11px] tracking-[0.06em] text-os-grey-2">RECENT RUNS</h3>
+        <div className="mt-3">
+          <ListBody state={runState} loading={runsLoading} retry={retryRuns} noun="runs" empty="No runs yet — runs appear here after a rule fires.">
+            {(runs) =>
+              runs.map((run) => (
+                <li key={run.id} className={rowClass}>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm">
+                      <span
+                        className={cn(
+                          "font-os-mono text-[11px] tracking-[0.05em]",
+                          run.ok ? "text-os-soft" : "text-os-grey-2",
+                        )}
+                      >
+                        {run.ok ? "OK" : "FAILED"}
+                      </span>{" "}
+                      <span className={cn("font-medium", !run.ok && "text-os-grey-2")}>{run.ruleName}</span>
+                    </p>
+                    {run.result && <Meta>{run.result.slice(0, 160)}</Meta>}
+                    <Meta>{formatDate(run.createdAt).toUpperCase()}</Meta>
+                  </div>
+                </li>
+              ))
+            }
+          </ListBody>
+        </div>
+      </section>
       <FlashLine flash={flash} />
     </Card>
   );

@@ -5,16 +5,9 @@ import { useChat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import type { AgentMode } from "@/lib/jarvis-agent";
 import type { ChatBootstrap } from "@/lib/bootstrap";
-import { firstText, groupSessions, type ChatSession } from "@/lib/chat-sessions";
+import { firstText, groupSessions, isImagePart, mergeHistory, type ChatSession } from "@/lib/chat-sessions";
 import { useVoiceOut } from "@/hooks/useVoiceOut";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
-
-/** Appends messages not yet in `history` (matched by id). */
-function mergeHistory(history: UIMessage[], messages: UIMessage[]): UIMessage[] {
-  const known = new Set(history.map((m) => m.id));
-  const fresh = messages.filter((m) => !known.has(m.id));
-  return fresh.length ? [...history, ...fresh] : history;
-}
 
 async function fetchFollowups(reply: string): Promise<string[]> {
   const res = await fetch("/api/followups", {
@@ -59,7 +52,21 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
         })
         .catch(() => {});
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => {
+      setError(e.message);
+      // A provider that rejects image input leaves the attachment in the
+      // transcript — every later send would replay it into the same error
+      // ("image not supported" loop). Salvage: drop image parts so the next
+      // turn works. Gated on an image actually being present and matched
+      // narrowly ("unsupported" alone appears in unrelated provider errors):
+      // a false positive here would permanently strip attachments.
+      if (
+        /vision|image|multimodal/i.test(e.message) &&
+        messagesRef.current.some((m) => m.parts.some(isImagePart))
+      ) {
+        setMessages(messagesRef.current.map((m) => ({ ...m, parts: m.parts.filter((p) => !isImagePart(p)) })));
+      }
+    },
   });
   const { messages, sendMessage, status, stop, regenerate, setMessages, clearError } = chat;
   const streaming = status === "submitted" || status === "streaming";
@@ -103,9 +110,12 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   // Voice transcripts send immediately with whatever image is attached.
   const imageRef = useRef(image);
   const sendRef = useRef(send);
+  // Latest transcript for callbacks registered before `messages` exists.
+  const messagesRef = useRef<UIMessage[]>([]);
   useEffect(() => {
     imageRef.current = image;
     sendRef.current = send;
+    messagesRef.current = messages;
   });
   const voice = useVoiceInput((text) => sendRef.current(text, imageRef.current), { cloudStt: bootstrap.cloudStt });
 

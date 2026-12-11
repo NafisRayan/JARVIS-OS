@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { Card, Field, TextInput } from "../settings/fields";
-import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Note } from "./api";
+import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Note } from "@/lib/data-api";
 import { FlashLine, IconButton, ListBody, Meta, PrimaryButton, TextArea, formClass, rowClass } from "./ui";
 
 export function NotesSection({ active }: { active: boolean }) {

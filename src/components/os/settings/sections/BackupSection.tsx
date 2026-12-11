@@ -8,7 +8,7 @@ import { JSON_HEADERS, readJson } from "./api";
 type RestoreBody = { restored?: Record<string, number>; error?: string };
 
 const pill =
-  "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-os-hairline px-4 font-os-mono text-[11px] tracking-[0.06em] text-os-soft transition-colors duration-250 ease-os hover:border-white hover:text-white";
+  "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-os-hairline px-4 font-os-mono text-[11px] tracking-[0.06em] text-os-soft transition-colors duration-250 ease-os hover:border-os-bright hover:text-os-bright";
 
 /** Export / import user data as JSON (secrets never included). */
 export function BackupSection() {
@@ -40,14 +40,15 @@ export function BackupSection() {
   return (
     <Card title="Backup & restore">
       <Hint>
-        Download your todos, notes, memories, events and display settings as JSON. Restoring replaces the current data
-        — secrets (API keys, tokens) are never included.
+        Download your todos, notes, memories, events, generated images and display settings as JSON. Restoring
+        replaces the current data — secrets (API keys, tokens) are never included, and videos/audio aren&apos;t either
+        (regenerate them; they exceed serverless upload limits).
       </Hint>
       <div className="mt-5 flex flex-wrap gap-2">
         <a href="/api/backup" download className={pill}>
           <Download aria-hidden className="size-3.5" /> DOWNLOAD BACKUP
         </a>
-        <label className={`${pill} has-[:disabled]:pointer-events-none has-[:disabled]:opacity-40 has-[:focus-visible]:border-white`}>
+        <label className={`${pill} has-[:disabled]:pointer-events-none has-[:disabled]:opacity-40 has-[:focus-visible]:border-os-bright`}>
           <Upload aria-hidden className="size-3.5" /> {busy ? "RESTORING…" : "RESTORE FROM FILE…"}
           <input
             type="file"

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Card, TextInput } from "../settings/fields";
-import { deleteInit, jsonBody, request, useAction, useList, type Todo } from "./api";
+import { deleteInit, jsonBody, request, useAction, useList, type Todo } from "@/lib/data-api";
 import { FlashLine, IconButton, ListBody, PrimaryButton, formClass, rowClass } from "./ui";
 
 export function TodosSection({ active }: { active: boolean }) {

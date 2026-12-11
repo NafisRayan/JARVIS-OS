@@ -9,10 +9,11 @@ const DDL = [
   `CREATE TABLE memories (id SERIAL PRIMARY KEY, content TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'agent', embedding JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   `CREATE TABLE events (id SERIAL PRIMARY KEY, title TEXT NOT NULL, start_at TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   `CREATE TABLE reminders (id SERIAL PRIMARY KEY, text TEXT NOT NULL, due_at TIMESTAMPTZ NOT NULL, fired BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `CREATE TABLE generated_images (id SERIAL PRIMARY KEY, prompt TEXT NOT NULL, mode TEXT NOT NULL, mime TEXT NOT NULL, data TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   `CREATE TABLE settings (id INTEGER PRIMARY KEY DEFAULT 1, base_url TEXT NOT NULL DEFAULT '', api_key TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', vision_capable BOOLEAN NOT NULL DEFAULT FALSE, tool_capable BOOLEAN NOT NULL DEFAULT TRUE, tts_voice TEXT NOT NULL DEFAULT '', stt_api_key TEXT NOT NULL DEFAULT '', code_execution BOOLEAN NOT NULL DEFAULT FALSE, rss_feeds TEXT NOT NULL DEFAULT '[]', location TEXT NOT NULL DEFAULT '', embeddings_model TEXT NOT NULL DEFAULT '', image_mode TEXT NOT NULL DEFAULT 'programmatic', image_model TEXT NOT NULL DEFAULT '', video_model TEXT NOT NULL DEFAULT '', hook_secret TEXT NOT NULL DEFAULT '', vapid_public_key TEXT NOT NULL DEFAULT '', vapid_private_key TEXT NOT NULL DEFAULT '', disabled_skills TEXT NOT NULL DEFAULT '[]', updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
 ];
 
-const TABLES = ["todos", "notes", "memories", "events", "reminders"];
+const TABLES = ["todos", "notes", "memories", "events", "reminders", "generated_images"];
 
 const GOOD_BACKUP = {
   version: 1 as const,
@@ -97,5 +98,93 @@ describe("backup round-trip", () => {
     const out = await backup.exportBackup();
     expect(out.todos).toEqual([]);
     expect(out.reminders).toEqual([]);
+  });
+
+  it("exports generated images verbatim", async () => {
+    const { db } = await import("@/db");
+    const { generatedImages } = await import("@/db/schema");
+    await db.insert(generatedImages).values([
+      {
+        prompt: "arc reactor blueprint",
+        mode: "programmatic",
+        mime: "image/svg+xml",
+        data: "<svg>blueprint</svg>",
+        createdAt: new Date("2030-03-01T12:00:00Z"),
+      },
+      {
+        prompt: "suit up",
+        mode: "model",
+        mime: "image/png",
+        data: "c3VpdA==",
+        createdAt: new Date("2030-03-02T08:30:00Z"),
+      },
+    ]);
+    const out = await backup.exportBackup();
+    expect(out.images).toEqual([
+      {
+        prompt: "arc reactor blueprint",
+        mode: "programmatic",
+        mime: "image/svg+xml",
+        data: "<svg>blueprint</svg>",
+        createdAt: "2030-03-01T12:00:00.000Z",
+      },
+      {
+        prompt: "suit up",
+        mode: "model",
+        mime: "image/png",
+        data: "c3VpdA==",
+        createdAt: "2030-03-02T08:30:00.000Z",
+      },
+    ]);
+  });
+
+  it("restores generated images (wipes old rows, round-trips fields)", async () => {
+    const { db } = await import("@/db");
+    const { generatedImages } = await import("@/db/schema");
+    await db.insert(generatedImages).values({ prompt: "stale", mode: "model", mime: "image/png", data: "old" });
+    const { counts } = await backup.importBackup({
+      ...GOOD_BACKUP,
+      images: [
+        { prompt: "repulsor", mode: "model", mime: "image/png", data: "cmVwdWxzb3I=", createdAt: "2030-04-01T09:00:00Z" },
+        { prompt: "hud", mode: "programmatic", mime: "image/svg+xml", data: "<svg>hud</svg>" },
+      ],
+    });
+    expect(counts.todos).toBe(1); // import itself completed
+    const rows = await db.select().from(generatedImages).orderBy(generatedImages.id);
+    expect(rows).toHaveLength(2); // "stale" wiped, both backup rows inserted
+    expect(rows[0]).toMatchObject({ prompt: "repulsor", mode: "model", mime: "image/png", data: "cmVwdWxzb3I=" });
+    expect(rows[0].createdAt.toISOString()).toBe("2030-04-01T09:00:00.000Z");
+    expect(rows[1]).toMatchObject({ prompt: "hud", mode: "programmatic", mime: "image/svg+xml", data: "<svg>hud</svg>" });
+  });
+
+  it("rejects an image entry with an unknown mode before wiping existing images", async () => {
+    const { db } = await import("@/db");
+    const { generatedImages } = await import("@/db/schema");
+    await db
+      .insert(generatedImages)
+      .values({ prompt: "keep me", mode: "programmatic", mime: "image/svg+xml", data: "<svg>keep</svg>" });
+    await expect(
+      backup.importBackup({
+        ...GOOD_BACKUP,
+        images: [{ prompt: "x", mode: "hologram", mime: "image/png", data: "zz" } as never],
+      }),
+    ).rejects.toThrow(/malformed/);
+    // validate-before-wipe: the original image must survive the failed restore
+    const rows = await db.select().from(generatedImages);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].prompt).toBe("keep me");
+  });
+
+  it("legacy backup without an images field imports fine and leaves images untouched", async () => {
+    const { db } = await import("@/db");
+    const { generatedImages } = await import("@/db/schema");
+    await db
+      .insert(generatedImages)
+      .values({ prompt: "survivor", mode: "model", mime: "image/png", data: "c3VydA==" });
+    await backup.importBackup(GOOD_BACKUP); // no images field
+    const rows = await db.select().from(generatedImages);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].prompt).toBe("survivor");
+    expect((await backup.exportBackup()).todos).toEqual([{ text: "Water the plants", done: false }]);
   });
 });

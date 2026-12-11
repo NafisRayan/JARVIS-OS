@@ -8,11 +8,31 @@ import {
 } from "ai";
 import { getChatModel } from "@/lib/ai";
 import { createJarvisTools } from "@/lib/chat-tools";
+import { isImagePart } from "@/lib/chat-sessions";
 import { buildSystemPrompt, buildResearchPrompt } from "@/lib/agent/prompt";
 import { recentMemories } from "@/lib/tools/memory";
 import { getSettings } from "@/lib/settings";
 
 export type AgentMode = "chat" | "research";
+
+const IMAGE_OMITTED_NOTE = "[image attachment omitted — this model cannot see images]";
+
+/** Replace image `file` parts with a text note so the model knows an image
+ * was attached but cannot see it. Sent to a NON-vision-capable model: the
+ * provider would otherwise reject the whole request, and the failed user
+ * message (still carrying the image) replays on every later turn — the
+ * "image not supported" error loop. Non-image file parts (e.g. future PDF
+ * uploads) are untouched — they don't trip vision limits. Pure. */
+export function stripImageParts(messages: UIMessage[]): UIMessage[] {
+  return messages.map((m) => {
+    if (!m.parts.some(isImagePart)) return m;
+    const parts = m.parts.filter((p) => !isImagePart(p));
+    if (!parts.length) {
+      return { ...m, parts: [{ type: "text" as const, text: IMAGE_OMITTED_NOTE }] };
+    }
+    return { ...m, parts };
+  });
+}
 
 /** Per-step tool choice for quiz-intent requests: force `make_quiz` until a
  * step has actually called it, then release the loop. Exported for tests. */

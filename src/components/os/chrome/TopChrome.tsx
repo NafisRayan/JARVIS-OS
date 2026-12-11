@@ -50,14 +50,14 @@ export function TopChrome({ visible, soundOn, onToggleSound, onTalk }: Props) {
 
       <a
         href="#/data"
-        className="shrink-0 rounded-full border border-white/30 px-5 py-3 font-os-mono text-[13px] font-semibold tracking-[0.08em] text-white transition-colors duration-250 ease-os hover:border-white/70 sm:px-6 sm:py-3.5 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[15px]"
+        className="shrink-0 rounded-full border border-os-bright/30 px-5 py-3 font-os-mono text-[13px] font-semibold tracking-[0.08em] text-os-bright transition-colors duration-250 ease-os hover:border-os-bright/70 sm:px-6 sm:py-3.5 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[15px]"
       >
         DATA
       </a>
       <button
         type="button"
         onClick={onTalk}
-        className="ml-auto shrink-0 rounded-full bg-white px-5 py-3 text-sm font-medium tracking-[-0.01em] text-os-ink transition-transform duration-250 ease-os hover:scale-105 sm:px-6 sm:py-3.5 sm:text-[15px] lg:ml-0 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[17px]"
+        className="ml-auto shrink-0 rounded-full bg-os-bright px-5 py-3 text-sm font-medium tracking-[-0.01em] text-os-ink transition-transform duration-250 ease-os hover:scale-105 sm:px-6 sm:py-3.5 sm:text-[15px] lg:ml-0 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[17px]"
       >
         Let&apos;s Talk
       </button>

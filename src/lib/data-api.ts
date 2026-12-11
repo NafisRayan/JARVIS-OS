@@ -12,9 +12,18 @@ export type Automation = {
   name: string;
   whenText: string;
   thenText: string;
+  triggerSource: string | null;
   enabled: boolean;
   lastCheckedAt: string | null;
   lastResult: string;
+};
+export type AutomationRun = {
+  id: number;
+  ruleId: number;
+  ruleName: string;
+  ok: boolean;
+  result: string;
+  createdAt: string;
 };
 export type HistoryHit = { id: number; role: string; content: string; createdAt: string };
 

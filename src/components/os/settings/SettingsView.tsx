@@ -117,8 +117,8 @@ function GroupNav({ active, onJump, variant }: { active: string; onJump: (id: st
               ? "rounded-full border px-3.5 py-1.5 text-left font-os-mono text-[10px] tracking-[0.1em] transition-colors duration-250 ease-os"
               : "w-full rounded-xl px-3 py-2.5 text-left font-os-mono text-[11px] tracking-[0.1em] transition-colors duration-250 ease-os",
             active === g.id
-              ? "border-white bg-white text-os-ink"
-              : "border-transparent text-os-grey hover:border-white/40 hover:text-white",
+              ? "border-os-bright bg-os-bright text-os-ink"
+              : "border-transparent text-os-grey hover:border-os-bright/40 hover:text-os-bright",
           )}
         >
           {g.label}
@@ -289,7 +289,7 @@ export function SettingsView({ active }: { active: boolean }) {
   const q = modelQuery.trim().toLowerCase();
   const filteredModels = models?.filter((m) => !q || m.toLowerCase().includes(q)) ?? [];
   const link =
-    "flex items-center gap-1.5 rounded-full border border-os-hairline px-4 py-2 font-os-mono text-[11px] tracking-[0.08em] text-os-soft transition-colors hover:border-white hover:text-white";
+    "flex items-center gap-1.5 rounded-full border border-os-hairline px-4 py-2 font-os-mono text-[11px] tracking-[0.08em] text-os-soft transition-colors hover:border-os-bright hover:text-os-bright";
 
   return (
     <div
@@ -319,7 +319,7 @@ export function SettingsView({ active }: { active: boolean }) {
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Show settings sections"
-            className="flex size-10 items-center justify-center rounded-full bg-os-chrome text-white backdrop-blur-md transition-colors hover:bg-os-chrome-hover lg:hidden"
+            className="flex size-10 items-center justify-center rounded-full bg-os-chrome text-os-bright backdrop-blur-md transition-colors hover:bg-os-chrome-hover lg:hidden"
           >
             <Menu className="size-[18px]" />
           </button>
@@ -347,7 +347,7 @@ export function SettingsView({ active }: { active: boolean }) {
               <button
                 type="button"
                 onClick={() => setLoad({ state: "idle" })}
-                className="text-white underline underline-offset-[3px] hover:text-os-soft"
+                className="text-os-bright underline underline-offset-[3px] hover:text-os-soft"
               >
                 RETRY
               </button>
@@ -391,7 +391,7 @@ export function SettingsView({ active }: { active: boolean }) {
                 type="button"
                 onClick={() => void fetchModels()}
                 disabled={fetching}
-                className="rounded-full bg-white px-4 py-[9px] font-os-mono text-[11px] font-semibold tracking-[0.04em] text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-105 disabled:opacity-50"
+                className="rounded-full bg-os-bright px-4 py-[9px] font-os-mono text-[11px] font-semibold tracking-[0.04em] text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-105 disabled:opacity-50"
               >
                 {fetching ? "FETCHING…" : "FETCH /MODELS"}
               </button>
@@ -411,8 +411,8 @@ export function SettingsView({ active }: { active: boolean }) {
                       type="button"
                       onClick={() => void pickModel(m)}
                       className={cn(
-                        "border-b border-white/[0.08] px-4 py-2.5 text-left font-os-mono text-xs break-all transition-colors",
-                        m === form.model ? "bg-white/10 text-white" : "text-os-soft hover:bg-white/[0.06] hover:text-white",
+                        "border-b border-os-bright/[0.08] px-4 py-2.5 text-left font-os-mono text-xs break-all transition-colors",
+                        m === form.model ? "bg-os-bright/10 text-os-bright" : "text-os-soft hover:bg-os-bright/[0.06] hover:text-os-bright",
                       )}
                     >
                       {m}
