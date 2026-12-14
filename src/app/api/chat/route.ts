@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
 import { createJarvisAgent, streamJarvisReply, stripImageParts, type AgentMode } from "@/lib/jarvis-agent";
-import { getSettings } from "@/lib/settings";
+import { getActiveProvider, isProviderConfigured, PROVIDER_NOT_CONFIGURED } from "@/lib/providers";
 import { clearChat, lastClearEpoch, saveChat } from "@/lib/chatStore";
 import { logUsage } from "@/lib/usage";
 
@@ -34,12 +34,12 @@ export async function POST(request: Request) {
   }
   const body = parsed.data;
 
-  const settings = await getSettings();
-  if (!settings.baseUrl || !settings.apiKey || !settings.model) {
-    return Response.json(
-      { error: "AI provider is not configured. Open Settings and add a base URL, API key and model." },
-      { status: 400 },
-    );
+  // Resolved once per request: the image stripping below, the agent's tools
+  // and the usage log all follow the same profile even if the owner switches
+  // providers mid-conversation.
+  const provider = await getActiveProvider();
+  if (!isProviderConfigured(provider)) {
+    return Response.json({ error: PROVIDER_NOT_CONFIGURED }, { status: 400 });
   }
 
   // The zod parse validated the wire shape; the SDK's richer message type is
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   // the whole request, and the failed user message replays on every later
   // turn (the "image not supported" error loop). Strip for the model; keep
   // the originals for persistence so the user still sees their attachment.
-  const sendable = settings.visionCapable ? messages : stripImageParts(messages);
+  const sendable = provider.visionCapable ? messages : stripImageParts(messages);
   const lastUserText = [...(messages.at(-1)?.parts ?? [])]
     .reverse()
     .find((p) => p.type === "text");
@@ -61,6 +61,7 @@ export async function POST(request: Request) {
     agent = await createJarvisAgent(
       typeof lastUserText?.text === "string" ? lastUserText.text : undefined,
       mode,
+      provider,
     );
   } catch (err) {
     return Response.json(
@@ -132,7 +133,7 @@ export async function POST(request: Request) {
           const usage = await result.totalUsage;
           await logUsage({
             route: "chat",
-            model: settings.model,
+            model: provider.model,
             promptTokens: usage.inputTokens ?? 0,
             completionTokens: usage.outputTokens ?? 0,
             durationMs: Date.now() - startedAt,

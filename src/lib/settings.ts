@@ -21,6 +21,8 @@ export type Settings = {
   vapidPrivateKey: string;
   disabledSkills: string;
   rssFeeds: string[];
+  /** providers.id of the active profile; null = first profile / legacy. */
+  activeProviderId: number | null;
 };
 
 /** Settings as sent to the browser: provider keys are replaced by "is set"
@@ -82,6 +84,7 @@ export async function getSettings(): Promise<Settings> {
         vapidPrivateKey: "",
         disabledSkills: "[]",
         rssFeeds: JSON.stringify(DEFAULT_FEEDS),
+        activeProviderId: null,
       },
     );
   }
@@ -109,6 +112,7 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   if (patch.vapidPrivateKey !== undefined) values.vapidPrivateKey = patch.vapidPrivateKey;
   if (patch.disabledSkills !== undefined) values.disabledSkills = patch.disabledSkills;
   if (patch.rssFeeds !== undefined) values.rssFeeds = JSON.stringify(patch.rssFeeds);
+  if (patch.activeProviderId !== undefined) values.activeProviderId = patch.activeProviderId;
   await db.update(settings).set(values).where(eq(settings.id, 1));
   return getSettings();
 }
@@ -132,6 +136,7 @@ type SettingsRowLike = {
   vapidPrivateKey: string;
   disabledSkills: string;
   rssFeeds: string;
+  activeProviderId?: number | null;
 };
 
 function toSettings(row: SettingsRowLike): Settings {
@@ -161,5 +166,6 @@ function toSettings(row: SettingsRowLike): Settings {
     vapidPrivateKey: row.vapidPrivateKey,
     disabledSkills: row.disabledSkills,
     rssFeeds: feeds,
+    activeProviderId: row.activeProviderId ?? null,
   };
 }

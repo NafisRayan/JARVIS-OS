@@ -1,11 +1,13 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { DEFAULT_VOICE, KNOWN_VOICES } from "@/lib/voices";
+import { PROVIDER_KINDS } from "@/lib/provider-presets";
 import {
   events,
   generatedImages,
   memories,
   notes,
+  providers,
   reminders,
   settings,
   todos,
@@ -29,6 +31,22 @@ export type Backup = {
     mime: string;
     data: string;
     createdAt?: string;
+  }>;
+  /** Provider profiles WITHOUT api keys; `active` marks the active one. */
+  providers?: Array<{
+    name: string;
+    kind: string;
+    baseUrl: string;
+    model: string;
+    embeddingsModel: string;
+    imageModel: string;
+    videoModel: string;
+    visionCapable: boolean;
+    toolCapable: boolean;
+    reasoningCapable: boolean;
+    contextWindow: number;
+    params: Record<string, unknown>;
+    active: boolean;
   }>;
   settings: {
     baseUrl: string;
@@ -83,6 +101,30 @@ export async function exportBackup(): Promise<Backup> {
   } catch {
     // table missing (pre-push deployment) — omit images from the backup
   }
+  // providers may not exist yet either (pre-push) — same degradation.
+  let providerList: Backup["providers"];
+  try {
+    const rows = await db.select().from(providers).orderBy(providers.id);
+    const activeId = rows.some((r) => r.id === s?.activeProviderId) ? s?.activeProviderId : rows[0]?.id;
+    // apiKey deliberately not copied into the backup: secrets stay server-side.
+    providerList = rows.map((r) => ({
+      name: r.name,
+      kind: r.kind,
+      baseUrl: r.baseUrl,
+      model: r.model,
+      embeddingsModel: r.embeddingsModel,
+      imageModel: r.imageModel,
+      videoModel: r.videoModel,
+      visionCapable: r.visionCapable,
+      toolCapable: r.toolCapable,
+      reasoningCapable: r.reasoningCapable,
+      contextWindow: r.contextWindow,
+      params: (r.params ?? {}) as Record<string, unknown>,
+      active: r.id === activeId,
+    }));
+  } catch {
+    // table missing (pre-push deployment) — omit providers from the backup
+  }
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
@@ -92,6 +134,7 @@ export async function exportBackup(): Promise<Backup> {
     events: eventRows.map((r) => ({ title: r.title, startAt: r.startAt, notes: r.notes })),
     reminders: reminderRows.map((r) => ({ text: r.text, dueAt: r.dueAt.toISOString() })),
     ...(images ? { images } : {}),
+    ...(providerList ? { providers: providerList } : {}),
     settings: s
       ? {
           baseUrl: s.baseUrl,
@@ -184,12 +227,24 @@ function validateBackup(backup: Backup) {
       isNonEmptyString(i.data) &&
       (i.mode === "programmatic" || i.mode === "model"),
   );
-  return { todos, notes, memories, events, reminders, images };
+  const providerRows = assertShape(
+    "providers",
+    assertBackupArray("providers", backup.providers),
+    (p) => isNonEmptyString(p.name) && typeof p.baseUrl === "string",
+  );
+  return { todos, notes, memories, events, reminders, images, providers: providerRows };
 }
 
 export async function importBackup(backup: Backup): Promise<{ counts: Record<string, number> }> {
   const { apiKey } = (await db.select().from(settings))[0] ?? { apiKey: "" };
   const valid = validateBackup(backup);
+  // Backups never carry provider keys: keep each stored key for the profile
+  // with the same name + base URL, so a restore doesn't log the owner out.
+  const storedKeys = new Map<string, string>();
+  if (Array.isArray(backup.providers)) {
+    for (const r of await db.select().from(providers)) storedKeys.set(JSON.stringify([r.name, r.baseUrl]), r.apiKey);
+  }
+  let activeProviderId: number | null | undefined;
 
   await db.transaction(async (tx) => {
     await tx.delete(todos);
@@ -250,6 +305,43 @@ export async function importBackup(backup: Backup): Promise<{ counts: Record<str
           })),
         );
       }
+    }
+    // Only when the backup carries profiles — legacy backups keep the table.
+    if (Array.isArray(backup.providers)) {
+      await tx.delete(providers);
+      activeProviderId = null;
+      for (const p of valid.providers) {
+        const kind = PROVIDER_KINDS.find((k) => k === p.kind) ?? "other";
+        const baseUrl = (p.baseUrl as string).replace(/\/+$/, "");
+        const [row] = await tx
+          .insert(providers)
+          .values({
+            name: p.name as string,
+            kind,
+            baseUrl,
+            apiKey: storedKeys.get(JSON.stringify([p.name, baseUrl])) ?? "",
+            model: typeof p.model === "string" ? p.model : "",
+            embeddingsModel: typeof p.embeddingsModel === "string" ? p.embeddingsModel : "",
+            imageModel: typeof p.imageModel === "string" ? p.imageModel : "",
+            videoModel: typeof p.videoModel === "string" ? p.videoModel : "",
+            visionCapable: p.visionCapable === true,
+            toolCapable: p.toolCapable !== false,
+            reasoningCapable: p.reasoningCapable === true,
+            contextWindow:
+              typeof p.contextWindow === "number" && Number.isInteger(p.contextWindow) && p.contextWindow > 0
+                ? p.contextWindow
+                : 8192,
+            params:
+              p.params && typeof p.params === "object" && !Array.isArray(p.params)
+                ? (p.params as Record<string, unknown>)
+                : {},
+          })
+          .returning({ id: providers.id });
+        if (p.active === true) activeProviderId = row.id;
+      }
+    }
+    if (activeProviderId !== undefined) {
+      await tx.update(settings).set({ activeProviderId }).where(eq(settings.id, 1));
     }
     if (backup.settings) {
       const s = backup.settings;

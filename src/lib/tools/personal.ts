@@ -3,7 +3,7 @@ import { embed, embedMany, cosineSimilarity } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { db } from "@/db";
 import { notes, todos, events } from "@/db/schema";
-import { getSettings } from "@/lib/settings";
+import { getActiveProvider } from "@/lib/providers";
 
 export async function addNote(input: { title: string; body?: string }): Promise<string> {
   const [row] = await db
@@ -29,11 +29,11 @@ export async function searchNotes(query?: string): Promise<string> {
   // serve /embeddings, e.g. Groq/OpenRouter).
   if (query && rows.length > 1) {
     try {
-      const settings = await getSettings();
+      const active = await getActiveProvider();
       const provider = createOpenAICompatible({
         name: "provider",
-        baseURL: settings.baseUrl,
-        apiKey: settings.apiKey,
+        baseURL: active.baseUrl,
+        apiKey: active.apiKey,
       });
       const embeddingModel = provider.textEmbeddingModel("text-embedding-3-small");
       // Bounded: notes search is optional sugar — a hung embeddings endpoint

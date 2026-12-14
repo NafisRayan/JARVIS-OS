@@ -13,6 +13,7 @@ import { DocumentsSection } from "./sections/DocumentsSection";
 import { FeedsSection } from "./sections/FeedsSection";
 import { GmailSection } from "./sections/GmailSection";
 import { NotificationsSection } from "./sections/NotificationsSection";
+import { ProvidersSection } from "./sections/ProvidersSection";
 import { ScheduledAgentsSection } from "./sections/ScheduledAgentsSection";
 import { SkillsSection } from "./sections/SkillsSection";
 import { TelegramSection } from "./sections/TelegramSection";
@@ -258,18 +259,11 @@ export function SettingsView({ active }: { active: boolean }) {
     }
   }
 
-  async function pickModel(m: string) {
-    const res = await fetch("/api/models", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: m }),
-    }).catch(() => null);
-    if (res?.ok) {
-      set("model", m);
-      note(`Model set: ${m}`);
-    } else {
-      note("Model change failed", true);
-    }
+  // Saved through the settings autosave, not PATCH /api/models: that route
+  // edits the ACTIVE provider, which is a profile once any exist.
+  function pickModel(m: string) {
+    set("model", m);
+    note(`Model set: ${m}`);
   }
 
   async function logout() {
@@ -368,7 +362,9 @@ export function SettingsView({ active }: { active: boolean }) {
             {group === "set-model" && (
               <Group id="set-model" index="01" title="Model" blurb="Provider, models, voice and generation context. Changes save automatically.">
                 <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
-                <Card title="AI provider">
+                <ProvidersSection />
+                <Card title="Default provider">
+            <Hint className="mb-5">Used while no provider profile exists.</Hint>
             <Field label="Base URL">
               <TextInput
                 type="url"
@@ -409,7 +405,7 @@ export function SettingsView({ active }: { active: boolean }) {
                     <button
                       key={m}
                       type="button"
-                      onClick={() => void pickModel(m)}
+                      onClick={() => pickModel(m)}
                       className={cn(
                         "border-b border-os-bright/[0.08] px-4 py-2.5 text-left font-os-mono text-xs break-all transition-colors",
                         m === form.model ? "bg-os-bright/10 text-os-bright" : "text-os-soft hover:bg-os-bright/[0.06] hover:text-os-bright",

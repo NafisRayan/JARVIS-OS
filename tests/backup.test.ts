@@ -10,10 +10,11 @@ const DDL = [
   `CREATE TABLE events (id SERIAL PRIMARY KEY, title TEXT NOT NULL, start_at TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   `CREATE TABLE reminders (id SERIAL PRIMARY KEY, text TEXT NOT NULL, due_at TIMESTAMPTZ NOT NULL, fired BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   `CREATE TABLE generated_images (id SERIAL PRIMARY KEY, prompt TEXT NOT NULL, mode TEXT NOT NULL, mime TEXT NOT NULL, data TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
-  `CREATE TABLE settings (id INTEGER PRIMARY KEY DEFAULT 1, base_url TEXT NOT NULL DEFAULT '', api_key TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', vision_capable BOOLEAN NOT NULL DEFAULT FALSE, tool_capable BOOLEAN NOT NULL DEFAULT TRUE, tts_voice TEXT NOT NULL DEFAULT '', stt_api_key TEXT NOT NULL DEFAULT '', code_execution BOOLEAN NOT NULL DEFAULT FALSE, rss_feeds TEXT NOT NULL DEFAULT '[]', location TEXT NOT NULL DEFAULT '', embeddings_model TEXT NOT NULL DEFAULT '', image_mode TEXT NOT NULL DEFAULT 'programmatic', image_model TEXT NOT NULL DEFAULT '', video_model TEXT NOT NULL DEFAULT '', hook_secret TEXT NOT NULL DEFAULT '', vapid_public_key TEXT NOT NULL DEFAULT '', vapid_private_key TEXT NOT NULL DEFAULT '', disabled_skills TEXT NOT NULL DEFAULT '[]', updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `CREATE TABLE settings (id INTEGER PRIMARY KEY DEFAULT 1, base_url TEXT NOT NULL DEFAULT '', api_key TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', vision_capable BOOLEAN NOT NULL DEFAULT FALSE, tool_capable BOOLEAN NOT NULL DEFAULT TRUE, tts_voice TEXT NOT NULL DEFAULT '', stt_api_key TEXT NOT NULL DEFAULT '', code_execution BOOLEAN NOT NULL DEFAULT FALSE, rss_feeds TEXT NOT NULL DEFAULT '[]', location TEXT NOT NULL DEFAULT '', embeddings_model TEXT NOT NULL DEFAULT '', image_mode TEXT NOT NULL DEFAULT 'programmatic', image_model TEXT NOT NULL DEFAULT '', video_model TEXT NOT NULL DEFAULT '', hook_secret TEXT NOT NULL DEFAULT '', vapid_public_key TEXT NOT NULL DEFAULT '', vapid_private_key TEXT NOT NULL DEFAULT '', disabled_skills TEXT NOT NULL DEFAULT '[]', active_provider_id INTEGER, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `CREATE TABLE providers (id SERIAL PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'other', base_url TEXT NOT NULL DEFAULT '', api_key TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', embeddings_model TEXT NOT NULL DEFAULT '', image_model TEXT NOT NULL DEFAULT '', video_model TEXT NOT NULL DEFAULT '', vision_capable BOOLEAN NOT NULL DEFAULT FALSE, tool_capable BOOLEAN NOT NULL DEFAULT TRUE, reasoning_capable BOOLEAN NOT NULL DEFAULT FALSE, context_window INTEGER NOT NULL DEFAULT 8192, params JSONB NOT NULL DEFAULT '{}', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
 ];
 
-const TABLES = ["todos", "notes", "memories", "events", "reminders", "generated_images"];
+const TABLES = ["todos", "notes", "memories", "events", "reminders", "generated_images", "providers"];
 
 const GOOD_BACKUP = {
   version: 1 as const,
@@ -186,5 +187,44 @@ describe("backup round-trip", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].prompt).toBe("survivor");
     expect((await backup.exportBackup()).todos).toEqual([{ text: "Water the plants", done: false }]);
+  });
+
+  it("exports provider profiles without api keys and restores them keeping stored keys", async () => {
+    const { db } = await import("@/db");
+    const { providers, settings } = await import("@/db/schema");
+    await db.insert(settings).values({ id: 1 });
+    const [a, b] = await db
+      .insert(providers)
+      .values([
+        { name: "OpenRouter", kind: "openrouter", baseUrl: "https://openrouter.ai/api/v1", apiKey: "sk-or-secret", model: "x/y", params: { temperature: 0.3 } },
+        { name: "Groq", kind: "groq", baseUrl: "https://api.groq.com/openai/v1", apiKey: "gsk-secret", visionCapable: true },
+      ])
+      .returning();
+    await db.update(settings).set({ activeProviderId: b.id });
+
+    const out = await backup.exportBackup();
+    expect(JSON.stringify(out)).not.toMatch(/sk-or-secret|gsk-secret/);
+    expect(out.providers).toHaveLength(2);
+    expect(out.providers?.[0]).toMatchObject({ name: "OpenRouter", model: "x/y", params: { temperature: 0.3 }, active: false });
+    expect(out.providers?.[1]).toMatchObject({ name: "Groq", visionCapable: true, active: true });
+    expect(out.providers?.[0]).not.toHaveProperty("apiKey");
+
+    await backup.importBackup(out);
+    const rows = await db.select().from(providers).orderBy(providers.id);
+    expect(rows.map((r) => [r.name, r.apiKey])).toEqual([
+      ["OpenRouter", "sk-or-secret"],
+      ["Groq", "gsk-secret"],
+    ]);
+    expect(rows[0].id).not.toBe(a.id); // re-inserted
+    const s = (await db.select().from(settings))[0];
+    expect(s.activeProviderId).toBe(rows[1].id);
+  });
+
+  it("legacy backup without a providers field leaves profiles untouched", async () => {
+    const { db } = await import("@/db");
+    const { providers } = await import("@/db/schema");
+    await db.insert(providers).values({ name: "Keep", baseUrl: "https://k.example/v1", apiKey: "k" });
+    await backup.importBackup(GOOD_BACKUP);
+    expect((await db.select().from(providers)).map((r) => r.name)).toEqual(["Keep"]);
   });
 });

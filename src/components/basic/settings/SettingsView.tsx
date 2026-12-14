@@ -22,6 +22,7 @@ import {
   type UsageShape,
 } from "./sections/api";
 import { ProviderSection } from "./sections/ProviderSection";
+import { ProvidersSection } from "./sections/ProvidersSection";
 import { VoiceSection } from "./sections/VoiceSection";
 import { FeedsSection } from "./sections/FeedsSection";
 import { GmailSection } from "./sections/GmailSection";
@@ -578,7 +579,12 @@ export default function SettingsView() {
         {/* content pane */}
         <div className="min-w-0 flex-1">
           <Pane key={topic}>
-            {topic === "provider" && <ProviderSection s={s} patch={patch} models={models} onFetchModels={fetchModels} />}
+            {topic === "provider" && (
+              <>
+                <ProvidersSection />
+                <ProviderSection s={s} patch={patch} models={models} onFetchModels={fetchModels} />
+              </>
+            )}
             {topic === "voice" && <VoiceSection s={s} patch={patch} />}
             {topic === "feeds" && <FeedsSection s={s} patch={patch} />}
             {topic === "gmail" && <GmailSection status={gmailStatus} onConnect={connectGmail} />}

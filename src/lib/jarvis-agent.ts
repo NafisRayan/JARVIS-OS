@@ -11,7 +11,7 @@ import { createJarvisTools } from "@/lib/chat-tools";
 import { isImagePart } from "@/lib/chat-sessions";
 import { buildSystemPrompt, buildResearchPrompt } from "@/lib/agent/prompt";
 import { recentMemories } from "@/lib/tools/memory";
-import { getSettings } from "@/lib/settings";
+import { getActiveProvider, isProviderConfigured, PROVIDER_NOT_CONFIGURED, type Provider } from "@/lib/providers";
 
 export type AgentMode = "chat" | "research";
 
@@ -34,6 +34,12 @@ export function stripImageParts(messages: UIMessage[]): UIMessage[] {
   });
 }
 
+/** Tools for one request: none at all when the provider can't call tools —
+ * sending a tools array to such a model gets the whole request rejected. */
+export async function buildTools(provider: Pick<Provider, "toolCapable">): Promise<ToolSet> {
+  return provider.toolCapable ? (((await createJarvisTools()) as ToolSet | null) ?? {}) : {};
+}
+
 /** Per-step tool choice for quiz-intent requests: force `make_quiz` until a
  * step has actually called it, then release the loop. Exported for tests. */
 export function quizStepChoice(steps: Array<{ toolCalls?: Array<{ toolName: string }> }>) {
@@ -46,16 +52,16 @@ export function quizStepChoice(steps: Array<{ toolCalls?: Array<{ toolName: stri
 export async function createJarvisAgent(
   lastUserText?: string,
   mode: AgentMode = "chat",
+  /** Pre-resolved active provider, so the caller's vision/tool decisions and
+   * the agent use the same profile even if it is switched mid-request. */
+  activeProvider?: Provider,
 ) {
-  const settings = await getSettings();
-  if (!settings.baseUrl || !settings.apiKey || !settings.model) {
-    throw new Error(
-      "AI provider is not configured. Open Settings and add a base URL, API key and model.",
-    );
-  }
+  const provider = activeProvider ?? (await getActiveProvider());
+  if (!isProviderConfigured(provider)) throw new Error(PROVIDER_NOT_CONFIGURED);
 
-  const model = await getChatModel();
-  const tools = settings.toolCapable ? await createJarvisTools() : undefined;
+  const model = await getChatModel(provider);
+  const built = await buildTools(provider);
+  const tools = Object.keys(built).length ? built : undefined;
   const now = new Date();
 
   if (mode === "research") {
@@ -68,7 +74,7 @@ export async function createJarvisAgent(
     });
   }
 
-  const memories = settings.toolCapable ? await recentMemories(20) : [];
+  const memories = provider.toolCapable ? await recentMemories(20) : [];
 
   // Some models write quizzes as plain text instead of calling the tool.
   // When the user clearly asks for a quiz, force the tool call so the
@@ -80,8 +86,8 @@ export async function createJarvisAgent(
     id: "jarvis",
     model,
     instructions: buildSystemPrompt({
-      toolCapable: settings.toolCapable,
-      visionCapable: settings.visionCapable,
+      toolCapable: provider.toolCapable,
+      visionCapable: provider.visionCapable,
       now,
       memories,
     }),

@@ -12,6 +12,7 @@ import type { AgentMode } from "@/lib/jarvis-agent";
 import { VOICE_OPTIONS } from "@/lib/voices";
 import { groupSessions, isImagePart, mergeHistory } from "@/lib/chat-sessions";
 import type { ChatBootstrap } from "@/lib/bootstrap";
+import { ProviderSwitch } from "@/components/chat/ProviderSwitch";
 import { ChatSidebar } from "./ChatSidebar";
 import { Composer } from "./Composer";
 import { CameraOverlay } from "./CameraOverlay";
@@ -46,7 +47,8 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
   const [greeting, setGreeting] = useState("");
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
-  const visionCapable = bootstrap.visionCapable;
+  // Follows the active provider profile (the header quick switch updates it).
+  const [visionCapable, setVisionCapable] = useState(bootstrap.visionCapable);
   const [model, setModel] = useState(bootstrap.model);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
 
@@ -537,6 +539,15 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
                 <ModelMenu current={model} onSelect={selectModel} onClose={() => setModelMenuOpen(false)} align="left" />
               )}
             </div>
+            <ProviderSwitch
+              onSwitched={(p) => {
+                setModel(p.model);
+                setVisionCapable(p.visionCapable);
+                setError("");
+              }}
+              onError={setError}
+              className="max-w-[10rem] truncate rounded-full border border-border bg-transparent px-3 py-1.5 text-sm text-muted outline-none hover:bg-surface-hover focus-visible:border-foreground [&_option]:bg-surface"
+            />
           </div>
           <div className="flex items-center gap-1">
             <button

@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { generatedImages } from "@/db/schema";
 import { readBodyBytes, safeFetch } from "@/lib/safe-fetch";
 import { getSettings } from "@/lib/settings";
+import { getActiveProvider } from "@/lib/providers";
 
 export type GeneratedImage = {
   id: number;
@@ -91,8 +92,8 @@ ${lines.join("\n")}
 /* ---------- model-mode generator (OpenAI-compatible images endpoint) ---------- */
 
 async function generateViaModel(prompt: string, size: string): Promise<{ mime: string; data: string }> {
-  const settings = await getSettings();
-  if (!settings.imageModel || !settings.baseUrl || !settings.apiKey) {
+  const provider = await getActiveProvider();
+  if (!provider.imageModel || !provider.baseUrl || (!provider.apiKey && provider.kind !== "ollama")) {
     throw new Error(
       "Image model is not configured. Set an image model in Settings (and pick 'model' as the generation mode).",
     );
@@ -100,13 +101,13 @@ async function generateViaModel(prompt: string, size: string): Promise<{ mime: s
   // SSRF guards: baseUrl is user-configured; first.url is provider-response-
   // controlled (a malicious/compromised provider must not turn the server into
   // an internal fetcher). Both re-checked on every redirect hop.
-  const res = await safeFetch(`${settings.baseUrl}/images/generations`, {
+  const res = await safeFetch(`${provider.baseUrl}/images/generations`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      authorization: `Bearer ${settings.apiKey}`,
+      authorization: `Bearer ${provider.apiKey}`,
     },
-    body: JSON.stringify({ model: settings.imageModel, prompt, n: 1, size }),
+    body: JSON.stringify({ model: provider.imageModel, prompt, n: 1, size }),
   });
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 200);

@@ -41,7 +41,34 @@ export const settings = pgTable("settings", {
   vapidPublicKey: text("vapid_public_key").notNull().default(""),
   vapidPrivateKey: text("vapid_private_key").notNull().default(""),
   disabledSkills: text("disabled_skills").notNull().default("[]"),
+  // Active provider profile (providers.id). Null, or a dangling id, means
+  // "first profile" — or the legacy fields above when no profiles exist.
+  activeProviderId: integer("active_provider_id"),
   updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+/** Provider profiles: several OpenAI-compatible endpoints, one active at a
+ * time (settings.activeProviderId). The legacy provider columns on settings
+ * stay as the fallback while this table is empty, and for old backups. */
+export const providers = pgTable("providers", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  kind: text("kind", { enum: ["openai", "openrouter", "ollama", "groq", "other"] }).notNull().default("other"),
+  baseUrl: text("base_url").notNull().default(""),
+  apiKey: text("api_key").notNull().default(""),
+  model: text("model").notNull().default(""),
+  embeddingsModel: text("embeddings_model").notNull().default(""),
+  imageModel: text("image_model").notNull().default(""),
+  videoModel: text("video_model").notNull().default(""),
+  visionCapable: boolean("vision_capable").notNull().default(false),
+  toolCapable: boolean("tool_capable").notNull().default(true),
+  reasoningCapable: boolean("reasoning_capable").notNull().default(false),
+  contextWindow: integer("context_window").notNull().default(8192),
+  // Generation params (temperature, top_p, ...) — consumed by Task 2.1.
+  params: jsonb("params").notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
 });

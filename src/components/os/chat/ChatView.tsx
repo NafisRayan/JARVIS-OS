@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { History } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { ProviderSwitch } from "@/components/chat/ProviderSwitch";
 import type { OsChat } from "../hooks/useOsChat";
 import { SoundToggle } from "../chrome/SoundToggle";
 import { ChatSidebar } from "./ChatSidebar";
@@ -21,10 +22,13 @@ type Props = {
   onDesktopSidebar: (open: boolean) => void;
 };
 
-export function ChatView({ chat, initialModel, storageError, visionCapable, soundOn, onToggleSound, desktopSidebar, onDesktopSidebar }: Props) {
+export function ChatView({ chat, initialModel, storageError, visionCapable: initialVision, soundOn, onToggleSound, desktopSidebar, onDesktopSidebar }: Props) {
   const [model, setModel] = useState(initialModel);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [modelError, setModelError] = useState("");
+  // Follow the active provider profile: the quick switch updates both.
+  const [visionCapable, setVisionCapable] = useState(initialVision);
+  const [providerKey, setProviderKey] = useState(0);
 
   return (
     <div className="flex h-full min-h-0">
@@ -57,7 +61,17 @@ export function ChatView({ chat, initialModel, storageError, visionCapable, soun
           </button>
           <span aria-hidden className="size-[7px] shrink-0 rounded-full bg-os-bright" />
           <span className="hidden sm:inline">CHAT —</span>
-          <ModelMenu model={model} onChange={setModel} onError={setModelError} />
+          <ProviderSwitch
+            onSwitched={(p) => {
+              setModel(p.model);
+              setVisionCapable(p.visionCapable);
+              setModelError("");
+              setProviderKey((k) => k + 1); // remount: the cached model list belongs to the old provider
+            }}
+            onError={setModelError}
+            className="max-w-[9rem] shrink-0 truncate border-b border-dashed border-os-bright/40 bg-transparent pb-px font-os-mono text-xs tracking-[0.08em] text-os-bright uppercase outline-none hover:border-solid focus-visible:border-solid [&_option]:bg-os-panel"
+          />
+          <ModelMenu key={providerKey} model={model} onChange={setModel} onError={setModelError} />
           <span className="hidden shrink-0 sm:inline">— {chat.mode.toUpperCase()}</span>
           <SoundToggle on={soundOn} onToggle={onToggleSound} className="ml-auto shrink-0" />
         </header>
