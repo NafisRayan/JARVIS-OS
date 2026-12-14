@@ -27,6 +27,18 @@ const SettingsPatch = z
     videoModel: z.string().max(512),
     disabledSkills: z.string().max(65_536),
     rssFeeds: z.array(z.string().max(2048)).max(100),
+    searchProvider: z.enum(["ddg", "brave", "tavily"]),
+    searchApiKey: z.string().max(4096),
+    imageEnhance: z.boolean(),
+    imageSafety: z.boolean(),
+    sttModel: z.enum(["whisper-tiny", "whisper-base", "whisper-small"]),
+    sttLanguage: z.string().min(2).max(16),
+    micMode: z.enum(["hold", "tap", "auto", "handsfree"]),
+    idleLockMinutes: z.number().int().min(0).max(1440),
+    setupDone: z.boolean(),
+    featurePicks: z.array(z.string().max(64)).max(32),
+    theme: z.enum(["system", "dark", "light"]),
+    uiLanguage: z.string().min(2).max(16),
   })
   .partial();
 
@@ -38,5 +50,6 @@ export async function PUT(request: Request) {
   const patch: Partial<Settings> = { ...parsed.data };
   if (!patch.apiKey) delete patch.apiKey;
   if (!patch.sttApiKey) delete patch.sttApiKey;
+  if (!patch.searchApiKey) delete patch.searchApiKey;
   return NextResponse.json(toPublicSettings(await updateSettings(patch)));
 }

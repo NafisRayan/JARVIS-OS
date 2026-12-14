@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 
 process.env.DATABASE_URL = "pglite:";
 
-const DDL = `CREATE TABLE messages (id SERIAL PRIMARY KEY, role TEXT NOT NULL, content TEXT NOT NULL, parts JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+const DDL = `CREATE TABLE messages (id SERIAL PRIMARY KEY, role TEXT NOT NULL, content TEXT NOT NULL, parts JSONB, variant_of INTEGER, selected BOOLEAN NOT NULL DEFAULT TRUE, conversation_id INTEGER, meta JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
 
 let history: typeof import("@/lib/history");
 

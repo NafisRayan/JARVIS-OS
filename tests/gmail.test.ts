@@ -37,7 +37,7 @@ vi.mock("@/lib/embeddings", async (importOriginal) => {
 const DDL = [
   `CREATE TABLE gmail_tokens (id INTEGER PRIMARY KEY DEFAULT 1, access_token TEXT NOT NULL DEFAULT '', refresh_token TEXT NOT NULL DEFAULT '', expiry TIMESTAMPTZ, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   // Same column definitions as tests/documents.test.ts.
-  `CREATE TABLE documents (id SERIAL PRIMARY KEY, name TEXT NOT NULL, mime TEXT NOT NULL DEFAULT 'text/plain', size INTEGER NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `CREATE TABLE documents (id SERIAL PRIMARY KEY, name TEXT NOT NULL, mime TEXT NOT NULL DEFAULT 'text/plain', size INTEGER NOT NULL DEFAULT 0, project_id INTEGER, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   `CREATE TABLE document_chunks (id SERIAL PRIMARY KEY, document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE, content TEXT NOT NULL, embedding JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
 ];
 

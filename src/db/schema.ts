@@ -44,6 +44,19 @@ export const settings = pgTable("settings", {
   // Active provider profile (providers.id). Null, or a dangling id, means
   // "first profile" — or the legacy fields above when no profiles exist.
   activeProviderId: integer("active_provider_id"),
+  // --- OGAM parity settings ---
+  searchProvider: text("search_provider", { enum: ["ddg", "brave", "tavily"] }).notNull().default("ddg"),
+  searchApiKey: text("search_api_key").notNull().default(""),
+  imageEnhance: boolean("image_enhance").notNull().default(true),
+  imageSafety: boolean("image_safety").notNull().default(true),
+  sttModel: text("stt_model", { enum: ["whisper-tiny", "whisper-base", "whisper-small"] }).notNull().default("whisper-base"),
+  sttLanguage: text("stt_language").notNull().default("en"),
+  micMode: text("mic_mode", { enum: ["hold", "tap", "auto", "handsfree"] }).notNull().default("auto"),
+  idleLockMinutes: integer("idle_lock_minutes").notNull().default(0),
+  setupDone: boolean("setup_done").notNull().default(false),
+  featurePicks: text("feature_picks").notNull().default("[]"),
+  theme: text("theme", { enum: ["system", "dark", "light"] }).notNull().default("dark"),
+  uiLanguage: text("ui_language").notNull().default("en"),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -78,6 +91,11 @@ export const messages = pgTable("messages", {
   role: text("role", { enum: ["user", "assistant"] }).notNull(),
   content: text("content").notNull(),
   parts: jsonb("parts"), // AI SDK UIMessage JSON (null for legacy rows)
+  // Regenerate/edit variants: a variant row points at the message it replaces.
+  variantOf: integer("variant_of"),
+  selected: boolean("selected").notNull().default(true),
+  conversationId: integer("conversation_id"),
+  meta: jsonb("meta"), // generation stats (gen-meta.ts)
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -135,6 +153,7 @@ export const memories = pgTable("memories", {
   id: serial("id").primaryKey(),
   content: text("content").notNull(),
   source: text("source", { enum: ["user", "agent"] }).notNull().default("agent"),
+  personaId: integer("persona_id"), // null = shared/global memory
   embedding: jsonb("embedding"), // float[] when an embeddings model is configured
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
@@ -157,6 +176,7 @@ export const documents = pgTable("documents", {
   name: text("name").notNull(),
   mime: text("mime").notNull().default("text/plain"),
   size: integer("size").notNull().default(0),
+  projectId: integer("project_id"), // null = global knowledge
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -301,4 +321,123 @@ export const videoJobs = pgTable("video_jobs", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
+});
+
+/* ---------------- OGAM parity tables ---------------- */
+
+export const projects = pgTable("projects", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  systemPrompt: text("system_prompt").notNull().default(""),
+  providerId: integer("provider_id"),
+  personaId: integer("persona_id"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const conversations = pgTable("conversations", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id"),
+  personaId: integer("persona_id"),
+  title: text("title").notNull().default("New chat"),
+  pinned: boolean("pinned").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const personas = pgTable("personas", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  avatar: text("avatar").notNull().default(""),
+  systemPrompt: text("system_prompt").notNull().default(""),
+  ttsVoice: text("tts_voice").notNull().default(""),
+  providerId: integer("provider_id"),
+  memoryScope: text("memory_scope", { enum: ["shared", "own"] }).notNull().default("shared"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const mcpServers = pgTable("mcp_servers", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  transport: text("transport", { enum: ["http", "sse"] }).notNull().default("http"),
+  url: text("url").notNull(),
+  headers: text("headers").notNull().default(""), // encrypted JSON (crypto.ts)
+  oauth: text("oauth").notNull().default(""), // encrypted JSON tokens
+  enabled: boolean("enabled").notNull().default(true),
+  writeTools: text("write_tools").notNull().default("[]"), // JSON string[] needing approval
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const films = pgTable("films", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  scenes: jsonb("scenes").notNull().default([]), // [{prompt, durationSec, videoId?, jobId?, error?}]
+  status: text("status", { enum: ["pending", "partial", "done", "failed"] }).notNull().default("pending"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const devices = pgTable("devices", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().default("Device"),
+  ua: text("ua").notNull().default(""),
+  sessionHash: text("session_hash").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  lastSeen: timestamp("last_seen", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const pairCodes = pgTable("pair_codes", {
+  code: text("code").primaryKey(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+export const inboxItems = pgTable("inbox_items", {
+  id: serial("id").primaryKey(),
+  kind: text("kind", { enum: ["text", "url", "image", "file"] }).notNull(),
+  content: text("content").notNull().default(""),
+  name: text("name").notNull().default(""),
+  mime: text("mime").notNull().default(""),
+  blob: bytea("blob"),
+  fromDeviceId: integer("from_device_id"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  consumedAt: timestamp("consumed_at", { withTimezone: true }),
+});
+
+export const authState = pgTable("auth_state", {
+  id: integer("id").primaryKey().default(1),
+  failures: integer("failures").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  lockCount: integer("lock_count").notNull().default(0),
+});
+
+export const webauthnCredentials = pgTable("webauthn_credentials", {
+  id: text("id").primaryKey(), // base64url credential id
+  publicKey: text("public_key").notNull(), // base64 SPKI
+  alg: integer("alg").notNull(), // -7 ES256, -257 RS256
+  counter: integer("counter").notNull().default(0),
+  name: text("name").notNull().default("Passkey"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const authChallenges = pgTable("auth_challenges", {
+  challenge: text("challenge").primaryKey(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });

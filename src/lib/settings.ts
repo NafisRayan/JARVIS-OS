@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { settings } from "@/db/schema";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
 
 export type Settings = {
   baseUrl: string;
@@ -23,16 +24,30 @@ export type Settings = {
   rssFeeds: string[];
   /** providers.id of the active profile; null = first profile / legacy. */
   activeProviderId: number | null;
+  searchProvider: "ddg" | "brave" | "tavily";
+  searchApiKey: string;
+  imageEnhance: boolean;
+  imageSafety: boolean;
+  sttModel: "whisper-tiny" | "whisper-base" | "whisper-small";
+  sttLanguage: string;
+  micMode: "hold" | "tap" | "auto" | "handsfree";
+  idleLockMinutes: number;
+  setupDone: boolean;
+  featurePicks: string[];
+  theme: "system" | "dark" | "light";
+  uiLanguage: string;
 };
 
 /** Settings as sent to the browser: provider keys are replaced by "is set"
  * flags and the VAPID private key is omitted. The hook secret stays — the
  * owner needs it to configure webhook senders. */
-export type PublicSettings = Omit<Settings, "apiKey" | "sttApiKey" | "vapidPrivateKey"> & {
+export type PublicSettings = Omit<Settings, "apiKey" | "sttApiKey" | "searchApiKey" | "vapidPrivateKey"> & {
   apiKey: "";
   sttApiKey: "";
+  searchApiKey: "";
   apiKeySet: boolean;
   sttApiKeySet: boolean;
+  searchApiKeySet: boolean;
 };
 
 export function toPublicSettings(s: Settings): PublicSettings {
@@ -42,8 +57,10 @@ export function toPublicSettings(s: Settings): PublicSettings {
     ...(pub as Omit<Settings, "vapidPrivateKey">),
     apiKey: "",
     sttApiKey: "",
+    searchApiKey: "",
     apiKeySet: Boolean(s.apiKey),
     sttApiKeySet: Boolean(s.sttApiKey),
+    searchApiKeySet: Boolean(s.searchApiKey),
   };
 }
 
@@ -95,12 +112,12 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   await getSettings(); // ensure row exists
   const values: Record<string, unknown> = { updatedAt: new Date() };
   if (patch.baseUrl !== undefined) values.baseUrl = patch.baseUrl.replace(/\/+$/, "");
-  if (patch.apiKey !== undefined) values.apiKey = patch.apiKey;
+  if (patch.apiKey !== undefined) values.apiKey = encryptSecret(patch.apiKey);
   if (patch.model !== undefined) values.model = patch.model;
   if (patch.visionCapable !== undefined) values.visionCapable = patch.visionCapable;
   if (patch.toolCapable !== undefined) values.toolCapable = patch.toolCapable;
   if (patch.ttsVoice !== undefined) values.ttsVoice = patch.ttsVoice;
-  if (patch.sttApiKey !== undefined) values.sttApiKey = patch.sttApiKey;
+  if (patch.sttApiKey !== undefined) values.sttApiKey = encryptSecret(patch.sttApiKey);
   if (patch.codeExecution !== undefined) values.codeExecution = patch.codeExecution;
   if (patch.location !== undefined) values.location = patch.location;
   if (patch.embeddingsModel !== undefined) values.embeddingsModel = patch.embeddingsModel;
@@ -113,6 +130,18 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   if (patch.disabledSkills !== undefined) values.disabledSkills = patch.disabledSkills;
   if (patch.rssFeeds !== undefined) values.rssFeeds = JSON.stringify(patch.rssFeeds);
   if (patch.activeProviderId !== undefined) values.activeProviderId = patch.activeProviderId;
+  if (patch.searchProvider && ["ddg", "brave", "tavily"].includes(patch.searchProvider)) values.searchProvider = patch.searchProvider;
+  if (patch.searchApiKey !== undefined) values.searchApiKey = encryptSecret(patch.searchApiKey);
+  if (patch.imageEnhance !== undefined) values.imageEnhance = patch.imageEnhance;
+  if (patch.imageSafety !== undefined) values.imageSafety = patch.imageSafety;
+  if (patch.sttModel && ["whisper-tiny", "whisper-base", "whisper-small"].includes(patch.sttModel)) values.sttModel = patch.sttModel;
+  if (patch.sttLanguage !== undefined) values.sttLanguage = patch.sttLanguage;
+  if (patch.micMode && ["hold", "tap", "auto", "handsfree"].includes(patch.micMode)) values.micMode = patch.micMode;
+  if (patch.idleLockMinutes !== undefined) values.idleLockMinutes = Math.max(0, Math.min(1440, Math.round(patch.idleLockMinutes)));
+  if (patch.setupDone !== undefined) values.setupDone = patch.setupDone;
+  if (patch.featurePicks !== undefined) values.featurePicks = JSON.stringify(patch.featurePicks);
+  if (patch.theme && ["system", "dark", "light"].includes(patch.theme)) values.theme = patch.theme;
+  if (patch.uiLanguage !== undefined) values.uiLanguage = patch.uiLanguage;
   await db.update(settings).set(values).where(eq(settings.id, 1));
   return getSettings();
 }
@@ -137,7 +166,41 @@ type SettingsRowLike = {
   disabledSkills: string;
   rssFeeds: string;
   activeProviderId?: number | null;
+  searchProvider?: string;
+  searchApiKey?: string;
+  imageEnhance?: boolean;
+  imageSafety?: boolean;
+  sttModel?: string;
+  sttLanguage?: string;
+  micMode?: string;
+  idleLockMinutes?: number;
+  setupDone?: boolean;
+  featurePicks?: string;
+  theme?: string;
+  uiLanguage?: string;
 };
+
+function safeDecrypt(v: string | undefined): string {
+  try {
+    return decryptSecret(v ?? "");
+  } catch {
+    // key rotated / tampered: treat as unset rather than crash every request
+    return "";
+  }
+}
+
+function parseList(v: string | undefined): string[] {
+  try {
+    const p = JSON.parse(v ?? "[]");
+    return Array.isArray(p) ? p.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function pick<T extends string>(v: string | undefined, allowed: readonly T[], fallback: T): T {
+  return allowed.includes(v as T) ? (v as T) : fallback;
+}
 
 function toSettings(row: SettingsRowLike): Settings {
   let feeds: string[] = DEFAULT_FEEDS;
@@ -149,12 +212,12 @@ function toSettings(row: SettingsRowLike): Settings {
   }
   return {
     baseUrl: row.baseUrl,
-    apiKey: row.apiKey,
+    apiKey: safeDecrypt(row.apiKey),
     model: row.model,
     visionCapable: row.visionCapable,
     toolCapable: row.toolCapable,
     ttsVoice: row.ttsVoice,
-    sttApiKey: row.sttApiKey,
+    sttApiKey: safeDecrypt(row.sttApiKey),
     codeExecution: row.codeExecution,
     location: row.location,
     embeddingsModel: row.embeddingsModel,
@@ -167,5 +230,17 @@ function toSettings(row: SettingsRowLike): Settings {
     disabledSkills: row.disabledSkills,
     rssFeeds: feeds,
     activeProviderId: row.activeProviderId ?? null,
+    searchProvider: pick(row.searchProvider, ["ddg", "brave", "tavily"] as const, "ddg"),
+    searchApiKey: safeDecrypt(row.searchApiKey),
+    imageEnhance: row.imageEnhance ?? true,
+    imageSafety: row.imageSafety ?? true,
+    sttModel: pick(row.sttModel, ["whisper-tiny", "whisper-base", "whisper-small"] as const, "whisper-base"),
+    sttLanguage: row.sttLanguage || "en",
+    micMode: pick(row.micMode, ["hold", "tap", "auto", "handsfree"] as const, "auto"),
+    idleLockMinutes: row.idleLockMinutes ?? 0,
+    setupDone: row.setupDone ?? false,
+    featurePicks: parseList(row.featurePicks),
+    theme: pick(row.theme, ["system", "dark", "light"] as const, "dark"),
+    uiLanguage: row.uiLanguage || "en",
   };
 }
