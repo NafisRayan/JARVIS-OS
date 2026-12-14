@@ -1,8 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { PublicProvider } from "@/lib/providers";
 import { PROVIDER_PRESETS, type ProviderKind } from "@/lib/provider-presets";
+import {
+  getInitialProvidersState,
+  getProvidersState,
+  refreshProviders,
+  setProvidersState,
+  subscribeProviders,
+} from "./providers-store";
 
 export type { PublicProvider };
 
@@ -19,7 +26,8 @@ export type ProviderDraft = {
   visionCapable: boolean;
   toolCapable: boolean;
   reasoningCapable: boolean;
-  contextWindow: number;
+  /** Text while editing (so it can be cleared); validated by draftPayload. */
+  contextWindow: string;
 };
 
 export function emptyDraft(kind: ProviderKind = "openrouter"): ProviderDraft {
@@ -35,7 +43,7 @@ export function emptyDraft(kind: ProviderKind = "openrouter"): ProviderDraft {
     visionCapable: false,
     toolCapable: true,
     reasoningCapable: false,
-    contextWindow: 8192,
+    contextWindow: "8192",
   };
 }
 
@@ -52,7 +60,7 @@ export function draftFrom(p: PublicProvider): ProviderDraft {
     visionCapable: p.visionCapable,
     toolCapable: p.toolCapable,
     reasoningCapable: p.reasoningCapable,
-    contextWindow: p.contextWindow,
+    contextWindow: String(p.contextWindow),
   };
 }
 
@@ -67,77 +75,81 @@ export function applyKind(d: ProviderDraft, kind: ProviderKind): ProviderDraft {
   };
 }
 
-type ListBody = { providers?: PublicProvider[]; activeId?: number | null; error?: string };
-type OneBody = { provider?: PublicProvider; error?: string };
+type OneBody = { provider?: PublicProvider; error?: string; issues?: Array<{ path?: PropertyKey[]; message?: string }> };
 
 async function body<T>(res: Response): Promise<T | null> {
   return (await res.json().catch(() => null)) as T | null;
+}
+
+/** Turns an /api/providers error body into one readable line (zod issues
+ * become "field: message"). */
+export function errorMessage(b: OneBody | null, fallback: string): string {
+  const issues = (b?.issues ?? [])
+    .map((i) => [i.path?.map(String).join("."), i.message].filter(Boolean).join(": "))
+    .filter(Boolean);
+  if (issues.length) return issues.join("; ");
+  return b?.error || fallback;
+}
+
+/** Validates a draft and builds the request payload. The context window is
+ * typed as text so the field can be cleared while editing; it is checked here. */
+export function draftPayload(draft: ProviderDraft): { payload: Record<string, unknown> } | { error: string } {
+  if (!draft.name.trim()) return { error: "Name is required" };
+  const cw = draft.contextWindow.trim();
+  const contextWindow = Number(cw);
+  if (!/^\d+$/.test(cw) || contextWindow < 512) {
+    return { error: "Context window must be a whole number of at least 512 tokens" };
+  }
+  const payload: Record<string, unknown> = { ...draft, contextWindow };
+  if (!draft.apiKey) delete payload.apiKey;
+  return { payload };
 }
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
 
 /** Provider profiles for Settings and the composer quick-switch: list,
  * create/update, delete, activate, and /models lookup for a draft. Shared by
- * both skins; each skin renders its own markup. */
-export function useProviders(enabled = true) {
-  const [providers, setProviders] = useState<PublicProvider[] | null>(null);
-  const [activeId, setActiveId] = useState<number | null>(null);
-  const [error, setError] = useState("");
-
-  const refresh = useCallback(async () => {
-    try {
-      const res = await fetch("/api/providers");
-      const b = await body<ListBody>(res);
-      if (!res.ok || !b?.providers) throw new Error(b?.error ?? `Failed to load providers (${res.status})`);
-      setProviders(b.providers);
-      setActiveId(b.activeId ?? null);
-      setError("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load providers");
-      setProviders((p) => p ?? []);
-    }
-  }, []);
+ * both skins; each skin renders its own markup. State lives in the module
+ * store (providers-store.ts), so every mounted instance sees each change. */
+export function useProviders() {
+  const { providers, activeId, active, error } = useSyncExternalStore(
+    subscribeProviders,
+    getProvidersState,
+    getInitialProvidersState,
+  );
 
   useEffect(() => {
-    if (!enabled) return;
-    // Initial load; refresh() only sets state after the fetch resolves.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void refresh();
-  }, [enabled, refresh]);
+    if (getProvidersState().providers === null) void refreshProviders();
+  }, []);
 
   /** Creates (no id) or updates a profile. Returns an error message or "". */
-  const save = useCallback(
-    async (draft: ProviderDraft, id?: number): Promise<string> => {
-      const payload: Record<string, unknown> = { ...draft };
-      if (!draft.apiKey) delete payload.apiKey;
-      if (id !== undefined) payload.id = id;
-      const res = await fetch("/api/providers", {
-        method: id === undefined ? "POST" : "PATCH",
-        headers: JSON_HEADERS,
-        body: JSON.stringify(payload),
-      }).catch(() => null);
-      if (!res?.ok) return (res && (await body<OneBody>(res))?.error) || "Save failed";
-      await refresh();
-      return "";
-    },
-    [refresh],
-  );
+  const save = useCallback(async (draft: ProviderDraft, id?: number): Promise<string> => {
+    const built = draftPayload(draft);
+    if ("error" in built) return built.error;
+    const payload = id !== undefined ? { ...built.payload, id } : built.payload;
+    const res = await fetch("/api/providers", {
+      method: id === undefined ? "POST" : "PATCH",
+      headers: JSON_HEADERS,
+      body: JSON.stringify(payload),
+    }).catch(() => null);
+    if (!res?.ok) return res ? errorMessage(await body<OneBody>(res), "Save failed") : "Save failed";
+    await refreshProviders();
+    return "";
+  }, []);
 
-  const remove = useCallback(
-    async (id: number): Promise<string> => {
-      const res = await fetch("/api/providers", {
-        method: "DELETE",
-        headers: JSON_HEADERS,
-        body: JSON.stringify({ id }),
-      }).catch(() => null);
-      if (!res?.ok) return "Delete failed";
-      await refresh();
-      return "";
-    },
-    [refresh],
-  );
+  const remove = useCallback(async (id: number): Promise<string> => {
+    const res = await fetch("/api/providers", {
+      method: "DELETE",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ id }),
+    }).catch(() => null);
+    // Refetch even on failure: a 404 means another view already deleted it.
+    await refreshProviders();
+    return res?.ok ? "" : "Delete failed";
+  }, []);
 
-  /** Switches the active profile; returns it (for the composer) or null. */
+  /** Switches the active profile; returns it or null. Every instance (chat
+   * header included) re-syncs from the refreshed store. */
   const activate = useCallback(async (id: number): Promise<PublicProvider | null> => {
     const res = await fetch("/api/providers", {
       method: "PUT",
@@ -145,13 +157,11 @@ export function useProviders(enabled = true) {
       body: JSON.stringify({ activeId: id }),
     }).catch(() => null);
     const b = res?.ok ? await body<OneBody>(res) : null;
+    await refreshProviders();
     if (!b?.provider) {
-      setError("Provider switch failed");
+      setProvidersState({ error: "Provider switch failed" });
       return null;
     }
-    setActiveId(id);
-    setProviders((list) => list?.map((p) => ({ ...p, active: p.id === id })) ?? list);
-    setError("");
     return b.provider;
   }, []);
 
@@ -167,7 +177,7 @@ export function useProviders(enabled = true) {
     return res.ok && b?.models ? { models: b.models } : { error: b?.error ?? "Failed to list models" };
   }, []);
 
-  return { providers, activeId, error, refresh, save, remove, activate, fetchModels };
+  return { providers, activeId, active, error, refresh: refreshProviders, save, remove, activate, fetchModels };
 }
 
 type ProvidersApi = ReturnType<typeof useProviders>;
@@ -210,10 +220,6 @@ export function useProviderEditor(api: ProvidersApi) {
     },
     async submit() {
       if (!editing) return;
-      if (!editing.draft.name.trim()) {
-        setStatus("Name is required");
-        return;
-      }
       setBusy(true);
       const err = await api.save(editing.draft, editing.id);
       setBusy(false);

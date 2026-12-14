@@ -105,7 +105,7 @@ async function generateViaModel(prompt: string, size: string): Promise<{ mime: s
     method: "POST",
     headers: {
       "content-type": "application/json",
-      authorization: `Bearer ${provider.apiKey}`,
+      ...(provider.apiKey ? { authorization: `Bearer ${provider.apiKey}` } : {}),
     },
     body: JSON.stringify({ model: provider.imageModel, prompt, n: 1, size }),
   });

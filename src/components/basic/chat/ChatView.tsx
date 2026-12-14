@@ -13,6 +13,7 @@ import { VOICE_OPTIONS } from "@/lib/voices";
 import { groupSessions, isImagePart, mergeHistory } from "@/lib/chat-sessions";
 import type { ChatBootstrap } from "@/lib/bootstrap";
 import { ProviderSwitch } from "@/components/chat/ProviderSwitch";
+import { refreshProviders } from "@/components/chat/providers-store";
 import { ChatSidebar } from "./ChatSidebar";
 import { Composer } from "./Composer";
 import { CameraOverlay } from "./CameraOverlay";
@@ -59,7 +60,9 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model: m }),
-    }).catch(() => {});
+    })
+      .then(() => refreshProviders()) // keep the shared profile list in step
+      .catch(() => {});
   }, []);
   const [imageB64, setImageB64] = useState<string | null>(null);
   const [mode, setMode] = useState<AgentMode>("chat");

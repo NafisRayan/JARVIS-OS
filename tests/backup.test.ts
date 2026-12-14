@@ -227,4 +227,36 @@ describe("backup round-trip", () => {
     await backup.importBackup(GOOD_BACKUP);
     expect((await db.select().from(providers)).map((r) => r.name)).toEqual(["Keep"]);
   });
+
+  it("restore skips profiles when the providers table is missing (pre-push deploy)", async () => {
+    const { db } = await import("@/db");
+    const providersDdl = DDL.find((d) => d.includes("CREATE TABLE providers")) as string;
+    await db.execute(sql.raw("DROP TABLE providers"));
+    try {
+      const { counts } = await backup.importBackup({
+        ...GOOD_BACKUP,
+        providers: [
+          {
+            name: "Groq",
+            kind: "groq",
+            baseUrl: "https://api.groq.com/openai/v1",
+            model: "",
+            embeddingsModel: "",
+            imageModel: "",
+            videoModel: "",
+            visionCapable: false,
+            toolCapable: true,
+            reasoningCapable: false,
+            contextWindow: 8192,
+            params: {},
+            active: true,
+          },
+        ],
+      });
+      expect(counts.todos).toBe(1); // the rest of the restore went through
+      expect((await backup.exportBackup()).providers).toBeUndefined();
+    } finally {
+      await db.execute(sql.raw(providersDdl));
+    }
+  });
 });

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { z } from "zod";
 import { safeFetchText } from "@/lib/safe-fetch";
 import { getSettings } from "@/lib/settings";
@@ -16,6 +16,7 @@ export async function PATCH(request: Request) {
 
 /** Lists models of the active provider. */
 export async function GET() {
+  await connection();
   const p = await getActiveProvider();
   return listModels(p.baseUrl, p.apiKey, p.kind === "ollama");
 }
@@ -23,7 +24,8 @@ export async function GET() {
 /** Lists models for credentials typed in Settings but not saved yet. The key
  * travels in the body (never the URL); a blank key falls back to the saved
  * one: that profile's key when `providerId` is given, the legacy key for the
- * legacy form (no `kind`), none for a new profile draft. */
+ * legacy form (no `kind`), none for a new profile draft. The stored key is
+ * only reused for the stored base URL: never sent to a different host. */
 export async function POST(request: Request) {
   const parsed = z
     .object({
@@ -44,11 +46,19 @@ export async function POST(request: Request) {
       ? { baseUrl: "", apiKey: "" }
       : await getSettings();
   if (!saved) return NextResponse.json({ error: "provider not found" }, { status: 404 });
+  const baseUrl = parsed.data.baseUrl || saved.baseUrl;
+  const sameHost = sameBaseUrl(baseUrl, saved.baseUrl);
   return listModels(
-    parsed.data.baseUrl || saved.baseUrl,
-    parsed.data.apiKey || saved.apiKey,
+    baseUrl,
+    parsed.data.apiKey || (sameHost ? saved.apiKey : ""),
     (parsed.data.kind ?? ("kind" in saved ? saved.kind : "")) === "ollama",
   );
+}
+
+/** Equal after trimming trailing slashes (how saved base URLs are normalized). */
+function sameBaseUrl(a: string, b: string): boolean {
+  const norm = (u: string) => u.trim().replace(/\/+$/, "");
+  return Boolean(b) && norm(a) === norm(b);
 }
 
 async function listModels(baseUrl: string, apiKey: string, keyless = false) {

@@ -202,4 +202,59 @@ describe("provider profiles", () => {
       ["", false, false],
     ]);
   });
+
+  it("rejects a base URL that is not http(s), in the store and as a 400 from the route", async () => {
+    await expect(providers.createProvider({ ...base, name: "Bad", baseUrl: "ftp://x.example" })).rejects.toThrow(/http/);
+    await expect(providers.createProvider({ ...base, name: "Bad", baseUrl: "not a url" })).rejects.toThrow(/valid/);
+    await expect(providers.createProvider({ ...base, name: "Blank" })).rejects.toThrow(/required/); // kind other has no preset
+    const ok = await providers.createProvider({ ...base, name: "Ok", baseUrl: "https://ok.example/v1" });
+    await expect(providers.updateProvider(ok.id, { baseUrl: "javascript:alert(1)" })).rejects.toThrow(/http/);
+
+    const route = await import("@/app/api/providers/route");
+    const post = (b: unknown) =>
+      route.POST(new Request("http://localhost/api/providers", { method: "POST", body: JSON.stringify(b) }));
+    const bad = await post({ name: "Bad", kind: "other", baseUrl: "file:///etc/passwd" });
+    expect(bad.status).toBe(400);
+    await expect(bad.json()).resolves.toMatchObject({ error: expect.stringMatching(/http/) });
+    // zod issues come back so the form can show them
+    const tiny = await post({ name: "Tiny", kind: "openai", contextWindow: 5 });
+    expect(tiny.status).toBe(400);
+    await expect(tiny.json()).resolves.toMatchObject({ issues: [expect.objectContaining({ path: ["contextWindow"] })] });
+  });
+
+  it("GET /api/providers reports the resolved active provider, legacy included", async () => {
+    await settings.updateSettings({ baseUrl: "https://legacy.example/v1", apiKey: "k", model: "legacy-m" });
+    const route = await import("@/app/api/providers/route");
+    await expect((await route.GET()).json()).resolves.toMatchObject({
+      activeId: null,
+      active: { id: null, model: "legacy-m", visionCapable: false },
+    });
+    const p = await providers.createProvider({ ...base, name: "A", baseUrl: "https://a.example/v1", model: "a-m" });
+    await expect((await route.GET()).json()).resolves.toMatchObject({
+      active: { id: p.id, model: "a-m", visionCapable: true },
+    });
+  });
+
+  it("keyless (Ollama) profiles send no Authorization header to /embeddings", async () => {
+    await providers.createProvider({
+      ...base,
+      name: "Ollama",
+      kind: "ollama",
+      apiKey: "",
+      baseUrl: "http://93.184.216.34:11434/v1", // public IP literal — passes the SSRF guard without DNS
+      embeddingsModel: "nomic-embed-text",
+    });
+    const fetchMock = vi.fn<(...args: unknown[]) => Promise<Response>>(async () =>
+      new Response(JSON.stringify({ data: [{ index: 0, embedding: [1, 0] }] }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const { embed } = await import("@/lib/embeddings");
+      await expect(embed(["hi"])).resolves.toEqual([[1, 0]]);
+      const init = fetchMock.mock.calls[0][1] as RequestInit;
+      expect(new Headers(init.headers).has("authorization")).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

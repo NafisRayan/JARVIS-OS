@@ -31,7 +31,7 @@ export async function embed(texts: string[]): Promise<number[][] | null> {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${provider.apiKey}`,
+        ...(provider.apiKey ? { authorization: `Bearer ${provider.apiKey}` } : {}),
       },
       body: JSON.stringify({ model: provider.embeddingsModel, input: texts }),
     });

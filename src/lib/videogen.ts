@@ -52,7 +52,7 @@ async function requireVideoConfig(): Promise<{ baseUrl: string; apiKey: string; 
 }
 
 function authHeaders(apiKey: string): HeadersInit {
-  return { authorization: `Bearer ${apiKey}` };
+  return apiKey ? { authorization: `Bearer ${apiKey}` } : {};
 }
 
 async function createJob(

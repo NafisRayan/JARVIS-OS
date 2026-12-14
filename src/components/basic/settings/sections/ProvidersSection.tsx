@@ -128,7 +128,7 @@ export function ProvidersSection() {
               min={512}
               step={1}
               value={d.contextWindow}
-              onChange={(e) => ed.set("contextWindow", Number(e.target.value) || 8192)}
+              onChange={(e) => ed.set("contextWindow", e.target.value)}
             />
           </Field>
           <div className="flex flex-wrap gap-x-6 gap-y-2 pt-1">

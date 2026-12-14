@@ -135,9 +135,24 @@ export async function setActiveProvider(id: number): Promise<void> {
   await updateSettings({ activeProviderId: id });
 }
 
+/** Rejected profile input (bad base URL); routes map it to a 400. */
+export class InvalidProviderError extends Error {}
+
 function normalize(input: Partial<ProviderInputShape>): Partial<typeof providers.$inferInsert> {
   const values: Partial<typeof providers.$inferInsert> = { ...input };
-  if (input.baseUrl !== undefined) values.baseUrl = input.baseUrl.replace(/\/+$/, "");
+  if (input.baseUrl !== undefined) {
+    const baseUrl = input.baseUrl.trim().replace(/\/+$/, "");
+    let url: URL;
+    try {
+      url = new URL(baseUrl);
+    } catch {
+      throw new InvalidProviderError(baseUrl ? "Base URL is not a valid http(s) URL" : "Base URL is required");
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      throw new InvalidProviderError("Base URL must start with http:// or https://");
+    }
+    values.baseUrl = baseUrl;
+  }
   return values;
 }
 

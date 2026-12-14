@@ -1,6 +1,7 @@
 import { NextResponse, connection } from "next/server";
 import { z } from "zod";
 import {
+  InvalidProviderError,
   ProviderInput,
   createProvider,
   deleteProvider,
@@ -13,13 +14,22 @@ import {
 
 const Id = z.number().int().positive();
 
-/** GET → { providers, activeId }. API keys are masked (write-only). */
+/** GET → { providers, activeId, active }. API keys are masked (write-only).
+ * `active` is the resolved provider (legacy settings when id is null), so the
+ * chat header can re-sync its model label and image button. */
 export async function GET() {
   await connection();
   const [all, active] = await Promise.all([listProviders(), getActiveProvider()]);
   return NextResponse.json({
     providers: all.map((p) => toPublicProvider(p, active.id)),
     activeId: active.id,
+    active: {
+      id: active.id,
+      name: active.name,
+      model: active.model,
+      visionCapable: active.visionCapable,
+      toolCapable: active.toolCapable,
+    },
   });
 }
 
@@ -32,7 +42,13 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid body", issues: parsed.error.issues }, { status: 400 });
   }
-  const created = await createProvider(parsed.data);
+  let created;
+  try {
+    created = await createProvider(parsed.data);
+  } catch (err) {
+    if (err instanceof InvalidProviderError) return NextResponse.json({ error: err.message }, { status: 400 });
+    throw err;
+  }
   const active = await getActiveProvider();
   return NextResponse.json({ provider: toPublicProvider(created, active.id) }, { status: 201 });
 }
@@ -46,7 +62,13 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "invalid body", issues: parsed.error.issues }, { status: 400 });
   }
   const { id, ...patch } = parsed.data;
-  const updated = await updateProvider(id, patch);
+  let updated;
+  try {
+    updated = await updateProvider(id, patch);
+  } catch (err) {
+    if (err instanceof InvalidProviderError) return NextResponse.json({ error: err.message }, { status: 400 });
+    throw err;
+  }
   if (!updated) return NextResponse.json({ error: "provider not found" }, { status: 404 });
   const active = await getActiveProvider();
   return NextResponse.json({ provider: toPublicProvider(updated, active.id) });

@@ -241,8 +241,15 @@ export async function importBackup(backup: Backup): Promise<{ counts: Record<str
   // Backups never carry provider keys: keep each stored key for the profile
   // with the same name + base URL, so a restore doesn't log the owner out.
   const storedKeys = new Map<string, string>();
-  if (Array.isArray(backup.providers)) {
-    for (const r of await db.select().from(providers)) storedKeys.set(JSON.stringify([r.name, r.baseUrl]), r.apiKey);
+  // Restore profiles only when the backup carries them AND the table exists:
+  // a pre-push deploy skips them instead of failing the whole restore.
+  let restoreProviders = Array.isArray(backup.providers);
+  if (restoreProviders) {
+    try {
+      for (const r of await db.select().from(providers)) storedKeys.set(JSON.stringify([r.name, r.baseUrl]), r.apiKey);
+    } catch {
+      restoreProviders = false;
+    }
   }
   let activeProviderId: number | null | undefined;
 
@@ -306,8 +313,9 @@ export async function importBackup(backup: Backup): Promise<{ counts: Record<str
         );
       }
     }
-    // Only when the backup carries profiles — legacy backups keep the table.
-    if (Array.isArray(backup.providers)) {
+    // Only when the backup carries profiles (legacy backups keep the table)
+    // and the table exists.
+    if (restoreProviders) {
       await tx.delete(providers);
       activeProviderId = null;
       for (const p of valid.providers) {

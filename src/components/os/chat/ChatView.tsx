@@ -4,6 +4,7 @@ import { useState } from "react";
 import { History } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ProviderSwitch } from "@/components/chat/ProviderSwitch";
+import { refreshProviders } from "@/components/chat/providers-store";
 import type { OsChat } from "../hooks/useOsChat";
 import { SoundToggle } from "../chrome/SoundToggle";
 import { ChatSidebar } from "./ChatSidebar";
@@ -28,7 +29,8 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
   const [modelError, setModelError] = useState("");
   // Follow the active provider profile: the quick switch updates both.
   const [visionCapable, setVisionCapable] = useState(initialVision);
-  const [providerKey, setProviderKey] = useState(0);
+  // Active profile id (null = legacy); keys ModelMenu so its cached list resets.
+  const [providerKey, setProviderKey] = useState<number | null>(null);
 
   return (
     <div className="flex h-full min-h-0">
@@ -66,12 +68,20 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
               setModel(p.model);
               setVisionCapable(p.visionCapable);
               setModelError("");
-              setProviderKey((k) => k + 1); // remount: the cached model list belongs to the old provider
+              setProviderKey(p.id); // new id remounts ModelMenu: its cached list was the old provider's
             }}
             onError={setModelError}
             className="max-w-[9rem] shrink-0 truncate border-b border-dashed border-os-bright/40 bg-transparent pb-px font-os-mono text-xs tracking-[0.08em] text-os-bright uppercase outline-none hover:border-solid focus-visible:border-solid [&_option]:bg-os-panel"
           />
-          <ModelMenu key={providerKey} model={model} onChange={setModel} onError={setModelError} />
+          <ModelMenu
+            key={providerKey ?? "legacy"}
+            model={model}
+            onChange={(m) => {
+              setModel(m);
+              void refreshProviders(); // Settings shows the profile's new model
+            }}
+            onError={setModelError}
+          />
           <span className="hidden shrink-0 sm:inline">— {chat.mode.toUpperCase()}</span>
           <SoundToggle on={soundOn} onToggle={onToggleSound} className="ml-auto shrink-0" />
         </header>
