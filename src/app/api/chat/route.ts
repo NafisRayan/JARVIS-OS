@@ -1,7 +1,12 @@
-import type { UIMessage } from "ai";
+import { generateText, type UIMessage } from "ai";
 import { z } from "zod";
 import { createJarvisAgent, streamJarvisReply, stripImageParts, type AgentMode } from "@/lib/jarvis-agent";
-import { getActiveProvider, isProviderConfigured, PROVIDER_NOT_CONFIGURED } from "@/lib/providers";
+import { getActiveProvider, getProvider, isProviderConfigured, listProviders, PROVIDER_NOT_CONFIGURED } from "@/lib/providers";
+import { getConversationContext } from "@/lib/projects";
+import { compactIfNeeded } from "@/lib/compaction";
+import { computeMeta } from "@/lib/gen-meta";
+import { adviceFor, classifyProviderError } from "@/lib/advice";
+import { getChatModel } from "@/lib/ai";
 import { clearChat, lastClearEpoch, saveChat } from "@/lib/chatStore";
 import { logUsage } from "@/lib/usage";
 
@@ -20,6 +25,17 @@ const chatBodySchema = z.object({
   messages: z.array(messageSchema).min(1),
   visionCapable: z.boolean().optional(),
   mode: z.enum(["chat", "research"]).optional(),
+  projectId: z.number().int().nullable().optional(),
+  personaId: z.number().int().nullable().optional(),
+  clientDevice: z
+    .object({
+      userAgent: z.string().max(400).optional(),
+      screen: z.string().max(40).optional(),
+      language: z.string().max(20).optional(),
+      battery: z.number().min(0).max(1).optional(),
+      online: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 const saveBodySchema = z.object({
@@ -37,7 +53,10 @@ export async function POST(request: Request) {
   // Resolved once per request: the image stripping below, the agent's tools
   // and the usage log all follow the same profile even if the owner switches
   // providers mid-conversation.
-  const provider = await getActiveProvider();
+  // Project/persona context may pin a different provider profile.
+  const ctx = await getConversationContext(body.projectId ?? null, body.personaId ?? null);
+  const pinned = ctx.providerId ? await getProvider(ctx.providerId) : null;
+  const provider = pinned && isProviderConfigured(pinned) ? pinned : await getActiveProvider();
   if (!isProviderConfigured(provider)) {
     return Response.json({ error: PROVIDER_NOT_CONFIGURED }, { status: 400 });
   }
@@ -51,7 +70,27 @@ export async function POST(request: Request) {
   // the whole request, and the failed user message replays on every later
   // turn (the "image not supported" error loop). Strip for the model; keep
   // the originals for persistence so the user still sees their attachment.
-  const sendable = provider.visionCapable ? messages : stripImageParts(messages);
+  const stripped = provider.visionCapable ? messages : stripImageParts(messages);
+  // Long chats on small-context models: summarise older turns before the
+  // request instead of failing with the provider's context-length 400.
+  let sendable = stripped;
+  try {
+    sendable = await compactIfNeeded(stripped, provider.contextWindow, async (older) => {
+      const transcript = older
+        .map((m) => `${m.role}: ${m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ")}`)
+        .join("\n")
+        .slice(0, 60_000);
+      const { text } = await generateText({
+        model: await getChatModel(provider),
+        system: "Summarise this conversation so far in under 200 words. Keep names, decisions, facts and open questions.",
+        prompt: transcript,
+        maxOutputTokens: 600,
+      });
+      return text;
+    });
+  } catch (err) {
+    console.warn("[chat] compaction failed, sending full history:", err instanceof Error ? err.message : err);
+  }
   const lastUserText = [...(messages.at(-1)?.parts ?? [])]
     .reverse()
     .find((p) => p.type === "text");
@@ -62,6 +101,14 @@ export async function POST(request: Request) {
       typeof lastUserText?.text === "string" ? lastUserText.text : undefined,
       mode,
       provider,
+      {
+        extraInstructions: ctx.systemPrompt,
+        toolContext: {
+          memoryPersonaId: ctx.memoryPersonaId,
+          projectId: ctx.projectId,
+          clientDevice: body.clientDevice,
+        },
+      },
     );
   } catch (err) {
     return Response.json(
@@ -83,14 +130,47 @@ export async function POST(request: Request) {
   try {
     result = await streamJarvisReply(agent, sendable);
   } catch (err) {
+    const kind = classifyProviderError(err);
+    if (kind !== "unknown") {
+      const others = (await listProviders()).filter((p) => p.id !== provider.id).map((p) => ({ id: p.id, name: p.name }));
+      const advice = adviceFor(kind, provider, others);
+      return Response.json({ error: advice.title, advice }, { status: kind === "unreachable" ? 502 : 400 });
+    }
     return Response.json(
       { error: err instanceof Error ? err.message : "Invalid messages." },
       { status: 400 },
     );
   }
 
+  let firstTokenAt: number | undefined;
   return result.toUIMessageStreamResponse({
     originalMessages: messages,
+    // Per-reply stats (tok/s, first word, % context, where it ran) + the
+    // persona/project the reply came from, persisted with the message.
+    messageMetadata: ({ part }) => {
+      if (firstTokenAt === undefined && (part.type === "text-delta" || part.type === "reasoning-delta")) firstTokenAt = Date.now();
+      if (part.type === "start") {
+        return { projectId: ctx.projectId, personaId: ctx.personaId, personaName: ctx.personaName };
+      }
+      if (part.type === "finish") {
+        return {
+          projectId: ctx.projectId,
+          personaId: ctx.personaId,
+          personaName: ctx.personaName,
+          gen: computeMeta({
+            startMs: startedAt,
+            firstTokenMs: firstTokenAt,
+            endMs: Date.now(),
+            inputTokens: part.totalUsage?.inputTokens,
+            outputTokens: part.totalUsage?.outputTokens,
+            contextWindow: provider.contextWindow,
+            providerName: provider.name,
+            model: provider.model,
+          }),
+        };
+      }
+      return undefined;
+    },
     generateMessageId: () => crypto.randomUUID(),
     // The SDK masks provider errors by default ("An error occurred."); pass the
     // real cause through so failures like OpenRouter 429s are actionable.

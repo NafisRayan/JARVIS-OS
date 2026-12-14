@@ -26,7 +26,7 @@ beforeAll(async () => {
   const { db } = await import("@/db");
   await db.execute(sql.raw(DDL));
   await db.execute(
-    sql.raw(`CREATE TABLE push_subscriptions (id SERIAL PRIMARY KEY, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, user_agent TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`),
+    sql.raw(`CREATE TABLE push_subscriptions (id SERIAL PRIMARY KEY, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, user_agent TEXT NOT NULL DEFAULT '', device_id INTEGER, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`),
   );
   schema = await import("@/db/schema");
   push = await import("@/lib/push");

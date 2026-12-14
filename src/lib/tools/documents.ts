@@ -1,4 +1,4 @@
-import { eq, ilike, or, sql } from "drizzle-orm";
+import { and, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { documentChunks, documents } from "@/db/schema";
 import { chunkText, cosine, embed } from "@/lib/embeddings";
@@ -15,6 +15,7 @@ export async function ingestDocument(input: {
   name: string;
   mime?: string;
   text: string;
+  projectId?: number | null;
 }): Promise<{ id: number; chunks: number }> {
   const chunks = chunkText(input.text);
   const embeddings = chunks.length ? await embed(chunks) : null;
@@ -24,6 +25,7 @@ export async function ingestDocument(input: {
       name: input.name,
       mime: input.mime || "text/plain",
       size: input.text.length,
+      projectId: input.projectId ?? null,
     })
     .returning();
   if (chunks.length) {
@@ -43,7 +45,16 @@ export async function ingestDocument(input: {
  * available (score > 0.2); keyword fallback (OR of terms, ranked by term
  * frequency) otherwise.
  */
-export async function searchDocuments(query: string, k = 5): Promise<DocumentSearchResult[]> {
+/** Knowledge scope: global docs always; plus one project's docs when given. */
+function docScope(projectId?: number | null): SQL | undefined {
+  return projectId ? or(isNull(documents.projectId), eq(documents.projectId, projectId)) : isNull(documents.projectId);
+}
+
+export async function searchDocuments(
+  query: string,
+  k = 5,
+  projectId: number | null = null,
+): Promise<DocumentSearchResult[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
 
@@ -57,7 +68,8 @@ export async function searchDocuments(query: string, k = 5): Promise<DocumentSea
         embedding: documentChunks.embedding,
       })
       .from(documentChunks)
-      .innerJoin(documents, eq(documents.id, documentChunks.documentId));
+      .innerJoin(documents, eq(documents.id, documentChunks.documentId))
+      .where(docScope(projectId));
     const scored = rows
       .filter((r) => Array.isArray(r.embedding))
       .map((r) => ({
@@ -87,7 +99,7 @@ export async function searchDocuments(query: string, k = 5): Promise<DocumentSea
     })
     .from(documentChunks)
     .innerJoin(documents, eq(documents.id, documentChunks.documentId))
-    .where(filters);
+    .where(and(filters, docScope(projectId)));
   return rows
     .map((r) => {
       const lower = r.content.toLowerCase();

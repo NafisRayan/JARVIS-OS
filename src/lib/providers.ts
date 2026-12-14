@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { providers } from "@/db/schema";
 import { getSettings, updateSettings, type Settings } from "@/lib/settings";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { PROVIDER_KINDS, PROVIDER_PRESETS, type ProviderKind } from "@/lib/provider-presets";
 
 export { PROVIDER_KINDS, PROVIDER_PRESETS, type ProviderKind };
@@ -54,13 +55,21 @@ export type ProviderInputShape = z.infer<typeof ProviderInput>;
 
 type Row = typeof providers.$inferSelect;
 
+function safeDecrypt(v: string): string {
+  try {
+    return decryptSecret(v);
+  } catch {
+    return "";
+  }
+}
+
 function fromRow(r: Row): Provider {
   return {
     id: r.id,
     name: r.name,
     kind: (PROVIDER_KINDS as readonly string[]).includes(r.kind) ? (r.kind as ProviderKind) : "other",
     baseUrl: r.baseUrl,
-    apiKey: r.apiKey,
+    apiKey: safeDecrypt(r.apiKey),
     model: r.model,
     embeddingsModel: r.embeddingsModel,
     imageModel: r.imageModel,
@@ -153,6 +162,7 @@ function normalize(input: Partial<ProviderInputShape>): Partial<typeof providers
     }
     values.baseUrl = baseUrl;
   }
+  if (input.apiKey) values.apiKey = encryptSecret(input.apiKey);
   return values;
 }
 
@@ -191,4 +201,32 @@ export async function setActiveModel(model: string): Promise<void> {
   const active = await getActiveProvider();
   if (active.id === null) await updateSettings({ model });
   else await db.update(providers).set({ model }).where(eq(providers.id, active.id));
+}
+
+/** Generation parameters stored on a profile (`providers.params`), clamped to
+ * provider-safe ranges. Unknown keys are dropped. */
+export type GenParams = {
+  temperature?: number;
+  topP?: number;
+  maxOutputTokens?: number;
+  seed?: number;
+  presencePenalty?: number;
+  frequencyPenalty?: number;
+};
+
+const clamp = (v: unknown, lo: number, hi: number): number | undefined =>
+  typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined;
+
+export function genParams(raw: Record<string, unknown> | undefined): GenParams {
+  const r = raw ?? {};
+  const out: GenParams = {
+    temperature: clamp(r.temperature, 0, 2),
+    topP: clamp(r.topP, 0, 1),
+    maxOutputTokens: r.maxOutputTokens === undefined ? undefined : Math.round(clamp(r.maxOutputTokens, 16, 200_000) ?? 0) || undefined,
+    seed: typeof r.seed === "number" && Number.isInteger(r.seed) ? r.seed : undefined,
+    presencePenalty: clamp(r.presencePenalty, -2, 2),
+    frequencyPenalty: clamp(r.frequencyPenalty, -2, 2),
+  };
+  for (const k of Object.keys(out) as Array<keyof GenParams>) if (out[k] === undefined) delete out[k];
+  return out;
 }

@@ -38,11 +38,16 @@ function vapidOptions(publicKey: string, privateKey: string) {
 /** Send a notification to every stored subscription; prunes dead ones (410/404).
  * Returns the number of subscriptions that accepted the push. Per-subscription
  * errors are isolated so one bad endpoint never blocks the rest. */
-export async function sendPushToAll(title: string, body: string): Promise<number> {
+export async function sendPushToAll(
+  title: string,
+  body: string,
+  opts: { url?: string; excludeDeviceId?: number | null } = {},
+): Promise<number> {
   const { publicKey, privateKey } = await ensureVapidKeys();
-  const subs = await db.select().from(pushSubscriptions);
+  const all = await db.select().from(pushSubscriptions);
+  const subs = opts.excludeDeviceId ? all.filter((s) => s.deviceId !== opts.excludeDeviceId) : all;
   const options = vapidOptions(publicKey, privateKey);
-  const payload = JSON.stringify({ title, body });
+  const payload = JSON.stringify({ title, body, ...(opts.url ? { url: opts.url } : {}) });
 
   const results = await Promise.allSettled(
     subs.map(async (sub) => {

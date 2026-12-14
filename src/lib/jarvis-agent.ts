@@ -7,7 +7,12 @@ import {
   type ToolSet,
 } from "ai";
 import { getChatModel } from "@/lib/ai";
-import { createJarvisTools } from "@/lib/chat-tools";
+import { createJarvisToolsWithMeta, type ToolContext } from "@/lib/chat-tools";
+import { createHash } from "node:crypto";
+import { genParams } from "@/lib/providers";
+import { selectTools, toolBudget } from "@/lib/tool-router";
+import { embed } from "@/lib/embeddings";
+import { passphrase } from "@/lib/auth";
 import { isImagePart } from "@/lib/chat-sessions";
 import { buildSystemPrompt, buildResearchPrompt } from "@/lib/agent/prompt";
 import { recentMemories } from "@/lib/tools/memory";
@@ -36,9 +41,30 @@ export function stripImageParts(messages: UIMessage[]): UIMessage[] {
 
 /** Tools for one request: none at all when the provider can't call tools —
  * sending a tools array to such a model gets the whole request rejected. */
-export async function buildTools(provider: Pick<Provider, "toolCapable">): Promise<ToolSet> {
-  return provider.toolCapable ? (((await createJarvisTools()) as ToolSet | null) ?? {}) : {};
+export async function buildTools(provider: Pick<Provider, "toolCapable">, ctx: ToolContext = {}): Promise<ToolSet> {
+  return (await buildToolsWithMeta(provider, ctx)).tools;
 }
+
+export async function buildToolsWithMeta(
+  provider: Pick<Provider, "toolCapable">,
+  ctx: ToolContext = {},
+): Promise<{ tools: ToolSet; gated: Set<string>; close: () => Promise<void> }> {
+  if (!provider.toolCapable) return { tools: {}, gated: new Set(), close: async () => {} };
+  const meta = await createJarvisToolsWithMeta(ctx);
+  return { tools: ((meta.tools as ToolSet | null) ?? {}) as ToolSet, gated: meta.gated, close: meta.closeMcp };
+}
+
+/** HMAC secret that binds tool approvals to this server (forged approvals
+ * replayed from client history are rejected). */
+export function toolApprovalSecret(): string {
+  return process.env.TOOL_APPROVAL_SECRET || createHash("sha256").update(`jarvis-approvals:${passphrase()}`).digest("base64");
+}
+
+export type AgentOptions = {
+  /** Extra system instructions (project + persona). */
+  extraInstructions?: string;
+  toolContext?: ToolContext;
+};
 
 /** Per-step tool choice for quiz-intent requests: force `make_quiz` until a
  * step has actually called it, then release the loop. Exported for tests. */
@@ -55,26 +81,69 @@ export async function createJarvisAgent(
   /** Pre-resolved active provider, so the caller's vision/tool decisions and
    * the agent use the same profile even if it is switched mid-request. */
   activeProvider?: Provider,
+  options: AgentOptions = {},
 ) {
   const provider = activeProvider ?? (await getActiveProvider());
   if (!isProviderConfigured(provider)) throw new Error(PROVIDER_NOT_CONFIGURED);
 
   const model = await getChatModel(provider);
-  const built = await buildTools(provider);
+  const toolCtx: ToolContext = { provider: { name: provider.name, model: provider.model }, ...options.toolContext };
+  const { tools: built, gated, close } = await buildToolsWithMeta(provider, toolCtx);
   const tools = Object.keys(built).length ? built : undefined;
   const now = new Date();
+  const params = genParams(provider.params);
+
+  // Small-context models get a trimmed tool list ranked against the request.
+  let activeTools: string[] | undefined;
+  if (tools) {
+    const names = Object.keys(tools);
+    const budget = toolBudget(provider.contextWindow, names.length);
+    if (budget < names.length) {
+      const descs = names.map((n) => ({ name: n, description: String((tools[n] as { description?: string }).description ?? "") }));
+      const embedder = async (texts: string[]) => {
+        const v = await embed(texts);
+        if (!v) throw new Error("no embeddings");
+        return v;
+      };
+      activeTools = await selectTools(lastUserText ?? "", descs, budget, embedder);
+    }
+  }
+  const approvalSettings = tools && gated.size
+    ? {
+        toolApproval: ({ toolCall }: { toolCall: { toolName: string } }) =>
+          gated.has(toolCall.toolName) ? ("user-approval" as const) : undefined,
+        experimental_toolApprovalSecret: toolApprovalSecret(),
+      }
+    : {};
+  const common = {
+    ...params,
+    ...(activeTools ? { activeTools } : {}),
+    ...approvalSettings,
+    allowSystemInMessages: true,
+  };
+  const extra = options.extraInstructions?.trim();
+  const withExtra = (base: string) =>
+    [
+      base,
+      extra,
+      gated.size ? "When a tool call is not approved by the user, do not retry it; acknowledge and continue." : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
 
   if (mode === "research") {
     return new ToolLoopAgent({
       id: "jarvis-research",
       model,
-      instructions: buildResearchPrompt(now),
+      instructions: withExtra(buildResearchPrompt(now)),
       ...(tools ? { tools } : {}),
+      ...common,
       stopWhen: stepCountIs(12),
+      onEnd: () => void close(),
     });
   }
 
-  const memories = provider.toolCapable ? await recentMemories(20) : [];
+  const memories = provider.toolCapable ? await recentMemories(20, toolCtx.memoryPersonaId ?? null) : [];
 
   // Some models write quizzes as plain text instead of calling the tool.
   // When the user clearly asks for a quiz, force the tool call so the
@@ -85,14 +154,18 @@ export async function createJarvisAgent(
   return new ToolLoopAgent({
     id: "jarvis",
     model,
-    instructions: buildSystemPrompt({
-      toolCapable: provider.toolCapable,
-      visionCapable: provider.visionCapable,
-      now,
-      memories,
-    }),
+    instructions: withExtra(
+      buildSystemPrompt({
+        toolCapable: provider.toolCapable,
+        visionCapable: provider.visionCapable,
+        now,
+        memories,
+      }),
+    ),
     ...(tools ? { tools } : {}),
+    ...common,
     stopWhen: stepCountIs(6),
+    onEnd: () => void close(),
     // Force make_quiz until a step has actually called it — a top-level
     // toolChoice would re-force it on every step (up to 6 paid generations),
     // but forcing only step 0 could let a chatty model finish quiz-less.

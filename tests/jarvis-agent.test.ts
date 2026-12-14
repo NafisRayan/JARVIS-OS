@@ -12,6 +12,7 @@ vi.mock("@/lib/ai", () => ({
 
 vi.mock("@/lib/chat-tools", () => ({
   createJarvisTools: vi.fn(async () => ({ dummy_tool: { isDummy: true } })),
+  createJarvisToolsWithMeta: vi.fn(async () => ({ tools: { dummy_tool: { isDummy: true } }, gated: new Set<string>(), closeMcp: async () => {} })),
 }));
 
 vi.mock("@/lib/tools/memory", () => ({

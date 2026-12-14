@@ -26,6 +26,7 @@ vi.mock("@ai-sdk/openai-compatible", () => ({
 
 vi.mock("@/lib/chat-tools", () => ({
   createJarvisTools: vi.fn(async () => ({ web_search: { isDummy: true } })),
+  createJarvisToolsWithMeta: vi.fn(async () => ({ tools: { web_search: { isDummy: true } }, gated: new Set<string>(), closeMcp: async () => {} })),
 }));
 
 // The chat route: keep the real buildTools/stripImageParts, but capture what
