@@ -3,15 +3,9 @@ import { generateText } from "ai";
 /* Writing tools (OGAM "Scribe" equivalent): rewrite text in a chosen mode,
  * returning only the rewritten text. */
 
-export const WRITING_MODES = [
-  "improve",
-  "fix_grammar",
-  "shorter",
-  "longer",
-  "formal",
-  "casual",
-  "bullet_points",
-] as const;
+import { WRITING_MODES } from "@/lib/writing-modes";
+
+export { WRITING_MODES };
 export type WritingMode = (typeof WRITING_MODES)[number] | `translate:${string}`;
 
 export const MAX_WRITING_CHARS = 20_000;

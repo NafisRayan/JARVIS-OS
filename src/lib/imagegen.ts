@@ -166,7 +166,7 @@ export async function getImage(id: number): Promise<{ mime: string; data: string
   return rows[0] ? { mime: rows[0].mime, data: rows[0].data } : null;
 }
 
-export async function listImages(limit = 30): Promise<
+export async function listImages(limit = 30, offset = 0): Promise<
   Array<{ id: number; prompt: string; mode: string; url: string; createdAt: string }>
 > {
   const rows = await db
@@ -178,7 +178,8 @@ export async function listImages(limit = 30): Promise<
     })
     .from(generatedImages)
     .orderBy(desc(generatedImages.id))
-    .limit(limit);
+    .limit(limit)
+    .offset(offset);
   return rows.map((r) => ({
     ...r,
     url: `/api/images/${r.id}`,
