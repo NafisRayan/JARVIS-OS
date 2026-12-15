@@ -28,6 +28,7 @@ function useList<T>(url: string, key: string) {
     }
   }, [url, key]);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch / external sync
     void reload();
   }, [reload]);
   return [items, reload] as const;

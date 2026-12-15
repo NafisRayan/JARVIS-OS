@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { UIMessage } from "ai";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -68,24 +68,6 @@ const md: Components = {
   th: (props) => <th className="border-b border-os-hairline px-3 py-2 font-medium" {...dom(props)} />,
   td: (props) => <td className="border-b border-os-bright/10 px-3 py-2" {...dom(props)} />,
 };
-
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
-  return (
-    <button
-      type="button"
-      onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
-      className="hover:text-os-bright hover:underline hover:underline-offset-[3px]"
-    >
-      {copied ? "COPIED" : "COPY"}
-    </button>
-  );
-}
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (

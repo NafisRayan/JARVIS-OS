@@ -159,7 +159,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   );
 
   // Messages typed while a reply streams are queued and sent in order.
-  const queue = useSendQueue(streaming, (t) => sendRef.current(t, null));
+  const queue = useSendQueue(streaming, (t) => send(t, null));
   const submit = useCallback(
     (text: string, attachment: string | null = null) => {
       if (streaming) {

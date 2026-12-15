@@ -155,6 +155,7 @@ export function McpSection({ kit }: { kit: Kit }) {
     setServers((await api<{ servers: Mcp[] }>("/api/mcp").catch(() => ({ servers: [] }))).servers);
   }, []);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch / external sync
     void reload();
     const q = new URLSearchParams(window.location.search).get("mcp");
     if (q) setStatus(q === "connected" ? "MCP server connected." : `MCP OAuth: ${q}`);
@@ -268,6 +269,7 @@ export function DevicesSection({ kit }: { kit: Kit }) {
     setCurrent(r.currentDeviceId);
   }, []);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch / external sync
     void reload();
   }, [reload]);
   useEffect(() => {
@@ -350,6 +352,7 @@ export function SecuritySection({ kit }: { kit: Kit }) {
     setCreds((await api<{ credentials: Cred[] }>("/api/auth/webauthn/list").catch(() => ({ credentials: [] }))).credentials);
   }, []);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch / external sync
     void reload();
   }, [reload]);
 

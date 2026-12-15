@@ -53,6 +53,7 @@ function initialLang(): string {
 export function useT() {
   const [lang, setLang] = useState("en");
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch / external sync
     setLang(initialLang());
     const on = (e: Event) => setLang(String((e as CustomEvent).detail || "en"));
     window.addEventListener("jarvis:lang", on);

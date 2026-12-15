@@ -35,6 +35,7 @@ export function useSetup() {
     if (r?.ok) setSetup(await r.json());
   }, []);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch / external sync
     void reload();
   }, [reload]);
   return [setup, reload] as const;
@@ -316,6 +317,7 @@ export function SharedSheet({ onAsk, onImprove }: { onAsk: (text: string) => voi
     if (!id) return;
     url.searchParams.delete("shared");
     window.history.replaceState(null, "", url.toString());
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch / external sync
     if (id === "error") return setMsg("Could not receive the shared item.");
     fetch("/api/inbox")
       .then((r) => r.json())

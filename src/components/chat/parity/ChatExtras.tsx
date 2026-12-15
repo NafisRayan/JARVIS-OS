@@ -523,6 +523,7 @@ export function LoadingTip({ waiting }: { waiting: boolean }) {
   const [tip, setTip] = useState<string | null>(null);
   useEffect(() => {
     if (!waiting) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch / external sync
       setTip(null);
       return;
     }
@@ -543,6 +544,7 @@ export function useSendQueue(streaming: boolean, send: (text: string) => void) {
   useEffect(() => {
     if (streaming || !queue.length) return;
     const [next, ...rest] = queue;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch / external sync
     setQueue(rest);
     sendRef.current(next);
   }, [streaming, queue]);

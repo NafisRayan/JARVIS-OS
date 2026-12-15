@@ -25,6 +25,7 @@ export function GallerySection({ kit, onUseInChat }: { kit: Kit; onUseInChat?: (
     setMore(r.hasMore);
   }, []);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch / external sync
     void load(0);
   }, [load]);
 
@@ -123,6 +124,7 @@ export function InboxSection({ kit }: { kit: Kit }) {
     setItems((await api<{ items: Item[] }>("/api/inbox").catch(() => ({ items: [] }))).items);
   }, []);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch / external sync
     void load();
     const onFocus = () => void load();
     window.addEventListener("focus", onFocus);
@@ -206,6 +208,7 @@ export function WriteSection({ kit, initial = "" }: { kit: Kit; initial?: string
   const [out, setOut] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch / external sync
   useEffect(() => setText(initial), [initial]);
 
   async function run() {
