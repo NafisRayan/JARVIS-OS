@@ -8,6 +8,18 @@ export async function requireSession(): Promise<boolean> {
   return isValidSession((await cookies()).get(SESSION_COOKIE)?.value);
 }
 
+/** Owner session only (not a paired device): pairing more devices, managing
+ * devices and registering passkeys must not be reachable from a device that
+ * may have been stolen. */
+export async function requireOwner(): Promise<boolean> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return Boolean(token && !token.startsWith("d1.") && (await isValidSession(token)));
+}
+
+export function ownerOnly() {
+  return NextResponse.json({ error: "Only the main device can do this." }, { status: 403 });
+}
+
 export function unauthorized() {
   return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 }

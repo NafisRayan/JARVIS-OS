@@ -45,7 +45,5 @@ export async function POST(request: Request) {
   return handle(request, { title: str("title"), text: str("text"), url: str("url"), file: f instanceof File ? f : null });
 }
 
-export async function GET(request: Request) {
-  const u = new URL(request.url).searchParams;
-  return handle(request, { title: u.get("title") ?? undefined, text: u.get("text") ?? undefined, url: u.get("url") ?? undefined });
-}
+// No GET handler: a cross-site link must not be able to drop content into
+// the inbox (SameSite=lax cookies ride along on top-level GET navigations).

@@ -76,9 +76,9 @@ export async function findOrphans(now = Date.now()) {
 export async function cleanupOrphans(now = Date.now()) {
   const o = await findOrphans(now);
   if (o.chunks.length) await db.delete(documentChunks).where(inArray(documentChunks.id, o.chunks));
-  if (o.images.length) await db.delete(generatedImages).where(inArray(generatedImages.id, o.images));
-  if (o.videos.length) await db.delete(generatedVideos).where(inArray(generatedVideos.id, o.videos));
+  // Generated images/videos are never deleted here: the gallery keeps them
+  // even after their chat is gone. They are reported, not removed.
   // expired inbox items (24 h TTL) go too
   await db.delete(inboxItems).where(lt(inboxItems.createdAt, new Date(now - 86_400_000))).catch(() => {});
-  return { deleted: { chunks: o.chunks.length, images: o.images.length, videos: o.videos.length } };
+  return { deleted: { chunks: o.chunks.length } };
 }

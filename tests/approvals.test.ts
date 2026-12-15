@@ -14,7 +14,8 @@ describe("draft-then-approve (4.5)", () => {
     const { tools, gated } = await createJarvisToolsWithMeta({});
     for (const name of APPROVAL_TOOLS) {
       expect(gated.has(name)).toBe(true);
-      expect(name in tools).toBe(true);
+      // run_code exists only when code execution is enabled in Settings
+      if (name !== "run_code") expect(name in tools).toBe(true);
     }
     for (const name of ["calculator", "get_current_datetime", "get_device_info", "read_inbox", "send_email", "make_film"]) {
       expect(name in tools).toBe(true);

@@ -133,7 +133,9 @@ export const APPROVAL_TTL_MS = 30 * 60_000;
 
 /** True when a pending approval is too old to act on (expired cards never run). */
 export function approvalExpired(message: UIMessage, now = Date.now()): boolean {
-  const created = Number((message.metadata as { approvalAt?: number } | undefined)?.approvalAt ?? 0);
+  const meta = message.metadata as { approvalAt?: number; createdAt?: number } | undefined;
+  // Server-stamped createdAt wins (survives reloads); approvalAt is the client fallback.
+  const created = Number(meta?.createdAt ?? meta?.approvalAt ?? 0);
   return created > 0 && now - created > APPROVAL_TTL_MS;
 }
 

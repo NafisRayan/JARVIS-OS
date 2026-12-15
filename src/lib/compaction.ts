@@ -10,14 +10,24 @@ export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
+/** System prompt + memories + tool schemas the request also carries. */
+export const FIXED_ALLOWANCE = 2500;
+
 function messageText(m: UIMessage): string {
   return m.parts
-    .map((p) => (p.type === "text" || p.type === "reasoning" ? p.text : ""))
+    .map((p) => {
+      if (p.type === "text" || p.type === "reasoning") return p.text;
+      if (p.type.startsWith("tool-") || p.type === "dynamic-tool") {
+        const t = p as { input?: unknown; output?: unknown };
+        return JSON.stringify([t.input ?? null, t.output ?? null]);
+      }
+      return "";
+    })
     .join(" ");
 }
 
 export function estimateMessages(messages: UIMessage[]): number {
-  return messages.reduce((n, m) => n + estimateTokens(messageText(m)) + 4, 0);
+  return FIXED_ALLOWANCE + messages.reduce((n, m) => n + estimateTokens(messageText(m)) + 4, 0);
 }
 
 const cache = new Map<string, string>();

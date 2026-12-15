@@ -59,7 +59,12 @@ export function AppPrefs() {
   const arm = useCallback(() => {
     if (timer.current) window.clearTimeout(timer.current);
     if (!idleMin || locked) return;
-    timer.current = window.setTimeout(() => setLocked(true), idleMin * 60_000);
+    timer.current = window.setTimeout(() => {
+      // Real lock: drop the session cookie so the APIs are closed too (and a
+      // reload lands on /login). Unlocking signs back in.
+      void fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
+      setLocked(true);
+    }, idleMin * 60_000);
   }, [idleMin, locked]);
   useEffect(() => {
     if (isPublic || !idleMin) return;

@@ -7,7 +7,7 @@ import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 import { useDragScroll } from "@/hooks/useDragScroll";
 import { useChat } from "@ai-sdk/react";
-import { parityChatOptions } from "@/components/chat/parity/chat-store";
+import { parityChatOptions, persistTranscript, setChatContext } from "@/components/chat/parity/chat-store";
 import {
   AttachButtons,
   AttachmentChips,
@@ -185,6 +185,10 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
     },
     [streaming, sendMessage, clearError, stopSpeech, mode, attachments],
   );
+
+  useEffect(() => {
+    setChatContext({ mode });
+  }, [mode]);
 
   // Typed while a reply streams → queued, sent in order afterwards.
   const queue = useSendQueue(streaming, (t) => send(t));
@@ -784,7 +788,11 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
             ratings={ratings}
             regenerate={(messageId) => versions.regenerate(messageId)}
             onSelectVersion={versions.select}
-            onDelete={(id) => setMessages(messages.filter((x) => x.id !== id))}
+            onDelete={(id) => {
+              const kept = messages.filter((x) => x.id !== id);
+              setMessages(kept);
+              persistTranscript(kept);
+            }}
             onApprove={addToolApprovalResponse}
             onDismissError={() => {
               setError("");

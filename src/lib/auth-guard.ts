@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { authState } from "@/db/schema";
 
@@ -33,15 +33,24 @@ export async function lockedFor(now = Date.now()): Promise<number> {
 
 export async function recordFailure(now = Date.now()): Promise<number> {
   try {
-    const r = await row();
-    const failures = r.failures + 1;
-    if (failures >= MAX_FAILURES) {
-      const lockCount = r.lockCount + 1;
-      const ms = lockDuration(lockCount);
-      await db.update(authState).set({ failures: 0, lockCount, lockedUntil: new Date(now + ms) }).where(eq(authState.id, 1));
+    await row(); // ensure the row exists
+    // Atomic increment: parallel wrong guesses can't all read 0 and write 1.
+    const [r] = await db
+      .update(authState)
+      .set({ failures: sql`${authState.failures} + 1` })
+      .where(eq(authState.id, 1))
+      .returning();
+    if (r && r.failures >= MAX_FAILURES) {
+      const [locked] = await db
+        .update(authState)
+        .set({ failures: 0, lockCount: sql`${authState.lockCount} + 1` })
+        .where(and(eq(authState.id, 1), gte(authState.failures, MAX_FAILURES)))
+        .returning();
+      if (!locked) return 0; // another request already applied this lock
+      const ms = lockDuration(locked.lockCount);
+      await db.update(authState).set({ lockedUntil: new Date(now + ms) }).where(eq(authState.id, 1));
       return Math.ceil(ms / 1000);
     }
-    await db.update(authState).set({ failures }).where(eq(authState.id, 1));
     return 0;
   } catch {
     return 0;

@@ -149,7 +149,7 @@ type Mcp = {
 export function McpSection({ kit }: { kit: Kit }) {
   const { Card, Field, TextInput, Select, Hint, Pill, List, Status, Check } = kit;
   const [servers, setServers] = useState<Mcp[]>([]);
-  const [form, setForm] = useState({ name: "", url: "", transport: "http", header: "", writeTools: "" });
+  const [form, setForm] = useState({ name: "", url: "", transport: "http", header: "", writeTools: "*" });
   const [status, setStatus] = useState("");
   const reload = useCallback(async () => {
     setServers((await api<{ servers: Mcp[] }>("/api/mcp").catch(() => ({ servers: [] }))).servers);
@@ -178,7 +178,7 @@ export function McpSection({ kit }: { kit: Kit }) {
           writeTools: form.writeTools.split(",").map((s) => s.trim()).filter(Boolean),
         },
       });
-      setForm({ name: "", url: "", transport: "http", header: "", writeTools: "" });
+      setForm({ name: "", url: "", transport: "http", header: "", writeTools: "*" });
       setStatus("Added.");
       await reload();
     } catch (e) {
@@ -241,7 +241,7 @@ export function McpSection({ kit }: { kit: Kit }) {
       <Field label="HEADER (OPTIONAL, e.g. Authorization: Bearer …)">
         <TextInput type="password" value={form.header} onChange={(e) => setForm({ ...form, header: e.target.value })} />
       </Field>
-      <Field label="WRITE TOOLS NEEDING APPROVAL (COMMA-SEPARATED, * = ALL)">
+      <Field label="TOOLS NEEDING APPROVAL (* = ALL, THE SAFE DEFAULT; OR LIST NAMES)">
         <TextInput value={form.writeTools} onChange={(e) => setForm({ ...form, writeTools: e.target.value })} />
       </Field>
       <div className="mt-4">
@@ -497,13 +497,13 @@ export function StorageSection({ kit }: { kit: Kit }) {
     api<Storage>("/api/storage").then(setSt).catch(() => setSt(null));
   }, []);
   useEffect(load, [load]);
-  const orphans = st ? st.orphans.chunks + st.orphans.images + st.orphans.videos : 0;
+  const orphans = st ? st.orphans.chunks : 0;
 
   async function clean() {
     if (!st) return;
     if (
       !window.confirm(
-        `Delete ${st.orphans.images} unreferenced images, ${st.orphans.videos} videos (older than 30 days) and ${st.orphans.chunks} orphaned chunks? This cannot be undone.`,
+        `Delete ${st.orphans.chunks} orphaned knowledge chunks (from documents that no longer exist) and expired inbox items? This cannot be undone. Gallery images and videos are never deleted here.`,
       )
     )
       return;
@@ -527,7 +527,7 @@ export function StorageSection({ kit }: { kit: Kit }) {
       </List>
       <div className="mt-4 flex items-center gap-3">
         <Pill disabled={!orphans} onClick={() => void clean()}>
-          Clean up {orphans} orphaned item{orphans === 1 ? "" : "s"}
+          Clean up {orphans} orphaned chunk{orphans === 1 ? "" : "s"}
         </Pill>
       </div>
       <Status>{status}</Status>

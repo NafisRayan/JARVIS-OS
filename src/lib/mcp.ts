@@ -18,7 +18,9 @@ export const McpInput = z.object({
   url: z.string().trim().url().max(2048),
   headers: z.record(z.string(), z.string().max(4096)).default({}),
   enabled: z.boolean().default(true),
-  writeTools: z.array(z.string().max(128)).max(200).default([]),
+  /** Tools needing approval. Default "*" = every tool (safe default); list
+   * names instead to let read-only tools run without asking. */
+  writeTools: z.array(z.string().max(128)).max(200).default(["*"]),
 });
 
 export type McpServer = typeof mcpServers.$inferSelect;
@@ -192,6 +194,18 @@ export async function finishMcpOAuth(code: string, state: string, iss?: string):
 
 /* ---------- tools for the agent ---------- */
 
+export const MCP_TIMEOUT_MS = 5000;
+
+/** A hanging MCP server must not stall every chat turn. */
+function withTimeout<T>(p: Promise<T>, ms: number, onLate: (v: T) => void): Promise<T> {
+  let t: ReturnType<typeof setTimeout>;
+  const timer = new Promise<never>((_, rej) => {
+    t = setTimeout(() => rej(new Error(`timed out after ${ms} ms`)), ms);
+  });
+  p.then(onLate, () => {});
+  return Promise.race([p, timer]).finally(() => clearTimeout(t));
+}
+
 export type LoadedMcp = { tools: ToolSet; writeTools: string[]; unavailable: string[]; close: () => Promise<void> };
 
 export async function loadMcpTools(
@@ -206,16 +220,16 @@ export async function loadMcpTools(
     servers.map(async (s) => {
       try {
         const oauth = decryptJson<OAuthState>(s.oauth, {});
-        const client = await connect({
+        const client = await withTimeout(connect({
           transport: {
             type: s.transport,
             url: s.url,
             headers: decryptJson<Record<string, string>>(s.headers, {}),
             ...(oauth.tokens || oauth.client ? { authProvider: oauthProvider(s) } : {}),
           },
-        } as never);
+        } as never), MCP_TIMEOUT_MS, () => {});
         clients.push(client as { close: () => Promise<void> });
-        const list = (await (client as { tools: () => Promise<ToolSet> }).tools()) as ToolSet;
+        const list = (await withTimeout((client as { tools: () => Promise<ToolSet> }).tools(), MCP_TIMEOUT_MS, () => {})) as ToolSet;
         const writes = new Set(parseList(s.writeTools));
         for (const [name, t] of Object.entries(list)) {
           const full = toolNameFor(s.name, name);

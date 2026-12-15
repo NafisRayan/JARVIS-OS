@@ -9,6 +9,7 @@ import { adviceFor, classifyProviderError } from "@/lib/advice";
 import { getChatModel } from "@/lib/ai";
 import { getSettings } from "@/lib/settings";
 import { replyLanguageInstruction } from "@/lib/i18n/reply-language";
+import { expireStaleApprovals } from "@/lib/approvals";
 import { clearChat, lastClearEpoch, saveChat } from "@/lib/chatStore";
 import { logUsage } from "@/lib/usage";
 
@@ -72,7 +73,10 @@ export async function POST(request: Request) {
   // the whole request, and the failed user message replays on every later
   // turn (the "image not supported" error loop). Strip for the model; keep
   // the originals for persistence so the user still sees their attachment.
-  const stripped = provider.visionCapable ? messages : stripImageParts(messages);
+  // Approvals older than 30 min are turned into denials server-side, so a
+  // stale card (reload, old tab) can never execute.
+  const fresh = expireStaleApprovals(messages);
+  const stripped = provider.visionCapable ? fresh : stripImageParts(fresh);
   // Long chats on small-context models: summarise older turns before the
   // request instead of failing with the provider's context-length 400.
   let sendable = stripped;
@@ -93,9 +97,10 @@ export async function POST(request: Request) {
   } catch (err) {
     console.warn("[chat] compaction failed, sending full history:", err instanceof Error ? err.message : err);
   }
-  const lastUserText = [...(messages.at(-1)?.parts ?? [])]
+  const lastUser = [...messages].reverse().find((m) => m.role === "user");
+  const lastUserText = [...(lastUser?.parts ?? [])]
     .reverse()
-    .find((p) => p.type === "text");
+    .find((p): p is { type: "text"; text: string } => p.type === "text" && !p.text.startsWith("[Attached: "));
 
   let agent;
   try {
@@ -152,7 +157,7 @@ export async function POST(request: Request) {
     messageMetadata: ({ part }) => {
       if (firstTokenAt === undefined && (part.type === "text-delta" || part.type === "reasoning-delta")) firstTokenAt = Date.now();
       if (part.type === "start") {
-        return { projectId: ctx.projectId, personaId: ctx.personaId, personaName: ctx.personaName };
+        return { projectId: ctx.projectId, personaId: ctx.personaId, personaName: ctx.personaName, createdAt: Date.now() };
       }
       if (part.type === "finish") {
         return {

@@ -25,6 +25,7 @@ export async function createPairCode(now = Date.now()): Promise<{ code: string; 
 /* Brute-force guard: 10 attempts per key per minute (in-memory; single instance). */
 const attempts = new Map<string, { n: number; reset: number }>();
 export function allowPairAttempt(key: string, now = Date.now()): boolean {
+  if (attempts.size > 5000) for (const [k, v] of attempts) if (v.reset < now) attempts.delete(k);
   const a = attempts.get(key);
   if (!a || a.reset < now) {
     attempts.set(key, { n: 1, reset: now + 60_000 });
@@ -45,7 +46,12 @@ export async function redeemPairCode(
   if (!/^\d{6}$/.test(code)) return null;
   const deleted = await db.delete(pairCodes).where(eq(pairCodes.code, code)).returning();
   const row = deleted[0];
-  if (!row || row.expiresAt.getTime() < now) return null;
+  if (!row || row.expiresAt.getTime() < now) {
+    // Brute-force guard that survives serverless scale-out: any miss burns
+    // every live code, so a guesser gets one try per code the owner mints.
+    await db.delete(pairCodes);
+    return null;
+  }
   const secret = randomBytes(24).toString("base64url");
   const [dev] = await db
     .insert(devices)
@@ -111,6 +117,7 @@ export async function renameDevice(id: number, name: string) {
 }
 
 export async function revokeDevice(id: number) {
-  await db.update(pushSubscriptions).set({ deviceId: null }).where(eq(pushSubscriptions.deviceId, id)).catch(() => {});
+  // A revoked device must stop receiving pushes (they can carry inbox text).
+  await db.delete(pushSubscriptions).where(eq(pushSubscriptions.deviceId, id)).catch(() => {});
   return (await db.delete(devices).where(eq(devices.id, id)).returning()).length > 0;
 }

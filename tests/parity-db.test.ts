@@ -139,7 +139,7 @@ describe("passkey challenges (8.2)", () => {
 });
 
 describe("storage cleanup (8.4)", () => {
-  it("finds orphans but keeps referenced media", async () => {
+  it("reports unreferenced media, deletes only orphaned chunks", async () => {
     const { generatedImages, messages, documentChunks } = await import("@/db/schema");
     const old = new Date(Date.now() - 40 * 86_400_000);
     const [a] = await db.insert(generatedImages).values({ prompt: "a", mode: "programmatic", mime: "image/svg+xml", data: "<svg/>", createdAt: old }).returning();
@@ -153,8 +153,8 @@ describe("storage cleanup (8.4)", () => {
     expect(o.chunks.length).toBeGreaterThan(0);
     await s.cleanupOrphans();
     const left = await db.select().from(generatedImages);
-    expect(left.map((r) => r.id)).toContain(a.id);
-    expect(left.map((r) => r.id)).not.toContain(b.id);
+    // gallery media is reported as unreferenced but never deleted (final review I6)
+    expect(left.map((r) => r.id)).toEqual(expect.arrayContaining([a.id, b.id]));
     expect((await db.select().from(documentChunks)).some((c) => c.content === "orphan")).toBe(false);
   });
 });

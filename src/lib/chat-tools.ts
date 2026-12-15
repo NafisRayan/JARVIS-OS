@@ -59,7 +59,14 @@ async function requireGmail() {
 
 /** Tools that change things outside JARVIS (send, create, spend credits).
  * They run only after the owner approves the exact payload in the chat UI. */
-export const APPROVAL_TOOLS = ["send_email", "create_calendar_event", "add_task", "make_film"] as const;
+export const APPROVAL_TOOLS = [
+  "send_email",
+  "create_calendar_event",
+  "add_task",
+  "make_film",
+  "generate_video",
+  "run_code",
+] as const;
 
 /** Per-request context for tools: active persona memory scope, project
  * knowledge scope, the provider in use and the client's device details. */

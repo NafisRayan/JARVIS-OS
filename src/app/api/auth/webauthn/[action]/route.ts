@@ -1,7 +1,7 @@
 import { NextResponse, connection } from "next/server";
 import { expectedSessionToken, SESSION_COOKIE } from "@/lib/auth";
-import { lockedFor, recordFailure, recordSuccess } from "@/lib/auth-guard";
-import { requireSession, unauthorized } from "@/lib/route-auth";
+import { recordSuccess } from "@/lib/auth-guard";
+import { ownerOnly, requireOwner, requireSession, unauthorized } from "@/lib/route-auth";
 import {
   authenticationOptions,
   deleteCredential,
@@ -37,22 +37,21 @@ export async function POST(request: Request, ctx: Ctx) {
     switch (action) {
       case "register-options":
         if (!(await requireSession())) return unauthorized();
+        if (!(await requireOwner())) return ownerOnly();
         return NextResponse.json(await registrationOptions(origin));
       case "register-verify": {
         if (!(await requireSession())) return unauthorized();
+        if (!(await requireOwner())) return ownerOnly();
         const ok = await verifyRegistration(origin, body?.response as never, typeof body?.name === "string" ? body.name : "Passkey");
         return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "verification failed" }, { status: 400 });
       }
       case "login-options":
         return NextResponse.json(await authenticationOptions(origin));
       case "login-verify": {
-        const wait = await lockedFor();
-        if (wait > 0) return NextResponse.json({ error: `Too many attempts. Try again in ${wait}s.`, retryAfter: wait }, { status: 429 });
+        // Passkeys are exempt from the passphrase lockout on purpose: an
+        // attacker spraying wrong passphrases must not lock the owner out.
         const ok = await verifyAuthentication(origin, body?.response as never).catch(() => false);
-        if (!ok) {
-          await recordFailure();
-          return NextResponse.json({ error: "Passkey not recognised." }, { status: 401 });
-        }
+        if (!ok) return NextResponse.json({ error: "Passkey not recognised." }, { status: 401 });
         await recordSuccess();
         const res = NextResponse.json({ ok: true });
         res.cookies.set(SESSION_COOKIE, await expectedSessionToken(), {
@@ -75,6 +74,7 @@ export async function POST(request: Request, ctx: Ctx) {
 export async function DELETE(request: Request, ctx: Ctx) {
   if ((await ctx.params).action !== "remove") return NextResponse.json({ error: "not found" }, { status: 404 });
   if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
   return (await deleteCredential(id)) ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "not found" }, { status: 404 });

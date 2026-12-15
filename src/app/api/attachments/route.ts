@@ -25,8 +25,11 @@ export async function POST(request: Request) {
     let savedId: number | null = null;
     if (form.get("save") === "1") {
       const projectId = Number(form.get("projectId")) || null;
-      const full = block.replace(/^\[Attached: [^\]]*\]\n/, "");
-      savedId = (await ingestDocument({ name: file.name, mime: file.type || "text/plain", text: full, projectId })).id;
+      // Save the FULL text (the chat block is trimmed to the context window).
+      const { extractDocumentText } = await import("@/lib/documents");
+      const mime = file.type || "text/plain";
+      const full = (await extractDocumentText(file.name, mime.startsWith("text/") || mime === "application/pdf" || mime === "application/json" ? mime : "text/plain", raw)).text;
+      savedId = (await ingestDocument({ name: file.name, mime, text: full, projectId })).id;
     }
     return NextResponse.json({ name: file.name, block, truncated, savedId });
   } catch (err) {

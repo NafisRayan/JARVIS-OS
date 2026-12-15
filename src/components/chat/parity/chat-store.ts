@@ -7,7 +7,7 @@ import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalRespons
  * with every /api/chat request (including automatic re-sends after a tool
  * approval), together with non-secret client device details. */
 
-export type ChatContext = { projectId: number | null; personaId: number | null };
+export type ChatContext = { projectId: number | null; personaId: number | null; mode?: "chat" | "research" };
 
 const KEY = "jarvis-chat-context";
 let state: ChatContext = { projectId: null, personaId: null };
@@ -71,4 +71,14 @@ export function parityChatOptions() {
     }),
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
   };
+}
+
+/** Persist a locally edited transcript (delete / edit-truncate) so it
+ * survives a reload — the server otherwise only saves at stream end. */
+export function persistTranscript(messages: unknown[]) {
+  void fetch("/api/chat", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages }),
+  }).catch(() => {});
 }

@@ -8,7 +8,7 @@ import type { ChatBootstrap } from "@/lib/bootstrap";
 import { firstText, groupSessions, isImagePart, mergeHistory, type ChatSession } from "@/lib/chat-sessions";
 import { useVoiceOut } from "@/hooks/useVoiceOut";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
-import { parityChatOptions } from "@/components/chat/parity/chat-store";
+import { parityChatOptions, persistTranscript, setChatContext } from "@/components/chat/parity/chat-store";
 import { stampApprovals, useSendQueue, useShortcuts, useVersions, type Attachment } from "@/components/chat/parity/ChatExtras";
 
 async function fetchFollowups(reply: string): Promise<string[]> {
@@ -158,6 +158,11 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     [streaming, stopSpeech, resetTransient, sendMessage, mode, attachments],
   );
 
+  // Mode rides in the transport body too, so approval auto-resends keep it.
+  useEffect(() => {
+    setChatContext({ mode });
+  }, [mode]);
+
   // Messages typed while a reply streams are queued and sent in order.
   const queue = useSendQueue(streaming, (t) => send(t, null));
   const submit = useCallback(
@@ -186,12 +191,18 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       const idx = messages.findIndex((m) => m.id === id);
       if (idx < 0 || streaming) return;
       setInput(firstText(messages[idx]));
-      setMessages(messages.slice(0, idx));
+      const kept = messages.slice(0, idx);
+      setMessages(kept);
+      persistTranscript(kept);
     },
     [messages, setMessages, streaming],
   );
   const deleteMessage = useCallback(
-    (id: string) => setMessages(messages.filter((m) => m.id !== id)),
+    (id: string) => {
+      const kept = messages.filter((m) => m.id !== id);
+      setMessages(kept);
+      persistTranscript(kept);
+    },
     [messages, setMessages],
   );
 

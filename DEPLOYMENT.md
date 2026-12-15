@@ -48,6 +48,16 @@ Push the branch and deploy as usual (Vercel or self-hosted). New dependencies: `
 - On Android, install the PWA so JARVIS appears in the system **Share** sheet (Web Share Target).
 - Existing provider keys stay plaintext until they are next saved. Re-save each profile once to encrypt it.
 
+## Security behaviour to know
+
+- **Login lockout:** after 5 wrong passphrases, sign-in locks for 60 s, doubling each time up to 1 h. The lock is global, so someone guessing could keep the passphrase login locked. **Passkey sign-in is exempt**, so register a passkey to always have a way in.
+- **Idle lock** signs the session out (cookie dropped); it is not just a screen cover.
+- **Paired devices** can chat and use the inbox. Only the main (passphrase/passkey) session can pair new devices, revoke or rename devices, or register passkeys. Revoking a device also deletes its push subscriptions.
+- **Pairing codes:** one wrong guess invalidates every live code. If pairing fails, mint a new code.
+- **MCP servers:** every tool needs approval by default (`*`). List specific tool names to let read-only tools run without asking.
+- **Automations and Telegram** never get approval-gated tools (send email, calendar/task create, films, video, `run_code`) or MCP tools.
+- **Share target** is POST-only (the OS share sheet). There is no GET/bookmarklet entry, because a GET entry would allow cross-site injection.
+
 ## Known limits
 
 - Local/on-device models are deferred: see `docs/superpowers/future/local-models.md`.
