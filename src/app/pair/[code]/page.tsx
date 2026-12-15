@@ -1,11 +1,19 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 /** Landing page for a scanned pairing QR (/pair/<code>). Public: it trades the
  * single-use code for this device's own revocable session. */
 export default function PairPage() {
+  return (
+    <Suspense fallback={null}>
+      <PairForm />
+    </Suspense>
+  );
+}
+
+function PairForm() {
   const { code } = useParams<{ code: string }>();
   const router = useRouter();
   const [name, setName] = useState("");

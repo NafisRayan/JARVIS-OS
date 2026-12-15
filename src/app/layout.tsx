@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import RegisterSW from "@/components/RegisterSW";
 import { AppPrefs } from "@/components/chat/parity/AppPrefs";
 import { PREFS_BOOT_SCRIPT } from "@/components/chat/parity/prefs-boot";
@@ -27,7 +28,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         {children}
         <RegisterSW />
-        <AppPrefs />
+        <Suspense fallback={null}>
+          <AppPrefs />
+        </Suspense>
       </body>
     </html>
   );
