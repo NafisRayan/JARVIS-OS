@@ -31,8 +31,41 @@ export default function LoginPage() {
     if (res.ok) {
       router.push("/os");
       router.refresh();
+    } else if (res.status === 429) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      setError(body.error ?? "Too many attempts. Try again later.");
     } else {
       setError("Wrong passphrase, sir.");
+    }
+  }
+
+  // Passkey (fingerprint / Face ID / Windows Hello) sign-in, when registered.
+  async function passkey() {
+    setError("");
+    setBusy(true);
+    try {
+      const opts = await fetch("/api/auth/webauthn/login-options", { method: "POST" }).then((r) => r.json());
+      if (!opts.available) {
+        setError("No passkey registered yet — add one in Settings → Security.");
+        return;
+      }
+      const { startAuthentication } = await import("@simplewebauthn/browser");
+      const response = await startAuthentication({ optionsJSON: opts });
+      const res = await fetch("/api/auth/webauthn/login-verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ response }),
+      });
+      if (res.ok) {
+        router.push("/os");
+        router.refresh();
+      } else {
+        setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Passkey failed.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Passkey failed.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -68,6 +101,14 @@ export default function LoginPage() {
             className="mt-6 w-full rounded-full bg-os-bright py-4 text-base font-medium text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-[1.02] disabled:cursor-default disabled:opacity-35"
           >
             {busy ? "VERIFYING…" : "Enter"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void passkey()}
+            disabled={busy}
+            className="mt-3 w-full rounded-full border border-os-hairline py-3.5 font-os-mono text-[11px] tracking-[0.08em] text-os-soft transition-colors hover:border-os-bright hover:text-os-bright disabled:opacity-35"
+          >
+            USE PASSKEY
           </button>
         </form>
       </div>

@@ -34,6 +34,19 @@ import { UsageSection } from "./sections/UsageSection";
 import { BackupSection } from "./sections/BackupSection";
 import { TelegramSection } from "./sections/TelegramSection";
 import { WebhooksSection } from "./sections/WebhooksSection";
+import * as basicKit from "./fields";
+import { ProjectsSection, PersonasSection } from "@/components/chat/parity/ProjectsPersonas";
+import {
+  AppearanceSection,
+  DevicesSection,
+  DiagnosticsSection,
+  ImageStudioSettings,
+  McpSection,
+  SearchSection,
+  SecuritySection,
+  StorageSection,
+  VoiceInputSection,
+} from "@/components/chat/parity/SettingsSections";
 
 /** Two-pane /basic settings: sticky topic sidebar (desktop) / drawer (mobile),
  * one topic at a time right. Form fields autosave; per-topic actions keep
@@ -514,6 +527,15 @@ export default function SettingsView() {
       dot: null,
     },
     { id: "webhooks", label: "Webhooks", sub: s?.hookSecret ? "secret active" : "no secret yet", dot: null },
+    { id: "projects", label: "Projects", sub: "instructions, knowledge", dot: null },
+    { id: "personas", label: "Personas", sub: "voices & own memory", dot: null },
+    { id: "search", label: "Web search", sub: "DuckDuckGo / Brave / Tavily", dot: null },
+    { id: "mcp", label: "MCP servers", sub: "extra tools", dot: null },
+    { id: "media", label: "Images & voice input", sub: "studio, Whisper", dot: null },
+    { id: "devices", label: "Devices", sub: "QR pairing", dot: null },
+    { id: "security", label: "Security", sub: "passkeys, app lock", dot: null },
+    { id: "appearance", label: "Appearance & language", sub: "theme, language", dot: null },
+    { id: "system", label: "Storage & diagnostics", sub: "cleanup, problem report", dot: null },
   ];
 
   if (!s) {
@@ -639,6 +661,25 @@ export default function SettingsView() {
             )}
             {topic === "telegram" && <TelegramSection configured={telegramConfigured} />}
             {topic === "webhooks" && <WebhooksSection hookSecret={s.hookSecret} />}
+            {topic === "projects" && <ProjectsSection kit={basicKit} />}
+            {topic === "personas" && <PersonasSection kit={basicKit} />}
+            {topic === "search" && <SearchSection kit={basicKit} />}
+            {topic === "mcp" && <McpSection kit={basicKit} />}
+            {topic === "media" && (
+              <>
+                <ImageStudioSettings kit={basicKit} />
+                <VoiceInputSection kit={basicKit} />
+              </>
+            )}
+            {topic === "devices" && <DevicesSection kit={basicKit} />}
+            {topic === "security" && <SecuritySection kit={basicKit} />}
+            {topic === "appearance" && <AppearanceSection kit={basicKit} />}
+            {topic === "system" && (
+              <>
+                <StorageSection kit={basicKit} />
+                <DiagnosticsSection kit={basicKit} />
+              </>
+            )}
           </Pane>
         </div>
       </div>

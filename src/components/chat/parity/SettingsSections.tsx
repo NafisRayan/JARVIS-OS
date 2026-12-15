@@ -93,7 +93,17 @@ export function VoiceInputSection({ kit }: { kit: Kit }) {
         </Select>
       </Field>
       <Field label="LANGUAGE">
-        <Select value={String(s.sttLanguage ?? "en")} onChange={(e) => void patch({ sttLanguage: e.target.value })}>
+        <Select
+          value={String(s.sttLanguage ?? "en")}
+          onChange={(e) => {
+            try {
+              localStorage.setItem("jarvis-stt-language", e.target.value);
+            } catch {
+              /* ignore */
+            }
+            void patch({ sttLanguage: e.target.value });
+          }}
+        >
           {STT_LANGUAGES.map(([v, l]) => (
             <option key={v} value={v}>
               {l}
@@ -102,7 +112,17 @@ export function VoiceInputSection({ kit }: { kit: Kit }) {
         </Select>
       </Field>
       <Field label="MIC MODE">
-        <Select value={String(s.micMode ?? "auto")} onChange={(e) => void patch({ micMode: e.target.value })}>
+        <Select
+          value={String(s.micMode ?? "auto")}
+          onChange={(e) => {
+            try {
+              localStorage.setItem("jarvis-mic-mode", e.target.value);
+            } catch {
+              /* ignore */
+            }
+            void patch({ micMode: e.target.value });
+          }}
+        >
           <option value="hold">Hold to talk</option>
           <option value="tap">Tap to start / stop</option>
           <option value="auto">Auto — stops when you go quiet</option>

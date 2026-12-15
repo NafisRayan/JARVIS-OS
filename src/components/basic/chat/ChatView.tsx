@@ -7,6 +7,20 @@ import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 import { useDragScroll } from "@/hooks/useDragScroll";
 import { useChat } from "@ai-sdk/react";
+import { parityChatOptions } from "@/components/chat/parity/chat-store";
+import {
+  AttachButtons,
+  AttachmentChips,
+  ContextPicker,
+  GenerationParamsButton,
+  QueueChips,
+  stampApprovals,
+  useSendQueue,
+  useShortcuts,
+  useVersions,
+  type Attachment,
+} from "@/components/chat/parity/ChatExtras";
+import { GuideButton, SetupWizard, SharedSheet, useSetup } from "@/components/chat/parity/Onboarding";
 import type { UIMessage } from "ai";
 import type { AgentMode } from "@/lib/jarvis-agent";
 import { VOICE_OPTIONS } from "@/lib/voices";
@@ -90,9 +104,14 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
   // but firing later); synced in an effect after `messages` exists.
   const messagesRef = useRef<UIMessage[]>([]);
 
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const parityOpts = useMemo(() => parityChatOptions(), []);
+  const [setup, reloadSetup] = useSetup();
+  const [wizardClosed, setWizardClosed] = useState(false);
   const chat = useChat({
     id: "jarvis",
     messages: bootstrap.messages,
+    ...parityOpts,
     onFinish: ({ message, messages: updated }) => {
       // Track finished exchanges so Recent/History include chats created in
       // this visit (bootstrap.messages alone is static for the whole session).
@@ -122,7 +141,7 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
       }
     },
   });
-  const { messages, sendMessage, status: chatStatus, stop: stopChat, regenerate: regenerateChat, setMessages, clearError } =
+  const { messages, sendMessage, status: chatStatus, stop: stopChat, regenerate: regenerateChat, setMessages, clearError, addToolApprovalResponse } =
     chat;
 
   // Keep the ref in sync for callbacks registered above (onError salvage).
@@ -141,7 +160,7 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
   const send = useCallback(
     (text: string, image?: string | null) => {
       const trimmed = text.trim();
-      if ((!trimmed && !image) || streaming) return;
+      if ((!trimmed && !image && !attachments.length) || streaming) return;
       stopSpeech(); // never let an old reply keep talking over a new input
       setError("");
       clearError();
@@ -151,16 +170,45 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
       clearTimeout(clearTimer.current);
       setInput("");
       setImageB64(null);
+      const blocks = attachments.map((a) => ({ type: "text" as const, text: a.block }));
+      setAttachments([]);
       sendMessage(
         {
-          text: trimmed,
-          ...(image ? { files: [{ type: "file" as const, mediaType: "image/jpeg", url: image }] } : {}),
+          parts: [
+            ...(trimmed ? [{ type: "text" as const, text: trimmed }] : []),
+            ...blocks,
+            ...(image ? [{ type: "file" as const, mediaType: "image/jpeg", url: image }] : []),
+          ],
         },
         { body: { mode } },
       );
     },
-    [streaming, sendMessage, clearError, stopSpeech, mode],
+    [streaming, sendMessage, clearError, stopSpeech, mode, attachments],
   );
+
+  // Typed while a reply streams → queued, sent in order afterwards.
+  const queue = useSendQueue(streaming, (t) => send(t));
+  const submit = useCallback(
+    (text: string, image?: string | null) => {
+      if (streaming) {
+        queue.enqueue(text);
+        setInput("");
+        return;
+      }
+      send(text, image);
+    },
+    [streaming, queue, send],
+  );
+  const versions = useVersions({ messages, setMessages, regenerate: regenerateChat, streaming });
+  useEffect(() => {
+    const stamped = stampApprovals(messages);
+    if (stamped) setMessages(stamped);
+  }, [messages, setMessages]);
+  useShortcuts({
+    streaming,
+    onStop: () => void stopChat(),
+    onFocusComposer: () => composerRef.current?.focus(),
+  });
 
   const { listening, supported, interim, error: sttError, phase, start, stop } = useVoiceInput(
     (text) => send(text),
@@ -515,6 +563,11 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
         }}
         onOpenSession={openSession}
         onClose={() => setSidebarOpen(false)}
+        onDeleted={(sess) => {
+          const ids = new Set(sess.messages.map((m) => m.id));
+          setHistory((h) => h.filter((m) => !ids.has(m.id)));
+          if (messages.some((m) => ids.has(m.id))) setMessages(messages.filter((m) => !ids.has(m.id)));
+        }}
       />
 
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -571,6 +624,10 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
               </button>
             )}
             {shareNote && <span className="text-xs text-muted">{shareNote}</span>}
+            <span className="flex items-center text-muted">
+              <ContextPicker />
+              <GuideButton />
+            </span>
             <button
               onClick={clearTranscript}
               className="flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
@@ -614,8 +671,22 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
               <Composer
                 input={input}
                 setInput={setInput}
-                onSend={send}
+                onSend={submit}
                 streaming={streaming}
+                canQueue
+                hasAttachments={attachments.length > 0}
+                topSlot={
+                  <>
+                    <QueueChips queue={queue.queue} onClear={queue.clear} />
+                    <AttachmentChips items={attachments} onRemove={(i) => setAttachments(attachments.filter((_, k) => k !== i))} />
+                  </>
+                }
+                toolsSlot={
+                  <span className="flex items-center text-muted">
+                    <AttachButtons onFile={(a) => setAttachments((prev) => [...prev, a])} />
+                    <GenerationParamsButton />
+                  </span>
+                }
                 onStop={() => stopChat()}
                 imageB64={imageB64}
                 setImageB64={setImageB64}
@@ -711,7 +782,14 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
             speakingIdx={speakingIdx}
             rate={rate}
             ratings={ratings}
-            regenerate={(messageId) => void regenerateChat({ messageId })}
+            regenerate={(messageId) => versions.regenerate(messageId)}
+            onSelectVersion={versions.select}
+            onDelete={(id) => setMessages(messages.filter((x) => x.id !== id))}
+            onApprove={addToolApprovalResponse}
+            onDismissError={() => {
+              setError("");
+              clearError();
+            }}
             interim={interim}
             storageOffline={storageOffline}
             error={error}
@@ -726,8 +804,22 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
               <Composer
                 input={input}
                 setInput={setInput}
-                onSend={send}
+                onSend={submit}
                 streaming={streaming}
+                canQueue
+                hasAttachments={attachments.length > 0}
+                topSlot={
+                  <>
+                    <QueueChips queue={queue.queue} onClear={queue.clear} />
+                    <AttachmentChips items={attachments} onRemove={(i) => setAttachments(attachments.filter((_, k) => k !== i))} />
+                  </>
+                }
+                toolsSlot={
+                  <span className="flex items-center text-muted">
+                    <AttachButtons onFile={(a) => setAttachments((prev) => [...prev, a])} />
+                    <GenerationParamsButton />
+                  </span>
+                }
                 onStop={() => stopChat()}
                 imageB64={imageB64}
                 setImageB64={setImageB64}
@@ -745,6 +837,18 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
           </div>
         )}
       </div>
+
+      <SharedSheet onAsk={(t) => submit(t)} onImprove={(t) => submit(`Improve this text and reply with only the improved version:\n\n${t}`)} />
+      {setup?.showWizard && !wizardClosed && (
+        <SetupWizard
+          setup={setup}
+          onClose={() => {
+            setWizardClosed(true);
+            void reloadSetup();
+            void refreshProviders();
+          }}
+        />
+      )}
 
       {/* Camera (live) overlay */}
       {cameraMode && (

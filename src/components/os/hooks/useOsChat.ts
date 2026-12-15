@@ -31,6 +31,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   const [followups, setFollowups] = useState<string[]>([]);
   const [history, setHistory] = useState<UIMessage[]>(bootstrap.messages);
   const followupReq = useRef(0);
+  const voiceStartRef = useRef<() => void>(() => {});
   const soundRef = useRef(soundOn);
   const { speak, stop: stopSpeech } = useVoiceOut();
 
@@ -49,7 +50,21 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       setHistory((h) => mergeHistory(h, messages));
       const text = firstText(message).trim();
       if (!text) return;
-      if (soundRef.current) speak(text).catch(() => {});
+      // Hands-free mic mode: reopen the mic once the spoken reply ends.
+      const handsFree = (() => {
+        try {
+          return localStorage.getItem("jarvis-mic-mode") === "handsfree";
+        } catch {
+          return false;
+        }
+      })();
+      if (soundRef.current)
+        speak(text)
+          .then(() => {
+            if (handsFree) voiceStartRef.current();
+          })
+          .catch(() => {});
+      else if (handsFree) voiceStartRef.current();
       const req = ++followupReq.current;
       fetchFollowups(text)
         .then((s) => {
@@ -191,6 +206,11 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     messagesRef.current = messages;
   });
   const voice = useVoiceInput((text) => sendRef.current(text, imageRef.current), { cloudStt: bootstrap.cloudStt });
+  useEffect(() => {
+    voiceStartRef.current = () => {
+      if (!voice.listening) voice.start();
+    };
+  });
 
   const newSessionRef = useRef<() => void>(() => {});
   useShortcuts({
@@ -249,6 +269,15 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     newSessionRef.current = newSession;
   });
 
+  const removeSession = useCallback(
+    (s: ChatSession) => {
+      const ids = new Set(s.messages.map((m) => m.id));
+      setHistory((h) => h.filter((m) => !ids.has(m.id)));
+      if (messages.some((m) => ids.has(m.id))) setMessages(messages.filter((m) => !ids.has(m.id)));
+    },
+    [messages, setMessages],
+  );
+
   const sessions = useMemo(() => groupSessions(mergeHistory(history, messages)), [history, messages]);
   const activeSessionId = messages.find((m) => m.role === "user")?.id ?? null;
 
@@ -290,6 +319,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     restoreCleared,
     newSession,
     openSession,
+    removeSession,
     readAloud,
     voice,
   };

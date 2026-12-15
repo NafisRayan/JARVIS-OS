@@ -7,6 +7,8 @@ import { compactIfNeeded } from "@/lib/compaction";
 import { computeMeta } from "@/lib/gen-meta";
 import { adviceFor, classifyProviderError } from "@/lib/advice";
 import { getChatModel } from "@/lib/ai";
+import { getSettings } from "@/lib/settings";
+import { replyLanguageInstruction } from "@/lib/i18n/reply-language";
 import { clearChat, lastClearEpoch, saveChat } from "@/lib/chatStore";
 import { logUsage } from "@/lib/usage";
 
@@ -102,7 +104,7 @@ export async function POST(request: Request) {
       mode,
       provider,
       {
-        extraInstructions: ctx.systemPrompt,
+        extraInstructions: [ctx.systemPrompt, replyLanguageInstruction((await getSettings()).uiLanguage)].filter(Boolean).join("\n\n"),
         toolContext: {
           memoryPersonaId: ctx.memoryPersonaId,
           projectId: ctx.projectId,

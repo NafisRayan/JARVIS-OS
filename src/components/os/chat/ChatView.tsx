@@ -47,6 +47,7 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
         onCloseDrawer={() => setDrawerOpen(false)}
         onNew={chat.newSession}
         onOpen={chat.openSession}
+        onDeleted={chat.removeSession}
       />
 
       <div className="relative flex h-full min-w-0 flex-1 flex-col">
