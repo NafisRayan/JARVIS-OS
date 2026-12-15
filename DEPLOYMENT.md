@@ -1,0 +1,55 @@
+# Deployment checklist — OGAM parity release (branch `feat/ogam-parity`)
+
+Do these in order. Steps 1–3 must happen **before** the new code serves traffic.
+
+## 1. Database schema (required)
+
+The release adds columns to existing tables (`settings`, `messages`, `memories`, `documents`, `push_subscriptions`) and new tables (`providers`, `projects`, `conversations`, `personas`, `mcp_servers`, `films`, `devices`, `pair_codes`, `inbox_items`, `auth_state`, `webauthn_credentials`, `auth_challenges`).
+
+Drizzle selects every column, so an un-pushed database breaks `getSettings()` and chat.
+
+```bash
+DATABASE_URL=<neon pooled url> npx drizzle-kit push
+```
+
+> ⚠️ During development, `drizzle-kit push --force` was run with this repo's `.env.local`. That file points at the Neon database, so **the schema may already be applied there**. All parity changes are additive. Still, `--force` auto-approves dropping anything in the database that `src/db/schema.ts` does not define. Check that Neon still has every table and column you expect.
+> `drizzle.config.ts` loads `.env.local`. To push against local PGlite, run `DATABASE_URL= npx drizzle-kit push`.
+
+## 2. Environment variables
+
+| Variable | Required | Why |
+|---|---|---|
+| `JARVIS_PASSPHRASE` | yes (existing) | login |
+| `JARVIS_SECRET_KEY` | **strongly recommended** | AES-256-GCM key for API keys stored at rest (provider keys, search key, STT key, MCP headers/OAuth tokens). Without it, encryption falls back to a key derived from the passphrase, so **changing the passphrase makes stored keys unreadable**. Pick a long random string and never change it. |
+| `TOOL_APPROVAL_SECRET` | recommended | HMAC secret binding chat approvals (send email, calendar, tasks, films, MCP write tools) to this server. Falls back to a value derived from the passphrase. |
+| `APP_URL` | yes for pairing/passkeys/MCP OAuth | Public origin, no trailing slash. Used for the QR pairing link, the WebAuthn RP ID/origin and the MCP OAuth redirect (`/api/mcp/oauth/callback`). |
+| `DATABASE_URL` | yes on Vercel (existing) | Neon pooled URL |
+
+Existing secrets (Google, Telegram, VAPID) are unchanged.
+
+## 3. Google re-consent (only if you want `send_email`)
+
+The OAuth request now includes `gmail.send`. Accounts connected before this release keep working for read, drafts and calendar. To let JARVIS **send** email (always behind your in-chat approval), go to **Settings → Gmail** and reconnect once. Also add the `gmail.send` scope to the OAuth consent screen in Google Cloud.
+
+## 4. Deploy
+
+```bash
+npm run check      # typegen + tsc + eslint + vitest (47 files / 344 tests at release)
+npm run build
+```
+
+Push the branch and deploy as usual (Vercel or self-hosted). New dependencies: `@ai-sdk/mcp`, `qrcode`, `@simplewebauthn/server`, `@simplewebauthn/browser`.
+
+## 5. After deploy
+
+- Sign in. With no provider profile, the first-run wizard opens. Add a profile or skip it.
+- **Settings → System → Security**: add a passkey (fingerprint / Windows Hello). Optionally set an idle lock.
+- **Settings → Channels → Devices**: pair your phone from the QR code.
+- On Android, install the PWA so JARVIS appears in the system **Share** sheet (Web Share Target).
+- Existing provider keys stay plaintext until they are next saved. Re-save each profile once to encrypt it.
+
+## Known limits
+
+- Local/on-device models are deferred: see `docs/superpowers/future/local-models.md`.
+- The Android native text-selection ("Improve") entry needs the Android SDK. The PWA share target covers sharing text into JARVIS until then.
+- `make_film` renders clips in the background with Next `after()`. On Vercel Hobby (60 s) long clips get parked, and `check_video` or reopening the film links them later.
