@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
-import { DEVICE_COOKIE_PREFIX, validateDeviceToken } from "@/lib/devices";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (await isValidSession(token)) return NextResponse.next();
-  // Paired devices carry their own revocable token (devices.ts).
-  if (token?.startsWith(DEVICE_COOKIE_PREFIX) && (await validateDeviceToken(token))) return NextResponse.next();
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }

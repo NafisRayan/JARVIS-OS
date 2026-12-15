@@ -118,6 +118,7 @@ export async function listDocuments() {
         id: documents.id,
         name: documents.name,
         mime: documents.mime,
+        projectId: documents.projectId,
         size: documents.size,
         createdAt: documents.createdAt,
       })

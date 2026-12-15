@@ -33,5 +33,10 @@ export async function expectedSessionToken(): Promise<string> {
 
 export async function isValidSession(token: string | undefined): Promise<boolean> {
   if (!token) return false;
+  // Paired devices carry their own revocable token (see devices.ts).
+  if (token.startsWith("d1.")) {
+    const { validateDeviceToken } = await import("@/lib/devices");
+    return (await validateDeviceToken(token)) !== null;
+  }
   return constantTimeEqualHex(token, await expectedSessionToken());
 }
