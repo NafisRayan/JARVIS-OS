@@ -8,6 +8,18 @@ import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { firstText, quizFromMessage, toolChips } from "@/lib/chat-sessions";
 import QuizPlayer from "@/components/chat/QuizPlayer";
+import {
+  AdviceCard,
+  ApprovalCards,
+  attachmentName,
+  errorText,
+  GenerationMetaLine,
+  isAttachmentText,
+  LoadingTip,
+  MessageActions,
+  parseAdvice,
+  ThinkingBlock,
+} from "@/components/chat/parity/ChatExtras";
 
 type Props = {
   messages: UIMessage[];
@@ -16,8 +28,13 @@ type Props = {
   error: string;
   followups: string[];
   onFollowup: (text: string) => void;
-  onRegenerate: () => void;
+  onRegenerate: (id?: string) => void;
   onReadAloud: (m: UIMessage) => void;
+  onSelectVersion: (id: string, i: number) => void;
+  onEdit: (id: string) => void;
+  onDelete: (id: string) => void;
+  onApprove: (r: { id: string; approved: boolean; reason?: string }) => void;
+  onDismissError: () => void;
 };
 
 /** react-markdown passes its AST `node` in props; keep it off the DOM. */
@@ -96,11 +113,17 @@ export function MessageList(p: Props) {
       <div className="flex flex-col">
         {p.storageError && <Notice>STORAGE IS OFFLINE — CHAT HISTORY UNAVAILABLE.</Notice>}
 
-        {p.messages.map((m) => {
+        {p.messages.map((m, idx) => {
           const text = firstText(m);
           if (m.role === "user") {
+            const files = m.parts.filter((x): x is { type: "text"; text: string } => x.type === "text" && isAttachmentText(x.text));
             return (
-              <div key={m.id} className="my-5 flex flex-col items-end gap-2 sm:my-[26px]">
+              <div key={m.id} className="group my-5 flex flex-col items-end gap-2 sm:my-[26px]">
+                {files.map((f, i) => (
+                  <span key={`f${i}`} className="rounded-full bg-os-tag px-3 py-1 font-os-mono text-[11px] text-os-soft">
+                    📎 {attachmentName(f.text)}
+                  </span>
+                ))}
                 {m.parts.map((part, i) =>
                   part.type === "file" && part.mediaType.startsWith("image/") ? (
                     // User attachments are data URLs: next/image can't optimize them.
@@ -118,9 +141,13 @@ export function MessageList(p: Props) {
                     {text}
                   </p>
                 )}
+                <div className="text-os-soft opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                  <MessageActions message={m} streaming={p.streaming} onEdit={() => p.onEdit(m.id)} onDelete={() => p.onDelete(m.id)} />
+                </div>
               </div>
             );
           }
+          const prevUser = [...p.messages.slice(0, idx)].reverse().find((x) => x.role === "user");
 
           const chips = toolChips(m);
           const quiz = quizFromMessage(m);
@@ -141,6 +168,8 @@ export function MessageList(p: Props) {
                   ))}
                 </ul>
               )}
+              <ThinkingBlock message={m} streaming={p.streaming && idx === p.messages.length - 1} />
+              <ApprovalCards message={m} isLast={idx === p.messages.length - 1} respond={p.onApprove} />
               <div className="text-base leading-[1.45] font-medium break-words sm:text-[17px]">
                 <ReactMarkdown remarkPlugins={[remarkGfm]} components={md}>
                   {text}
@@ -152,26 +181,26 @@ export function MessageList(p: Props) {
                   <QuizPlayer quiz={quiz} variant="os" />
                 </div>
               )}
-              {!p.streaming && text && (
-                <div className="flex flex-wrap gap-x-[26px] gap-y-2 pt-1.5 pb-[18px] font-os-mono text-[11px] tracking-[0.05em] text-os-soft">
-                  <CopyButton text={text} />
-                  <button type="button" onClick={p.onRegenerate} className="hover:text-os-bright hover:underline hover:underline-offset-[3px]">
-                    REGENERATE
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => p.onReadAloud(m)}
-                    className="hover:text-os-bright hover:underline hover:underline-offset-[3px]"
-                  >
-                    READ ALOUD
-                  </button>
+              <GenerationMetaLine message={m} />
+              {!(p.streaming && idx === p.messages.length - 1) && (text || m.parts.length > 0) && (
+                <div className="pt-1 pb-3 text-os-soft">
+                  <MessageActions
+                    message={m}
+                    question={prevUser ? firstText(prevUser) : ""}
+                    streaming={p.streaming}
+                    onRegenerate={() => p.onRegenerate(m.id)}
+                    onReadAloud={() => p.onReadAloud(m)}
+                    onDelete={() => p.onDelete(m.id)}
+                    onSelectVersion={(i) => p.onSelectVersion(m.id, i)}
+                  />
                 </div>
               )}
             </article>
           );
         })}
 
-        {p.error && <Notice>{p.error}</Notice>}
+        <LoadingTip waiting={p.streaming && lastMessage?.role === "user"} />
+        {p.error && (parseAdvice(p.error) ? <AdviceCard error={p.error} onDismiss={p.onDismissError} /> : <Notice>{errorText(p.error)}</Notice>)}
 
         {!p.streaming && p.followups.length > 0 && (
           <ul className="flex flex-col gap-0.5 border-t border-os-hairline pt-2" aria-label="Suggested follow-ups">

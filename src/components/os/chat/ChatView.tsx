@@ -11,6 +11,8 @@ import { ChatSidebar } from "./ChatSidebar";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import { ModelMenu } from "./ModelMenu";
+import { ContextPicker } from "@/components/chat/parity/ChatExtras";
+import { GuideButton, SetupWizard, SharedSheet, useSetup } from "@/components/chat/parity/Onboarding";
 
 type Props = {
   chat: OsChat;
@@ -31,6 +33,8 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
   const [visionCapable, setVisionCapable] = useState(initialVision);
   // Active profile id (null = legacy); keys ModelMenu so its cached list resets.
   const [providerKey, setProviderKey] = useState<number | null>(null);
+  const [setup, reloadSetup] = useSetup();
+  const [wizardClosed, setWizardClosed] = useState(false);
 
   return (
     <div className="flex h-full min-h-0">
@@ -83,7 +87,11 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
             onError={setModelError}
           />
           <span className="hidden shrink-0 sm:inline">— {chat.mode.toUpperCase()}</span>
-          <SoundToggle on={soundOn} onToggle={onToggleSound} className="ml-auto shrink-0" />
+          <span className="ml-auto flex shrink-0 items-center gap-1 text-os-soft">
+            <ContextPicker className="md:hidden" />
+            <GuideButton />
+          </span>
+          <SoundToggle on={soundOn} onToggle={onToggleSound} className="shrink-0" />
         </header>
 
         {chat.cleared && (
@@ -106,11 +114,27 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
           error={chat.error || modelError}
           followups={chat.followups}
           onFollowup={(f) => chat.send(f)}
-          onRegenerate={() => void chat.regenerate()}
+          onRegenerate={(id) => chat.regenerate(id)}
           onReadAloud={chat.readAloud}
+          onSelectVersion={chat.selectVersion}
+          onEdit={chat.editMessage}
+          onDelete={chat.deleteMessage}
+          onApprove={chat.respondApproval}
+          onDismissError={chat.clearError}
         />
 
         <Composer chat={chat} clearNav={!desktopSidebar} visionCapable={visionCapable} />
+        <SharedSheet onAsk={(t) => chat.send(t)} onImprove={(t) => chat.send(`Improve this text and reply with only the improved version:\n\n${t}`)} />
+        {setup?.showWizard && !wizardClosed && (
+          <SetupWizard
+            setup={setup}
+            onClose={() => {
+              setWizardClosed(true);
+              void reloadSetup();
+              void refreshProviders();
+            }}
+          />
+        )}
       </div>
     </div>
   );

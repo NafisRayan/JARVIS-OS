@@ -19,6 +19,21 @@ import { SkillsSection } from "./sections/SkillsSection";
 import { TelegramSection } from "./sections/TelegramSection";
 import { UsageSection } from "./sections/UsageSection";
 import { WebhooksSection } from "./sections/WebhooksSection";
+import * as osKit from "./fields";
+import { ProjectsSection, PersonasSection } from "@/components/chat/parity/ProjectsPersonas";
+import {
+  AppearanceSection,
+  DevicesSection,
+  DiagnosticsSection,
+  ImageStudioSettings,
+  McpSection,
+  SearchSection,
+  SecuritySection,
+  StorageSection,
+  VoiceInputSection,
+} from "@/components/chat/parity/SettingsSections";
+
+const kit = osKit;
 
 type Form = Pick<
   PublicSettings,
@@ -494,7 +509,11 @@ export function SettingsView({ active }: { active: boolean }) {
                   </Card>
                 </div>
               </div>
-            </Group>
+              <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                  <ImageStudioSettings kit={kit} />
+                  <VoiceInputSection kit={kit} />
+                </div>
+              </Group>
             )}
 
             {group === "set-knowledge" && (
@@ -508,8 +527,14 @@ export function SettingsView({ active }: { active: boolean }) {
                   <div className="grid grid-cols-1 items-start gap-5">
                     <DocumentsSection />
                     <FeedsSection initial={load.state === "ready" ? load.extra.rssFeeds : []} />
+                    <SearchSection kit={kit} />
                   </div>
-                  <SkillsSection />
+                  <div className="grid grid-cols-1 items-start gap-5">
+                    <SkillsSection />
+                    <McpSection kit={kit} />
+                  </div>
+                  <ProjectsSection kit={kit} />
+                  <PersonasSection kit={kit} />
                 </div>
               </Group>
             )}
@@ -524,6 +549,7 @@ export function SettingsView({ active }: { active: boolean }) {
                 <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
                   <GmailSection />
                   <TelegramSection configured={load.state === "ready" && load.extra.telegramConfigured} />
+                  <DevicesSection kit={kit} />
                 </div>
               </Group>
             )}
@@ -546,10 +572,14 @@ export function SettingsView({ active }: { active: boolean }) {
             )}
 
             {group === "set-system" && (
-              <Group id="set-system" index="05" title="System" blurb="Usage, backup and restore.">
+              <Group id="set-system" index="05" title="System" blurb="Usage, backup, security, appearance, storage and diagnostics.">
                 <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
                   <UsageSection />
                   <BackupSection />
+                  <SecuritySection kit={kit} />
+                  <AppearanceSection kit={kit} />
+                  <StorageSection kit={kit} />
+                  <DiagnosticsSection kit={kit} />
                 </div>
               </Group>
             )}

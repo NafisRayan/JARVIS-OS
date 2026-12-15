@@ -8,11 +8,15 @@ import { MemoriesSection } from "./MemoriesSection";
 import { NotesSection } from "./NotesSection";
 import { RemindersSection } from "./RemindersSection";
 import { TodosSection } from "./TodosSection";
+import * as osKit from "../settings/fields";
+import { GallerySection, InboxSection, WriteSection } from "@/components/chat/parity/DataPanels";
+import { Checklist, useSetup } from "@/components/chat/parity/Onboarding";
 
 /** Personal data: to-dos, notes, memory, reminders, events, chat history and
  * automations. Each section loads its own list the first time the view opens
  * and refreshes only itself after a change. */
 export function DataView({ active }: { active: boolean }) {
+  const [setup] = useSetup();
   return (
     <div
       className={cn(
@@ -34,6 +38,12 @@ export function DataView({ active }: { active: boolean }) {
         <EventsSection active={active} />
         <HistorySection />
         <AutomationsSection active={active} />
+        <InboxSection kit={osKit} />
+        <WriteSection kit={osKit} />
+        {setup && <Checklist setup={setup} />}
+      </div>
+      <div className="mt-5">
+        <GallerySection kit={osKit} />
       </div>
     </div>
   );

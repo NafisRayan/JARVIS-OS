@@ -63,7 +63,9 @@ export function mergeHistory(history: UIMessage[], messages: UIMessage[]): UIMes
 /** Joined text of a message's text parts (tool/file parts are skipped). */
 export function firstText(m: UIMessage): string {
   return m.parts
-    .filter((p): p is { type: "text"; text: string } => p.type === "text")
+    // inline file attachments travel as "[Attached: name] …" text parts;
+    // they render as chips, never as prose / speech / titles
+    .filter((p): p is { type: "text"; text: string } => p.type === "text" && !p.text.startsWith("[Attached: "))
     .map((p) => p.text)
     .join(" ");
 }
