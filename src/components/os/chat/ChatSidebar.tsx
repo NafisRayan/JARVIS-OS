@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { ChatSession } from "@/lib/chat-sessions";
+import { SessionRow } from "@/components/chat/parity/SessionActions";
 
 type Props = {
   sessions: ChatSession[];
@@ -16,6 +17,7 @@ type Props = {
   onCloseDrawer: () => void;
   onNew: () => void;
   onOpen: (s: ChatSession) => void;
+  onDeleted?: (s: ChatSession) => void;
 };
 
 /** Session history. A docked column on desktop; a drawer with backdrop on
@@ -85,7 +87,8 @@ export function ChatSidebar(p: Props) {
             return (
               // Key by first-message id with an index tiebreaker (QA-10): two
               // sessions can share a title, and legacy rows can share ids.
-              <li key={`${s.messages[0]?.id ?? s.title}-${i}`}>
+              <li key={`${s.messages[0]?.id ?? s.title}-${i}`} className="text-os-soft">
+                <SessionRow session={s} onDeleted={(x) => p.onDeleted?.(x)}>
                 <button
                   type="button"
                   title={s.title || "Untitled"}
@@ -98,6 +101,7 @@ export function ChatSidebar(p: Props) {
                 >
                   {s.title || "Untitled"}
                 </button>
+                </SessionRow>
               </li>
             );
           })}

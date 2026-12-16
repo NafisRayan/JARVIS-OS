@@ -7,6 +7,18 @@ import remarkGfm from "remark-gfm";
 import QuizPlayer from "@/components/chat/QuizPlayer";
 import { firstText, quizFromMessage } from "@/lib/chat-sessions";
 import { Icon, LogoTile } from "./icons";
+import {
+  AdviceCard,
+  ApprovalCards,
+  attachmentName,
+  errorText,
+  GenerationMetaLine,
+  isAttachmentText,
+  LoadingTip,
+  MessageActions,
+  parseAdvice,
+  ThinkingBlock,
+} from "@/components/chat/parity/ChatExtras";
 
 type Props = {
   messages: UIMessage[];
@@ -28,11 +40,15 @@ type Props = {
   storageOffline: boolean;
   error: string;
   bottomRef: RefObject<HTMLDivElement | null>;
+  onSelectVersion?: (id: string, i: number) => void;
+  onDelete?: (id: string) => void;
+  onApprove?: (r: { id: string; approved: boolean; reason?: string }) => void;
+  onDismissError?: () => void;
 };
 
 /** Transcript: message bubbles with per-message actions, follow-up chips,
  * live tool steps, and the storage/error banners. */
-export function MessageList({ messages, streaming, toolSteps, followups, onFollowupPick, editing, setEditing, saveEdit, copy, copiedIdx, readAloud, speakingIdx, rate, ratings, regenerate, interim, storageOffline, error, bottomRef }: Props) {
+export function MessageList({ messages, streaming, toolSteps, followups, onFollowupPick, editing, setEditing, saveEdit, copy, copiedIdx, readAloud, speakingIdx, rate, ratings, regenerate, interim, storageOffline, error, bottomRef, onSelectVersion, onDelete, onApprove, onDismissError }: Props) {
   return (
     <main className="no-scrollbar mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-y-auto px-4 pb-44 pt-2 md:px-6">
       {messages.map((m) => {
@@ -89,6 +105,13 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
                     // eslint-disable-next-line @next/next/no-img-element
                     <img key={fi} src={part.url} alt="Attached" className="max-h-72 max-w-[85%] rounded-2xl object-contain" />
                   ))}
+                {m.parts
+                  .filter((part): part is { type: "text"; text: string } => part.type === "text" && isAttachmentText(part.text))
+                  .map((part, fi) => (
+                    <span key={`att${fi}`} className="rounded-full border border-border px-3 py-1 text-xs text-muted">
+                      📎 {attachmentName(part.text)}
+                    </span>
+                  ))}
                 {text.trim() && (
                   <div className="grad-brand-deep max-w-[85%] whitespace-pre-wrap rounded-[24px] px-5 py-4 text-base leading-6 text-on-brand">
                     {text}
@@ -118,6 +141,8 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
           </div>
         ) : (
           <div key={m.id} className="min-w-0">
+            <ThinkingBlock message={m} streaming={isLastAssistant && streaming} />
+            {onApprove && <ApprovalCards message={m} isLast={isLastAssistant} respond={onApprove} />}
             {text || sources.length > 0 || quiz ? (
               <div className="rounded-3xl border border-border bg-surface px-5 py-4">
                 {text ? (
@@ -212,8 +237,22 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
                     >
                       <Icon.Refresh className="h-4 w-4" />
                     </button>
+                    <span className="ml-auto text-muted">
+                      <MessageActions
+                        message={m}
+                        question={(() => {
+                          const i = messages.findIndex((x) => x.id === m.id);
+                          const u = [...messages.slice(0, i)].reverse().find((x) => x.role === "user");
+                          return u ? firstText(u) : "";
+                        })()}
+                        streaming={streaming}
+                        onDelete={onDelete ? () => onDelete(m.id) : undefined}
+                        onSelectVersion={onSelectVersion ? (i) => onSelectVersion(m.id, i) : undefined}
+                      />
+                    </span>
                   </div>
                 )}
+                <GenerationMetaLine message={m} />
               </div>
             ) : isLastAssistant && streaming && toolSteps.length === 0 ? (
               <div className="flex items-center gap-3">
@@ -266,11 +305,15 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
           the local database.
         </p>
       )}
-      {error && (
-        <p className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground">
-          {error} — check the connection, or set the provider in Settings &rarr; AI provider.
-        </p>
-      )}
+      <LoadingTip waiting={streaming && messages[messages.length - 1]?.role === "user"} />
+      {error &&
+        (parseAdvice(error) ? (
+          <AdviceCard error={error} onDismiss={onDismissError} />
+        ) : (
+          <p className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground">
+            {errorText(error)} — check the connection, or set the provider in Settings &rarr; AI provider.
+          </p>
+        ))}
       <div ref={bottomRef} />
     </main>
   );

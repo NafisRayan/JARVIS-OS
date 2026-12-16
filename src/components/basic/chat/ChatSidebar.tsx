@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ChatSession } from "@/lib/chat-sessions";
 import { Icon } from "./icons";
+import { SessionRow } from "@/components/chat/parity/SessionActions";
 
 type Props = {
   sessions: ChatSession[];
@@ -13,11 +14,12 @@ type Props = {
   onNewChat: () => void;
   onOpenSession: (s: ChatSession) => void;
   onClose: () => void;
+  onDeleted?: (s: ChatSession) => void;
 };
 
 /** History rail: new chat, recent sessions, links, logout. Fixed drawer on
  * mobile, collapsible rail on desktop. */
-export function ChatSidebar({ sessions, sidebarOpen, railCollapsed, onToggleRail, onNewChat, onOpenSession, onClose }: Props) {
+export function ChatSidebar({ sessions, sidebarOpen, railCollapsed, onToggleRail, onNewChat, onOpenSession, onClose, onDeleted }: Props) {
   const router = useRouter();
   return (
     <nav
@@ -56,14 +58,16 @@ export function ChatSidebar({ sessions, sidebarOpen, railCollapsed, onToggleRail
         )}
         <ul>
           {sessions.slice(0, 8).map((s) => (
-            <li key={s.title}>
-              <button
-                onClick={() => onOpenSession(s)}
-                className="mb-1 w-full truncate rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
-                title={s.title}
-              >
-                {s.title}
-              </button>
+            <li key={s.title} className="text-muted">
+              <SessionRow session={s} onDeleted={(x) => onDeleted?.(x)}>
+                <button
+                  onClick={() => onOpenSession(s)}
+                  className="mb-1 w-full truncate rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
+                  title={s.title}
+                >
+                  {s.title}
+                </button>
+              </SessionRow>
             </li>
           ))}
         </ul>

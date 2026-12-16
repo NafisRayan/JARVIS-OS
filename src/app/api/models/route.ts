@@ -1,39 +1,68 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { z } from "zod";
 import { safeFetchText } from "@/lib/safe-fetch";
-import { getSettings, updateSettings } from "@/lib/settings";
+import { getSettings } from "@/lib/settings";
+import { getActiveProvider, getProvider, setActiveModel } from "@/lib/providers";
 
-/** Sets the active model. */
+/** Sets the model of the active provider (profile, or legacy settings). */
 export async function PATCH(request: Request) {
   const parsed = z.object({ model: z.string().trim().min(1).max(512) }).safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "model is required" }, { status: 400 });
   }
-  const updated = await updateSettings({ model: parsed.data.model });
-  return NextResponse.json({ model: updated.model });
+  await setActiveModel(parsed.data.model);
+  return NextResponse.json({ model: parsed.data.model });
 }
 
-/** Lists models using the saved provider credentials. */
+/** Lists models of the active provider. */
 export async function GET() {
-  const s = await getSettings();
-  return listModels(s.baseUrl, s.apiKey);
+  await connection();
+  const p = await getActiveProvider();
+  return listModels(p.baseUrl, p.apiKey, p.kind === "ollama");
 }
 
 /** Lists models for credentials typed in Settings but not saved yet. The key
- * travels in the body (never the URL); a blank key falls back to the saved one. */
+ * travels in the body (never the URL); a blank key falls back to the saved
+ * one: that profile's key when `providerId` is given, the legacy key for the
+ * legacy form (no `kind`), none for a new profile draft. The stored key is
+ * only reused for the stored base URL: never sent to a different host. */
 export async function POST(request: Request) {
   const parsed = z
-    .object({ baseUrl: z.string().trim().max(2048).optional(), apiKey: z.string().max(4096).optional() })
+    .object({
+      baseUrl: z.string().trim().max(2048).optional(),
+      apiKey: z.string().max(4096).optional(),
+      providerId: z.number().int().positive().optional(),
+      kind: z.string().max(32).optional(),
+    })
     .safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid body" }, { status: 400 });
   }
-  const s = await getSettings();
-  return listModels(parsed.data.baseUrl || s.baseUrl, parsed.data.apiKey || s.apiKey);
+  // A new profile draft (kind given, no id) has no stored key to fall back on —
+  // never send the legacy key to a host typed into a different profile.
+  const saved = parsed.data.providerId
+    ? await getProvider(parsed.data.providerId)
+    : parsed.data.kind !== undefined
+      ? { baseUrl: "", apiKey: "" }
+      : await getSettings();
+  if (!saved) return NextResponse.json({ error: "provider not found" }, { status: 404 });
+  const baseUrl = parsed.data.baseUrl || saved.baseUrl;
+  const sameHost = sameBaseUrl(baseUrl, saved.baseUrl);
+  return listModels(
+    baseUrl,
+    parsed.data.apiKey || (sameHost ? saved.apiKey : ""),
+    (parsed.data.kind ?? ("kind" in saved ? saved.kind : "")) === "ollama",
+  );
 }
 
-async function listModels(baseUrl: string, apiKey: string) {
-  if (!baseUrl || !apiKey) {
+/** Equal after trimming trailing slashes (how saved base URLs are normalized). */
+function sameBaseUrl(a: string, b: string): boolean {
+  const norm = (u: string) => u.trim().replace(/\/+$/, "");
+  return Boolean(b) && norm(a) === norm(b);
+}
+
+async function listModels(baseUrl: string, apiKey: string, keyless = false) {
+  if (!baseUrl || (!apiKey && !keyless)) {
     return NextResponse.json({ error: "Set base URL and API key first" }, { status: 400 });
   }
   let url: URL;
@@ -45,7 +74,7 @@ async function listModels(baseUrl: string, apiKey: string) {
   }
   try {
     // SSRF guard: user-configured baseUrl, re-checked on every redirect hop.
-    const { res, text } = await safeFetchText(url, { headers: { Authorization: `Bearer ${apiKey}` } });
+    const { res, text } = await safeFetchText(url, { headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {} });
     if (!res.ok) {
       // Don't echo the upstream body — it can carry provider internals.
       return NextResponse.json({ error: `Provider /models failed (${res.status})` }, { status: 502 });

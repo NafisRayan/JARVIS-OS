@@ -1,5 +1,5 @@
 import { safeFetch } from "@/lib/safe-fetch";
-import { getSettings } from "@/lib/settings";
+import { getActiveProvider } from "@/lib/providers";
 
 /** Cosine similarity between two equal-length vectors. */
 export function cosine(a: number[], b: number[]): number {
@@ -16,24 +16,24 @@ export function cosine(a: number[], b: number[]): number {
 }
 
 /**
- * Embed texts with the user's OpenAI-compatible provider ({baseUrl}/embeddings).
+ * Embed texts with the active OpenAI-compatible provider ({baseUrl}/embeddings).
  * Returns null when no embeddings model is configured or the call fails —
  * callers must fall back to keyword search rather than erroring: embeddings
  * are an enhancement, not a hard dependency.
  */
 export async function embed(texts: string[]): Promise<number[][] | null> {
   if (!texts.length) return [];
-  const settings = await getSettings();
-  if (!settings.embeddingsModel || !settings.baseUrl || !settings.apiKey) return null;
+  const provider = await getActiveProvider();
+  if (!provider.embeddingsModel || !provider.baseUrl || (!provider.apiKey && provider.kind !== "ollama")) return null;
   try {
     // SSRF guard: baseUrl is user-configured; re-checked on every redirect hop.
-    const res = await safeFetch(`${settings.baseUrl}/embeddings`, {
+    const res = await safeFetch(`${provider.baseUrl}/embeddings`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${settings.apiKey}`,
+        ...(provider.apiKey ? { authorization: `Bearer ${provider.apiKey}` } : {}),
       },
-      body: JSON.stringify({ model: settings.embeddingsModel, input: texts }),
+      body: JSON.stringify({ model: provider.embeddingsModel, input: texts }),
     });
     if (!res.ok) return null;
     const json = (await res.json()) as { data?: Array<{ embedding?: number[]; index?: number }> };

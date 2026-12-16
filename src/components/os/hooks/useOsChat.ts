@@ -8,6 +8,8 @@ import type { ChatBootstrap } from "@/lib/bootstrap";
 import { firstText, groupSessions, isImagePart, mergeHistory, type ChatSession } from "@/lib/chat-sessions";
 import { useVoiceOut } from "@/hooks/useVoiceOut";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
+import { parityChatOptions, persistTranscript, setChatContext } from "@/components/chat/parity/chat-store";
+import { stampApprovals, useSendQueue, useShortcuts, useVersions, type Attachment } from "@/components/chat/parity/ChatExtras";
 
 async function fetchFollowups(reply: string): Promise<string[]> {
   const res = await fetch("/api/followups", {
@@ -29,6 +31,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   const [followups, setFollowups] = useState<string[]>([]);
   const [history, setHistory] = useState<UIMessage[]>(bootstrap.messages);
   const followupReq = useRef(0);
+  const voiceStartRef = useRef<() => void>(() => {});
   const soundRef = useRef(soundOn);
   const { speak, stop: stopSpeech } = useVoiceOut();
 
@@ -37,14 +40,31 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     if (!soundOn) stopSpeech();
   }, [soundOn, stopSpeech]);
 
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const parityOpts = useMemo(() => parityChatOptions(), []);
   const chat = useChat({
     id: "jarvis-os",
     messages: bootstrap.messages,
+    ...parityOpts,
     onFinish: ({ message, messages }) => {
       setHistory((h) => mergeHistory(h, messages));
       const text = firstText(message).trim();
       if (!text) return;
-      if (soundRef.current) speak(text).catch(() => {});
+      // Hands-free mic mode: reopen the mic once the spoken reply ends.
+      const handsFree = (() => {
+        try {
+          return localStorage.getItem("jarvis-mic-mode") === "handsfree";
+        } catch {
+          return false;
+        }
+      })();
+      if (soundRef.current)
+        speak(text)
+          .then(() => {
+            if (handsFree) voiceStartRef.current();
+          })
+          .catch(() => {});
+      else if (handsFree) voiceStartRef.current();
       const req = ++followupReq.current;
       fetchFollowups(text)
         .then((s) => {
@@ -68,7 +88,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       }
     },
   });
-  const { messages, sendMessage, status, stop, regenerate, setMessages, clearError } = chat;
+  const { messages, sendMessage, status, stop, regenerate, setMessages, clearError, addToolApprovalResponse } = chat;
   const streaming = status === "submitted" || status === "streaming";
 
   // Time-of-day greeting + starter chips on an empty transcript (QA-08) —
@@ -113,7 +133,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   const send = useCallback(
     (text: string, attachment: string | null = null) => {
       const trimmed = text.trim();
-      if ((!trimmed && !attachment) || streaming) return;
+      if ((!trimmed && !attachment && !attachments.length) || streaming) return;
       stopSpeech();
       resetTransient();
       // A send after a clear makes the armed undo stale — restoring would
@@ -122,15 +142,68 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       clearTimeout(clearTimer.current);
       setImage(null);
       setInput("");
+      const blocks = attachments.map((a) => ({ type: "text" as const, text: a.block }));
+      setAttachments([]);
       sendMessage(
         {
-          text: trimmed,
-          ...(attachment ? { files: [{ type: "file" as const, mediaType: "image/jpeg", url: attachment }] } : {}),
+          parts: [
+            ...(trimmed ? [{ type: "text" as const, text: trimmed }] : []),
+            ...blocks,
+            ...(attachment ? [{ type: "file" as const, mediaType: "image/jpeg", url: attachment }] : []),
+          ],
         },
         { body: { mode } },
       );
     },
-    [streaming, stopSpeech, resetTransient, sendMessage, mode],
+    [streaming, stopSpeech, resetTransient, sendMessage, mode, attachments],
+  );
+
+  // Mode rides in the transport body too, so approval auto-resends keep it.
+  useEffect(() => {
+    setChatContext({ mode });
+  }, [mode]);
+
+  // Messages typed while a reply streams are queued and sent in order.
+  const queue = useSendQueue(streaming, (t) => send(t, null));
+  const submit = useCallback(
+    (text: string, attachment: string | null = null) => {
+      if (streaming) {
+        queue.enqueue(text);
+        setInput("");
+        return;
+      }
+      send(text, attachment);
+    },
+    [streaming, queue, send],
+  );
+
+  // Regenerate keeps earlier answers as switchable versions.
+  const versions = useVersions({ messages, setMessages, regenerate, streaming });
+
+  // Approval requests expire after 30 minutes (stamped when first seen).
+  useEffect(() => {
+    const stamped = stampApprovals(messages);
+    if (stamped) setMessages(stamped);
+  }, [messages, setMessages]);
+
+  const editMessage = useCallback(
+    (id: string) => {
+      const idx = messages.findIndex((m) => m.id === id);
+      if (idx < 0 || streaming) return;
+      setInput(firstText(messages[idx]));
+      const kept = messages.slice(0, idx);
+      setMessages(kept);
+      persistTranscript(kept);
+    },
+    [messages, setMessages, streaming],
+  );
+  const deleteMessage = useCallback(
+    (id: string) => {
+      const kept = messages.filter((m) => m.id !== id);
+      setMessages(kept);
+      persistTranscript(kept);
+    },
+    [messages, setMessages],
   );
 
   // Voice transcripts send immediately with whatever image is attached.
@@ -144,6 +217,19 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     messagesRef.current = messages;
   });
   const voice = useVoiceInput((text) => sendRef.current(text, imageRef.current), { cloudStt: bootstrap.cloudStt });
+  useEffect(() => {
+    voiceStartRef.current = () => {
+      if (!voice.listening) voice.start();
+    };
+  });
+
+  const newSessionRef = useRef<() => void>(() => {});
+  useShortcuts({
+    streaming,
+    onStop: () => void stop(),
+    onNewChat: () => newSessionRef.current(),
+    onFocusComposer: () => document.querySelector<HTMLTextAreaElement>("textarea[aria-label='Message']")?.focus(),
+  });
 
   const newSession = useCallback(() => {
     if (messages.length) {
@@ -190,6 +276,19 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     [setMessages, resetTransient],
   );
 
+  useEffect(() => {
+    newSessionRef.current = newSession;
+  });
+
+  const removeSession = useCallback(
+    (s: ChatSession) => {
+      const ids = new Set(s.messages.map((m) => m.id));
+      setHistory((h) => h.filter((m) => !ids.has(m.id)));
+      if (messages.some((m) => ids.has(m.id))) setMessages(messages.filter((m) => !ids.has(m.id)));
+    },
+    [messages, setMessages],
+  );
+
   const sessions = useMemo(() => groupSessions(mergeHistory(history, messages)), [history, messages]);
   const activeSessionId = messages.find((m) => m.role === "user")?.id ?? null;
 
@@ -204,8 +303,19 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     messages,
     streaming,
     stop,
-    regenerate,
-    send,
+    regenerate: versions.regenerate,
+    selectVersion: versions.select,
+    send: submit,
+    attachments,
+    setAttachments,
+    queue,
+    respondApproval: addToolApprovalResponse,
+    editMessage,
+    deleteMessage,
+    clearError: () => {
+      setError("");
+      clearError();
+    },
     input,
     setInput,
     image,
@@ -220,6 +330,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     restoreCleared,
     newSession,
     openSession,
+    removeSession,
     readAloud,
     voice,
   };

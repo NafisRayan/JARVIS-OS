@@ -2,7 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { generatedVideos, videoJobs } from "@/db/schema";
 import { readBodyBytes, safeFetch } from "@/lib/safe-fetch";
-import { getSettings } from "@/lib/settings";
+import { getActiveProvider } from "@/lib/providers";
 
 export type GeneratedVideo = {
   id: number;
@@ -42,17 +42,17 @@ function jobErrorMessage(job: VideoJob): string {
 }
 
 async function requireVideoConfig(): Promise<{ baseUrl: string; apiKey: string; model: string }> {
-  const settings = await getSettings();
-  if (!settings.videoModel || !settings.baseUrl || !settings.apiKey) {
+  const provider = await getActiveProvider();
+  if (!provider.videoModel || !provider.baseUrl || (!provider.apiKey && provider.kind !== "ollama")) {
     throw new Error(
       "Video generation is not configured. Set a video model in Settings (e.g. sora-2) — it must exist on your provider and the provider must expose the OpenAI-compatible /videos endpoint.",
     );
   }
-  return { baseUrl: settings.baseUrl, apiKey: settings.apiKey, model: settings.videoModel };
+  return { baseUrl: provider.baseUrl, apiKey: provider.apiKey, model: provider.videoModel };
 }
 
 function authHeaders(apiKey: string): HeadersInit {
-  return { authorization: `Bearer ${apiKey}` };
+  return apiKey ? { authorization: `Bearer ${apiKey}` } : {};
 }
 
 async function createJob(

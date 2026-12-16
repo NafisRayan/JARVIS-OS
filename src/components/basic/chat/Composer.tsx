@@ -23,6 +23,13 @@ type Props = {
   openCamera: () => void;
   /** Forwarded so tool cards can focus the textarea (prefill flow). */
   composerRef: React.RefObject<HTMLTextAreaElement | null>;
+  /** Parity extras: queued messages + file chips above the input. */
+  topSlot?: React.ReactNode;
+  /** Parity extras: attach-file / params / context controls in the bar. */
+  toolsSlot?: React.ReactNode;
+  /** Composer allows sending while a reply streams (it queues). */
+  canQueue?: boolean;
+  hasAttachments?: boolean;
 };
 
 /** Attachment preview thumbnail with an × remove button, pinned above the
@@ -72,7 +79,7 @@ function ModePicker({ mode, setMode }: { mode: AgentMode; setMode: (m: AgentMode
 
 /** The floating composer: attach popover, textarea, mic, send/stop. Owns the
  * attach-menu open state and the (hidden) file input. */
-export function Composer({ input, setInput, onSend, streaming, onStop, imageB64, setImageB64, visionCapable, listening, voiceMode, onStartVoice, onEndVoice, mode, setMode, openCamera, composerRef }: Props) {
+export function Composer({ input, setInput, onSend, streaming, onStop, imageB64, setImageB64, visionCapable, listening, voiceMode, onStartVoice, onEndVoice, mode, setMode, openCamera, composerRef, topSlot, toolsSlot, canQueue, hasAttachments }: Props) {
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const attachRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -103,10 +110,13 @@ export function Composer({ input, setInput, onSend, streaming, onStop, imageB64,
     setImageB64(await promise);
   }
 
-  const canSend = (input.trim().length > 0 || imageB64) && !streaming;
+  const canSend = canQueue
+    ? input.trim().length > 0 || ((imageB64 || hasAttachments) && !streaming)
+    : (input.trim().length > 0 || imageB64 || hasAttachments) && !streaming;
 
   return (
     <>
+      {topSlot}
       {imageB64 && <ImageAttached imageB64={imageB64} onRemove={() => setImageB64(null)} />}
       <ModePicker mode={mode} setMode={setMode} />
       <div className="flex items-center gap-2 rounded-[28px] bg-surface px-2 py-2">
@@ -161,6 +171,7 @@ export function Composer({ input, setInput, onSend, streaming, onStop, imageB64,
         ) : (
           <span className="w-2" />
         )}
+        {toolsSlot}
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}

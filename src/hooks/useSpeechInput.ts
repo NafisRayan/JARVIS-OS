@@ -27,6 +27,17 @@ function hasWebSpeech(): boolean {
 
 const noopSubscribe = () => () => {};
 
+/** BCP-47 tag for the STT language picked in Settings → Voice input. Cached
+ * in localStorage by the settings page; English is the default. */
+const BCP47: Record<string, string> = { en: "en-US", bn: "bn-BD", hi: "hi-IN", ur: "ur-PK", ar: "ar-SA", es: "es-ES", fr: "fr-FR", de: "de-DE", it: "it-IT", pt: "pt-BR", ru: "ru-RU", ja: "ja-JP", ko: "ko-KR", zh: "zh-CN", tr: "tr-TR", id: "id-ID" };
+export function sttLang(): string {
+  try {
+    return BCP47[localStorage.getItem("jarvis-stt-language") ?? "en"] ?? "en-US";
+  } catch {
+    return "en-US";
+  }
+}
+
 function createRecognition(): SpeechRecognitionLike | null {
   const w = window as unknown as {
     SpeechRecognition?: new () => SpeechRecognitionLike;
@@ -35,7 +46,7 @@ function createRecognition(): SpeechRecognitionLike | null {
   const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
   if (!Ctor) return null;
   const rec = new Ctor();
-  rec.lang = "en-US";
+  rec.lang = sttLang();
   rec.continuous = false;
   rec.interimResults = true;
   return rec;
@@ -117,7 +128,7 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
       });
       // popup: false is required on Android for partialResults to fire.
       await NativeSpeech.start({
-        language: "en-US",
+        language: sttLang(),
         partialResults: true,
         popup: false,
         maxResults: 5,

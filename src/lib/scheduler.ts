@@ -5,6 +5,7 @@ import { messages, scheduledTasks } from "@/db/schema";
 import { getChatModel } from "@/lib/ai";
 import { synthesizeSpeech } from "@/lib/tts";
 import { getSettings } from "@/lib/settings";
+import { getActiveProvider } from "@/lib/providers";
 import { sendPushToAll } from "@/lib/push";
 import { logUsage } from "@/lib/usage";
 import { fetchFeeds } from "@/lib/tools/news";
@@ -243,10 +244,10 @@ async function executeTask(task: {
   });
   // Best-effort usage telemetry for this task's generate call.
   try {
-    const s = await getSettings();
+    const { model: activeModel } = await getActiveProvider();
     await logUsage({
       route: `task:${task.name}`,
-      model: s.model,
+      model: activeModel,
       promptTokens: gen.totalUsage.inputTokens ?? 0,
       completionTokens: gen.totalUsage.outputTokens ?? 0,
       durationMs: Date.now() - startedAt,

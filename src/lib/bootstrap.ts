@@ -3,6 +3,7 @@ import type { UIMessage } from "ai";
 import { db } from "@/db";
 import { events as eventsTable } from "@/db/schema";
 import { getSettings } from "@/lib/settings";
+import { getActiveProvider } from "@/lib/providers";
 import { loadChat } from "@/lib/chatStore";
 
 /** Data both chat UIs (/os and /basic) render into their first HTML. */
@@ -34,9 +35,9 @@ export async function loadChatBootstrap(): Promise<ChatBootstrap> {
   // Same dead storage backs settings and events — degrade them too, or the
   // page 500s before the banner ever renders.
   try {
-    const settings = await getSettings();
-    model = settings.model;
-    visionCapable = settings.visionCapable;
+    const [settings, provider] = await Promise.all([getSettings(), getActiveProvider()]);
+    model = provider.model;
+    visionCapable = provider.visionCapable;
     cloudStt = Boolean(settings.sttApiKey);
   } catch {
     storageError = true;

@@ -114,7 +114,8 @@ export async function POST(req: Request) {
       .map((e) => ({ role: e.role, content: e.content }));
     const prompt: ModelMessage[] = [...prior, { role: "user", content: text }];
 
-    const agent = await createJarvisAgent(text);
+    // No approval UI in Telegram: approval-gated tools are left out.
+    const agent = await createJarvisAgent(text, "chat", undefined, { toolContext: { noApprovalUi: true } });
     const result = await agent.generate({ prompt });
     const reply = result.text ?? "Sorry, I could not generate a reply.";
 

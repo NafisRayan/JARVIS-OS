@@ -38,6 +38,14 @@ import {
 } from "@/lib/tools/google";
 import { searchDocuments } from "@/lib/tools/documents";
 import { loadEnabledSkills, skillToolName } from "@/lib/skills";
+import { calculate, currentDateTime, deviceInfo, type ClientDeviceInfo } from "@/lib/tools/utility";
+import { applyStyle, checkImagePrompt, STYLE_PRESETS } from "@/lib/image-styles";
+import { sendEmail } from "@/lib/tools/gmail";
+import { createFilm, renderFilm, writeStoryboard } from "@/lib/film";
+import { readInbox } from "@/lib/inbox";
+import { loadMcpTools } from "@/lib/mcp";
+import { after } from "next/server";
+import { generateText } from "ai";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -49,12 +57,116 @@ async function requireGmail() {
   }
 }
 
+/** Tools that change things outside JARVIS (send, create, spend credits).
+ * They run only after the owner approves the exact payload in the chat UI. */
+export const APPROVAL_TOOLS = [
+  "send_email",
+  "create_calendar_event",
+  "add_task",
+  "make_film",
+  "generate_video",
+  "run_code",
+] as const;
+
+/** Per-request context for tools: active persona memory scope, project
+ * knowledge scope, the provider in use and the client's device details. */
+export type ToolContext = {
+  memoryPersonaId?: number | null;
+  projectId?: number | null;
+  provider?: { name: string; model: string };
+  clientDevice?: ClientDeviceInfo;
+  /** Telegram etc.: no approval UI, so approval-gated tools are left out. */
+  noApprovalUi?: boolean;
+  deviceId?: number | null;
+};
+
+async function enhanceImagePrompt(prompt: string, style?: string): Promise<string> {
+  try {
+    const { text } = await generateText({
+      model: await getChatModel(),
+      system:
+        "Rewrite the user's image idea into one vivid, concrete image-generation prompt (subject, setting, composition, lighting, style). At most 120 words. Reply with ONLY the prompt.",
+      prompt: style ? `${prompt}
+Style: ${style}` : prompt,
+      maxOutputTokens: 400,
+    });
+    return text.trim() || prompt;
+  } catch {
+    return prompt; // enhancement is best-effort
+  }
+}
+
 /* AI SDK tools for JARVIS. Each returns a string/JSON result that the model
  * relays; make_quiz returns structured output the client renders as an
  * interactive widget. */
-export async function createJarvisTools() {
+export async function createJarvisTools(ctx: ToolContext = {}) {
+  return (await createJarvisToolsWithMeta(ctx)).tools;
+}
+
+/** Tools plus the names that require owner approval in this request. */
+export async function createJarvisToolsWithMeta(ctx: ToolContext = {}) {
   const settings = await getSettings();
-  return {
+  const mcp = ctx.noApprovalUi
+    ? { tools: {}, writeTools: [] as string[], close: async () => {} }
+    : await loadMcpTools();
+  const gated = new Set<string>([...APPROVAL_TOOLS, ...mcp.writeTools]);
+  const tools = {
+    calculator: tool({
+      description:
+        "Evaluate a math expression exactly (+ - * / % ^, parentheses, sqrt sin cos tan log ln abs round floor ceil, pi, e). Use for any arithmetic instead of mental math.",
+      inputSchema: z.object({ expression: z.string().max(500) }),
+      execute: async ({ expression }) => {
+        try {
+          return { expression, result: calculate(expression) };
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : "Invalid expression" };
+        }
+      },
+    }),
+    get_current_datetime: tool({
+      description: "Get the current date, time and weekday, optionally in an IANA timezone (e.g. Asia/Dhaka).",
+      inputSchema: z.object({ timezone: z.string().max(64).optional() }),
+      execute: async ({ timezone }) => currentDateTime(timezone),
+    }),
+    get_device_info: tool({
+      description: "Information about the server and the user's current device (OS, memory, screen, battery) and the AI provider in use. No secrets.",
+      inputSchema: z.object({}),
+      execute: async () => deviceInfo(ctx.provider ?? { name: "unknown", model: "unknown" }, ctx.clientDevice),
+    }),
+    read_inbox: tool({
+      description:
+        "Read items the user sent to JARVIS from their other devices (clipboard text, links, shared files). Use for 'what did I send from my phone?'.",
+      inputSchema: z.object({ limit: z.number().min(1).max(20).default(10) }),
+      execute: async ({ limit }) => ({ items: await readInbox(limit) }),
+    }),
+    send_email: tool({
+      description:
+        "Send an email from the user's Gmail. The user must approve the exact message in the chat before it is sent. Prefer create_email_draft unless the user explicitly asks to send.",
+      inputSchema: z.object({ to: z.string(), subject: z.string(), body: z.string() }),
+      execute: async ({ to, subject, body }) => {
+        await requireGmail();
+        return sendEmail({ to, subject, body });
+      },
+    }),
+    make_film: tool({
+      description:
+        "Make a short multi-scene film (2–6 scenes) from an idea: writes a storyboard and generates one video clip per scene with the configured video model. Spends provider credits; requires user approval. Reply with a link to the returned filmUrl.",
+      inputSchema: z.object({
+        idea: z.string().describe("What the film is about."),
+        scenes: z.number().min(2).max(6).optional(),
+      }),
+      execute: async ({ idea, scenes }) => {
+        const s = await getSettings();
+        const vm = s.videoModel;
+        if (!vm && !(await import("@/lib/providers").then((m) => m.getActiveProvider())).videoModel) {
+          return { error: "No video model configured. Set one in Settings → Providers first." };
+        }
+        const board = await writeStoryboard(idea, scenes, await getChatModel());
+        const film = await createFilm(idea, board);
+        after(() => renderFilm(film.id).catch((e) => console.error("[film] render failed:", e)));
+        return { filmUrl: `/api/films/${film.id}`, scenes: board.map((b) => b.prompt), note: "Clips render in the background (1–5 min each)." };
+      },
+    }),
     get_news: tool({
       description: "Fetch the latest news headlines from the user's RSS feeds.",
       inputSchema: z.object({
@@ -73,7 +185,11 @@ export async function createJarvisTools() {
         query: z.string().describe("The search query."),
       }),
       execute: async ({ query }) => {
-        const results = await webSearch(query, 8);
+        const keyed =
+          settings.searchProvider !== "ddg" && settings.searchApiKey
+            ? { provider: settings.searchProvider, apiKey: settings.searchApiKey }
+            : null;
+        const results = await webSearch(query, 8, keyed);
         if (!results.length) return { error: "No results found." };
         return { results };
       },
@@ -139,7 +255,7 @@ export async function createJarvisTools() {
         query: z.string(),
         k: z.number().min(1).max(10).default(5),
       }),
-      execute: async ({ query, k }) => ({ results: await searchDocuments(query, k) }),
+      execute: async ({ query, k }) => ({ results: await searchDocuments(query, k, ctx.projectId ?? null) }),
     }),
     add_note: tool({
       description: "Save a note by title and optional body.",
@@ -238,7 +354,7 @@ export async function createJarvisTools() {
       description:
         "Save a lasting memory about the user (preferences, facts, context worth recalling in future chats). Use whenever the user shares something durable about themselves or asks you to remember something.",
       inputSchema: z.object({ content: z.string().describe("The fact to remember, one sentence.") }),
-      execute: async ({ content }) => rememberMemory(content),
+      execute: async ({ content }) => rememberMemory(content, "agent", ctx.memoryPersonaId ?? null),
     }),
     set_reminder: tool({
       description:
@@ -277,10 +393,21 @@ export async function createJarvisTools() {
       inputSchema: z.object({
         prompt: z.string().describe("Description of the image to create."),
         size: z.string().optional().describe("Pixel size for programmatic art (e.g. 512); in model mode it is forwarded to the provider's /images/generations endpoint (e.g. 1024x1024)."),
+        style: z
+          .enum(Object.keys(STYLE_PRESETS) as [string, ...string[]])
+          .optional()
+          .describe("Optional style preset."),
       }),
-      execute: async ({ prompt, size }) => {
-        const img = await generateAndStoreImage(prompt, size ?? "512");
-        return { imageUrl: img.url, mode: img.mode };
+      execute: async ({ prompt, size, style }) => {
+        if (settings.imageSafety) {
+          const check = checkImagePrompt(prompt);
+          if (!check.ok) return { error: check.reason };
+        }
+        let finalPrompt = prompt;
+        if (settings.imageMode === "model" && settings.imageEnhance) finalPrompt = await enhanceImagePrompt(prompt, style);
+        finalPrompt = applyStyle(finalPrompt, style);
+        const img = await generateAndStoreImage(finalPrompt, size ?? "512");
+        return { imageUrl: img.url, mode: img.mode, prompt: finalPrompt };
       },
     }),
     generate_video: tool({
@@ -332,7 +459,7 @@ export async function createJarvisTools() {
     search_memory: tool({
       description: "Search the user's long-term memories.",
       inputSchema: z.object({ query: z.string().optional().describe("Blank lists recent memories.") }),
-      execute: async ({ query }) => ({ memories: await searchMemories(query) }),
+      execute: async ({ query }) => ({ memories: await searchMemories(query, ctx.memoryPersonaId ?? null) }),
     }),
     ...(settings.codeExecution
       ? {
@@ -385,7 +512,10 @@ export async function createJarvisTools() {
         });
       })(),
     ),
+    ...mcp.tools,
   };
+  if (ctx.noApprovalUi) for (const name of gated) delete (tools as Record<string, unknown>)[name];
+  return { tools, gated: ctx.noApprovalUi ? new Set<string>() : gated, closeMcp: mcp.close };
 }
 
 export type JarvisTools = ReturnType<typeof createJarvisTools>;

@@ -1,5 +1,14 @@
 # AGENT HANDOVER — JARVIS Assistant
 
+**Update 2026-12-15 — OGAM parity release (branch `feat/ogam-parity`, NOT pushed).**
+- Plan: `docs/superpowers/plans/2026-12-14-ogam-parity.md` (33 tasks, 9 phases); local models deferred to `docs/superpowers/future/local-models.md`.
+- New libs: providers (profiles, genParams), crypto (AES-GCM secrets), auth-guard (lockout), devices (QR pairing tokens `d1.<id>.<secret>`, accepted by `isValidSession`), inbox, film, mcp (+OAuth), projects (projects/personas/context), webauthn, storage-stats, setup, compaction, gen-meta, tool-router, advice, writing, attachments, i18n.
+- Shared UI lives in `src/components/chat/parity/*`; sections take a `kit` (the skin's `fields` module) so one implementation renders in `/os` and `/basic`.
+- Chat: `parityChatOptions()` (transport body = project/persona/clientDevice + auto-resend after approvals). Server: `createJarvisAgent(..., { extraInstructions, toolContext })`, `toolApproval` for `APPROVAL_TOOLS` + MCP write tools.
+- Tests: `tests/helpers/ddl.ts` builds CREATE TABLEs from the Drizzle schema. New tests should use `createTables(db)` instead of hand-written DDL.
+- **Gotcha:** `drizzle.config.ts` loads `.env.local`. On this machine that is Neon, so `drizzle-kit push` hits production. Use `DATABASE_URL= npx drizzle-kit push` for local PGlite.
+- Suite: 47 files / 344 tests; `npm run build` green. Deploy steps: `DEPLOYMENT.md`.
+
 **Update 2026-12-02b — SSRF hardening round 2: C1 mapped-IPv6 bypass closed + W-fixes (post-review).**
 - **C1 (critical, live-proven bypass):** WHATWG canonicalizes `[::ffff:169.254.169.254]` to hex `[::ffff:a9fe:a9fe]` — the old dotted-string strip was dead code and mapped forms DIALED the embedded IPv4. `isPrivateAddress` now parses IPv6 numerically (8×16-bit groups, dotted-quad tail included): mapped + deprecated `::/96`, `::`, `::1`, ULA `fc00::/7`, full `fe80::/10` (old check missed `fe90::`–`febf::`), NAT64 `64:ff9b::/96`, 6to4 `2002::/16`, Teredo `2001:0::/32`, multicast `ff00::/8`; unparseable addresses fail closed.
 - **Redirect hygiene (W5):** `safeFetch` strips `Authorization`/`Cookie` when a hop crosses origins and downgrades 301/302/303 POST→GET.

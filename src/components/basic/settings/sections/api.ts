@@ -53,7 +53,16 @@ export type TopicId =
   | "agents"
   | "notifications"
   | "ops"
-  | "webhooks";
+  | "webhooks"
+  | "projects"
+  | "personas"
+  | "search"
+  | "mcp"
+  | "media"
+  | "devices"
+  | "security"
+  | "appearance"
+  | "system";
 
 export type Dot = "ok" | "warn" | null;
 export type Topic = { id: TopicId; label: string; sub: string; dot: Dot };

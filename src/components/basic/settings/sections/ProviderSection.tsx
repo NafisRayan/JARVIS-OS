@@ -14,7 +14,8 @@ type Props = {
 export function ProviderSection({ s, patch, models, onFetchModels }: Props) {
   return (
     <>
-      <h2 className="text-sm font-medium text-foreground">AI provider (any OpenAI-compatible API)</h2>
+      <h2 className="pt-2 text-sm font-medium text-foreground">Default provider (any OpenAI-compatible API)</h2>
+      <p className="text-xs text-muted">Used while no provider profile exists.</p>
       <label className={labelCls}>
         Base URL
         <input value={s.baseUrl} onChange={(e) => patch({ baseUrl: e.target.value })} placeholder="https://api.openai.com/v1  ·  https://openrouter.ai/api/v1  ·  http://localhost:11434/v1" className={inputCls} />

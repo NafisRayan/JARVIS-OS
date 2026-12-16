@@ -120,5 +120,9 @@ export async function GET(
   if (!video) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
-  return rangeResponse(request, video.mime, video.buf);
+  const res = rangeResponse(request, video.mime, video.buf);
+  if (new URL(request.url).searchParams.get("download") === "1") {
+    res.headers.set("content-disposition", `attachment; filename="jarvis-video-${id}.mp4"`);
+  }
+  return res;
 }
