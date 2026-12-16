@@ -100,7 +100,9 @@ export async function runRule(id: number): Promise<{ ok: boolean; result: string
   if (!rule) return { ok: false, result: "Rule not found." };
   try {
     const model = await getChatModel();
-    const tools = await createJarvisTools();
+    // Headless: no one can approve here, so send/create/spend tools and MCP
+    // servers are excluded (an injected email must never trigger a send).
+    const tools = await createJarvisTools({ noApprovalUi: true });
     const agent = new ToolLoopAgent({
       id: "automation-rule",
       model,

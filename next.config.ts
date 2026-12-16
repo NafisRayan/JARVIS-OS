@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
   // must ship in standalone builds — Next can't trace a dynamic new Worker().
   outputFileTracingIncludes: {
     "/api/tts": ["./src/lib/tts-worker.mjs"],
+    "/api/guide": ["./USER_GUIDE.md"],
   },
   // Two UIs: /os (default) and /basic. Old paths keep working.
   async redirects() {

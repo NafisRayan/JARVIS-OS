@@ -1,19 +1,24 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { getSettings } from "@/lib/settings";
+import { extractReasoningMiddleware, wrapLanguageModel } from "ai";
+import { getActiveProvider, isProviderConfigured, PROVIDER_NOT_CONFIGURED, type Provider } from "@/lib/providers";
 
-/* Creates an AI SDK chat model from the user's OpenAI-compatible provider
- * settings (works with Groq, OpenRouter, Ollama, OpenAI, ...). */
-export async function getChatModel() {
-  const s = await getSettings();
-  if (!s.baseUrl || !s.apiKey || !s.model) {
-    throw new Error(
-      "AI provider is not configured. Open Settings and add a base URL, API key and model.",
-    );
-  }
-  const provider = createOpenAICompatible({
+/* Creates an AI SDK chat model from the active provider profile (or the legacy
+ * settings when no profile exists). Works with any OpenAI-compatible API:
+ * Groq, OpenRouter, Ollama, OpenAI, ... Pass `provider` when the caller has
+ * already resolved it, so flags and model come from the same read.
+ * Reasoning-capable profiles get <think>…</think> extraction so inline
+ * thinking renders as a reasoning part instead of answer text. */
+export async function getChatModel(provider?: Provider) {
+  const p = provider ?? (await getActiveProvider());
+  if (!isProviderConfigured(p)) throw new Error(PROVIDER_NOT_CONFIGURED);
+  const client = createOpenAICompatible({
     name: "provider",
-    baseURL: s.baseUrl,
-    apiKey: s.apiKey,
+    baseURL: p.baseUrl,
+    // Ollama ignores the key, but the SDK wants a non-empty bearer.
+    apiKey: p.apiKey || "ollama",
   });
-  return provider.chatModel(s.model);
+  const model = client.chatModel(p.model);
+  return p.reasoningCapable
+    ? wrapLanguageModel({ model, middleware: extractReasoningMiddleware({ tagName: "think" }) })
+    : model;
 }

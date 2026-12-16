@@ -1,11 +1,15 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { DEFAULT_VOICE, KNOWN_VOICES } from "@/lib/voices";
+import { PROVIDER_KINDS } from "@/lib/provider-presets";
 import {
   events,
   generatedImages,
   memories,
   notes,
+  personas,
+  projects,
+  providers,
   reminders,
   settings,
   todos,
@@ -30,6 +34,25 @@ export type Backup = {
     data: string;
     createdAt?: string;
   }>;
+  /** Provider profiles WITHOUT api keys; `active` marks the active one. */
+  providers?: Array<{
+    name: string;
+    kind: string;
+    baseUrl: string;
+    model: string;
+    embeddingsModel: string;
+    imageModel: string;
+    videoModel: string;
+    visionCapable: boolean;
+    toolCapable: boolean;
+    reasoningCapable: boolean;
+    contextWindow: number;
+    params: Record<string, unknown>;
+    active: boolean;
+  }>;
+  /** Projects + personas (no secrets). Optional: older backups lack them. */
+  projects?: Array<{ name: string; systemPrompt: string; personaName?: string | null }>;
+  personas?: Array<{ name: string; avatar: string; systemPrompt: string; ttsVoice: string; memoryScope: "shared" | "own" }>;
   settings: {
     baseUrl: string;
     model: string;
@@ -83,15 +106,52 @@ export async function exportBackup(): Promise<Backup> {
   } catch {
     // table missing (pre-push deployment) — omit images from the backup
   }
+  // providers may not exist yet either (pre-push) — same degradation.
+  let providerList: Backup["providers"];
+  try {
+    const rows = await db.select().from(providers).orderBy(providers.id);
+    const activeId = rows.some((r) => r.id === s?.activeProviderId) ? s?.activeProviderId : rows[0]?.id;
+    // apiKey deliberately not copied into the backup: secrets stay server-side.
+    providerList = rows.map((r) => ({
+      name: r.name,
+      kind: r.kind,
+      baseUrl: r.baseUrl,
+      model: r.model,
+      embeddingsModel: r.embeddingsModel,
+      imageModel: r.imageModel,
+      videoModel: r.videoModel,
+      visionCapable: r.visionCapable,
+      toolCapable: r.toolCapable,
+      reasoningCapable: r.reasoningCapable,
+      contextWindow: r.contextWindow,
+      params: (r.params ?? {}) as Record<string, unknown>,
+      active: r.id === activeId,
+    }));
+  } catch {
+    // table missing (pre-push deployment) — omit providers from the backup
+  }
+  let projectList: Backup["projects"];
+  let personaList: Backup["personas"];
+  try {
+    const pr = await db.select().from(personas).orderBy(personas.id);
+    const pj = await db.select().from(projects).orderBy(projects.id);
+    personaList = pr.map((p) => ({ name: p.name, avatar: p.avatar, systemPrompt: p.systemPrompt, ttsVoice: p.ttsVoice, memoryScope: p.memoryScope }));
+    projectList = pj.map((p) => ({ name: p.name, systemPrompt: p.systemPrompt, personaName: pr.find((x) => x.id === p.personaId)?.name ?? null }));
+  } catch {
+    // tables missing (pre-push) — omit
+  }
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
+    ...(projectList ? { projects: projectList } : {}),
+    ...(personaList ? { personas: personaList } : {}),
     todos: todoRows.map((r) => ({ text: r.text, done: r.done })),
     notes: noteRows.map((r) => ({ title: r.title, body: r.body })),
     memories: memoryRows.map((r) => ({ content: r.content, source: r.source as "user" | "agent" })),
     events: eventRows.map((r) => ({ title: r.title, startAt: r.startAt, notes: r.notes })),
     reminders: reminderRows.map((r) => ({ text: r.text, dueAt: r.dueAt.toISOString() })),
     ...(images ? { images } : {}),
+    ...(providerList ? { providers: providerList } : {}),
     settings: s
       ? {
           baseUrl: s.baseUrl,
@@ -184,12 +244,41 @@ function validateBackup(backup: Backup) {
       isNonEmptyString(i.data) &&
       (i.mode === "programmatic" || i.mode === "model"),
   );
-  return { todos, notes, memories, events, reminders, images };
+  const providerRows = assertShape(
+    "providers",
+    assertBackupArray("providers", backup.providers),
+    (p) => isNonEmptyString(p.name) && typeof p.baseUrl === "string",
+  );
+  return { todos, notes, memories, events, reminders, images, providers: providerRows };
 }
 
 export async function importBackup(backup: Backup): Promise<{ counts: Record<string, number> }> {
   const { apiKey } = (await db.select().from(settings))[0] ?? { apiKey: "" };
   const valid = validateBackup(backup);
+  // Backups never carry provider keys: keep each stored key for the profile
+  // with the same name + base URL, so a restore doesn't log the owner out.
+  const storedKeys = new Map<string, string>();
+  // Restore profiles only when the backup carries them AND the table exists:
+  // a pre-push deploy skips them instead of failing the whole restore.
+  let restoreProviders = Array.isArray(backup.providers);
+  if (restoreProviders) {
+    try {
+      for (const r of await db.select().from(providers)) storedKeys.set(JSON.stringify([r.name, r.baseUrl]), r.apiKey);
+    } catch {
+      restoreProviders = false;
+    }
+  }
+  let activeProviderId: number | null | undefined;
+  // Projects/personas restore only when their tables exist (post-push).
+  let restoreContexts = Array.isArray(backup.projects) || Array.isArray(backup.personas);
+  if (restoreContexts) {
+    try {
+      await db.select({ id: projects.id }).from(projects).limit(1);
+      await db.select({ id: personas.id }).from(personas).limit(1);
+    } catch {
+      restoreContexts = false;
+    }
+  }
 
   await db.transaction(async (tx) => {
     await tx.delete(todos);
@@ -249,6 +338,70 @@ export async function importBackup(backup: Backup): Promise<{ counts: Record<str
                 : new Date(),
           })),
         );
+      }
+    }
+    // Only when the backup carries profiles (legacy backups keep the table)
+    // and the table exists.
+    if (restoreProviders) {
+      await tx.delete(providers);
+      activeProviderId = null;
+      for (const p of valid.providers) {
+        const kind = PROVIDER_KINDS.find((k) => k === p.kind) ?? "other";
+        const baseUrl = (p.baseUrl as string).replace(/\/+$/, "");
+        const [row] = await tx
+          .insert(providers)
+          .values({
+            name: p.name as string,
+            kind,
+            baseUrl,
+            apiKey: storedKeys.get(JSON.stringify([p.name, baseUrl])) ?? "",
+            model: typeof p.model === "string" ? p.model : "",
+            embeddingsModel: typeof p.embeddingsModel === "string" ? p.embeddingsModel : "",
+            imageModel: typeof p.imageModel === "string" ? p.imageModel : "",
+            videoModel: typeof p.videoModel === "string" ? p.videoModel : "",
+            visionCapable: p.visionCapable === true,
+            toolCapable: p.toolCapable !== false,
+            reasoningCapable: p.reasoningCapable === true,
+            contextWindow:
+              typeof p.contextWindow === "number" && Number.isInteger(p.contextWindow) && p.contextWindow > 0
+                ? p.contextWindow
+                : 8192,
+            params:
+              p.params && typeof p.params === "object" && !Array.isArray(p.params)
+                ? (p.params as Record<string, unknown>)
+                : {},
+          })
+          .returning({ id: providers.id });
+        if (p.active === true) activeProviderId = row.id;
+      }
+    }
+    if (activeProviderId !== undefined) {
+      await tx.update(settings).set({ activeProviderId }).where(eq(settings.id, 1));
+    }
+    if (restoreContexts && Array.isArray(backup.personas)) {
+      await tx.update(projects).set({ personaId: null });
+      await tx.delete(personas);
+      for (const p of backup.personas) {
+        if (!p || typeof p.name !== "string" || !p.name.trim()) continue;
+        await tx.insert(personas).values({
+          name: p.name.slice(0, 64),
+          avatar: typeof p.avatar === "string" ? p.avatar.slice(0, 16) : "",
+          systemPrompt: typeof p.systemPrompt === "string" ? p.systemPrompt : "",
+          ttsVoice: typeof p.ttsVoice === "string" ? p.ttsVoice : "",
+          memoryScope: p.memoryScope === "own" ? "own" : "shared",
+        });
+      }
+    }
+    if (restoreContexts && Array.isArray(backup.projects)) {
+      const byName = new Map((await tx.select().from(personas)).map((p) => [p.name, p.id]));
+      await tx.delete(projects);
+      for (const p of backup.projects) {
+        if (!p || typeof p.name !== "string" || !p.name.trim()) continue;
+        await tx.insert(projects).values({
+          name: p.name.slice(0, 128),
+          systemPrompt: typeof p.systemPrompt === "string" ? p.systemPrompt : "",
+          personaId: p.personaName ? (byName.get(p.personaName) ?? null) : null,
+        });
       }
     }
     if (backup.settings) {

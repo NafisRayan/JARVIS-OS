@@ -97,13 +97,69 @@ function isRateLimitFailure(err: unknown): boolean {
   return true;
 }
 
-export async function webSearch(query: string, limit = 8): Promise<SearchResult[]> {
+type KeyedProvider = { provider: "brave" | "tavily"; apiKey: string };
+
+/** Brave Search API (X-Subscription-Token) — OGAM's keyed search option. */
+export async function braveSearch(query: string, apiKey: string, limit = 8): Promise<SearchResult[]> {
+  const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${Math.min(20, limit)}`;
+  const res = await fetch(url, {
+    headers: { Accept: "application/json", "X-Subscription-Token": apiKey },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw Object.assign(new Error(`Brave search failed (${res.status})`), { status: res.status });
+  const data = (await res.json()) as { web?: { results?: Array<{ title?: string; url?: string; description?: string }> } };
+  return (data.web?.results ?? []).slice(0, limit).map((r) => ({
+    title: r.title ?? "",
+    url: r.url ?? "",
+    description: stripTags(r.description ?? ""),
+  }));
+}
+
+/** Tavily search API. */
+export async function tavilySearch(query: string, apiKey: string, limit = 8): Promise<SearchResult[]> {
+  const res = await fetch("https://api.tavily.com/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({ query, max_results: Math.min(20, limit), search_depth: "basic" }),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw Object.assign(new Error(`Tavily search failed (${res.status})`), { status: res.status });
+  const data = (await res.json()) as { results?: Array<{ title?: string; url?: string; content?: string }> };
+  return (data.results ?? []).slice(0, limit).map((r) => ({
+    title: r.title ?? "",
+    url: r.url ?? "",
+    description: (r.content ?? "").slice(0, 400),
+  }));
+}
+
+async function keyedSearch(trimmed: string, limit: number, keyed: KeyedProvider): Promise<SearchResult[] | null> {
+  try {
+    const results =
+      keyed.provider === "brave"
+        ? await braveSearch(trimmed, keyed.apiKey, limit)
+        : await tavilySearch(trimmed, keyed.apiKey, limit);
+    return results.length ? results : null;
+  } catch (err) {
+    console.warn(`[search] ${keyed.provider} failed, falling back to DuckDuckGo:`, err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider | null): Promise<SearchResult[]> {
   const trimmed = query.trim();
   if (!trimmed) throw new Error("web_search requires a non-empty query");
 
   const cacheKey = normalizeCacheKey(trimmed);
   const cached = cacheGet(cacheKey);
   if (cached) return cached;
+
+  if (keyed?.apiKey) {
+    const results = await keyedSearch(trimmed, limit, keyed);
+    if (results) {
+      cacheSet(cacheKey, results);
+      return results;
+    }
+  }
 
   let lastError: unknown;
   let backoffSpentMs = 0;

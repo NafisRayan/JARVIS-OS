@@ -11,6 +11,9 @@ import { MemoriesSection } from "./sections/MemoriesSection";
 import { NotesSection } from "./sections/NotesSection";
 import { RemindersSection } from "./sections/RemindersSection";
 import { TodosSection } from "./sections/TodosSection";
+import * as basicKit from "../settings/fields";
+import { GallerySection, InboxSection, WriteSection } from "@/components/chat/parity/DataPanels";
+import { Checklist, useSetup } from "@/components/chat/parity/Onboarding";
 
 type DataTopicId =
   | "todos"
@@ -19,7 +22,7 @@ type DataTopicId =
   | "reminders"
   | "events"
   | "history"
-  | "automations";
+  | "automations" | "gallery" | "inbox" | "write" | "start";
 
 type DataTopic = { id: DataTopicId; label: string; sub: string };
 
@@ -31,12 +34,17 @@ const TOPICS: DataTopic[] = [
   { id: "events", label: "Events", sub: "calendar" },
   { id: "history", label: "Chat history", sub: "search + export" },
   { id: "automations", label: "Automations", sub: "IF-THEN rules" },
+  { id: "gallery", label: "Gallery", sub: "generated images" },
+  { id: "inbox", label: "Device inbox", sub: "clipboard & files" },
+  { id: "write", label: "Write", sub: "improve & translate" },
+  { id: "start", label: "Getting started", sub: "setup checklist" },
 ];
 
 /** Personal data in the /basic shell, laid out like /basic/settings: sticky
  * topic sidebar (desktop) / drawer (mobile), one section at a time in the
  * content pane. Same section structure as /os's data view, /basic skin. */
 export function DataView() {
+  const [setup] = useSetup();
   const [topic, setTopic] = useState<DataTopicId>("todos");
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -96,6 +104,10 @@ export function DataView() {
             {topic === "events" && <EventsSection active />}
             {topic === "history" && <HistorySection />}
             {topic === "automations" && <AutomationsSection active />}
+            {topic === "gallery" && <GallerySection kit={basicKit} />}
+            {topic === "inbox" && <InboxSection kit={basicKit} />}
+            {topic === "write" && <WriteSection kit={basicKit} />}
+            {topic === "start" && (setup ? <Checklist setup={setup} /> : null)}
           </Pane>
         </div>
       </div>

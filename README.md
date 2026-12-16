@@ -77,6 +77,53 @@ All settings fields **save automatically** as you change them — there is no sa
 - Capacitor Android shell with native speech recognition; installable PWA with offline shell
 - Free-tier-only external services (TTS, search, news, weather, push, cron)
 
+## OGAM-parity features (Dec 2026)
+
+Everything [Off Grid AI](https://github.com/off-grid-ai/OGAM) offers (Pro tier included) is here, adapted to a single-user web assistant. On-device models are the exception: see `docs/superpowers/future/local-models.md`. Each feature works in both `/os` and `/basic`.
+
+**Providers & chat engine**
+- Multiple **provider profiles**, each with its own capabilities (vision / tools / reasoning / context window), and a quick switch in the chat header.
+- **Generation sliders** (temperature, top-p, max tokens) per profile.
+- **Reply stats** under every answer: tokens/s, time to first word, token count, % of context used, and which provider/model ran it.
+- **Thinking blocks**: reasoning is collapsed. `<think>` output is extracted for profiles marked reasoning-capable, and it is never spoken aloud.
+- **Edit**, **regenerate** with a version switcher (`‹ 2/3 ›`), and a **message queue**: what you type while a reply streams is sent next, in order.
+- **Context compaction**: in long chats on small-context models, older turns are summarised before the request is sent.
+- **Advice cards** when a provider fails (unreachable / bad key / rate limit / context overflow), with a one-click switch to another profile. Loading tips appear while you wait.
+- **Share card**: turn any answer into a PNG. Chat list **export / delete**, swipe-to-delete on touch, keyboard shortcuts (`Ctrl+K` new chat, `Ctrl+/` focus, `Esc` stop).
+
+**Projects & personas**
+- **Projects**: their own instructions, provider, persona and knowledge base. Paste notes into a project and preview its documents.
+- **Personas**: own prompt, voice and provider, and optionally **their own isolated memory**. JARVIS is the built-in default.
+
+**Tools**
+- `calculator` (exact parser, no eval), `get_current_datetime`, `get_device_info`, `read_inbox`.
+- **Web search providers**: DuckDuckGo (free), Brave or Tavily with your key, falling back to DDG.
+- **Tool router**: small-context models get the 12 most relevant tools, ranked by embedding.
+- **MCP servers** (HTTP/SSE, OAuth supported). Their tools appear as `mcp_<server>_<tool>`.
+- **Draft-then-approve**: `send_email`, `create_calendar_event`, `add_task`, `make_film` and MCP write tools wait for your **Approve** in chat. Approvals expire after 30 minutes and are HMAC-bound to the server. Telegram never gets these tools.
+
+**Media & input**
+- **Image studio**: prompt enhancement, 8 style presets, safety filter, a **gallery** with download / restyle / use in chat.
+- **`make_film`**: a 2–6 scene storyboard rendered with your video model and played back to back.
+- **Voice input**: Whisper model picker (tiny/base/small), 16 languages, and mic modes hold / tap / auto / **hands-free**.
+- **Camera capture** and **file attachments** (PDF, code, CSV, JSON… up to 2 MB, trimmed to 25 % of the context window). Optionally save an attachment to knowledge.
+
+**Writing (Scribe equivalent)**: an Improve / fix / shorten / lengthen / formal / casual / bullets / translate scratchpad with a word diff. Share text into JARVIS from any app through the PWA **share target** (`/share`).
+
+**Cross-device (Mesh equivalent)**: **QR pairing** gives each device its own revocable session. The **device inbox** syncs clipboard text, links, screenshots and files, with a push to your other devices and a 24 h TTL.
+
+**Security & system**
+- Login **lockout**: 5 failures → 60 s, doubling up to 1 h.
+- **API keys encrypted at rest** (AES-256-GCM).
+- **Passkey unlock** (fingerprint / Windows Hello) and an **idle app lock**.
+- **Diagnostics**: scrubbed logs, downloadable problem report.
+- **Storage**: breakdown and orphan cleanup.
+- **First-run wizard**, getting-started checklist, and an in-app **Guide** with “Ask”.
+
+**Appearance**: **light / dark / system** theme (WCAG-AA token pairs). UI in **English, বাংলা, हिन्दी, Español, Français, Deutsch, العربية** (RTL). JARVIS replies in the chosen language.
+
+See **DEPLOYMENT.md** for the schema push, new env vars (`JARVIS_SECRET_KEY`, `TOOL_APPROVAL_SECRET`, `APP_URL`) and Google re-consent.
+
 ## Skills
 
 Skills are folders under `skills/<name>/` containing a `SKILL.md` — `---` frontmatter with `name` and `description`, followed by markdown instructions. Every installed skill becomes a tool the agent can call; disable individual ones in **Settings → Skills**.

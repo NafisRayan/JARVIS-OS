@@ -8,7 +8,7 @@ async function requireSession(): Promise<boolean> {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   await connection();
@@ -31,6 +31,10 @@ export async function GET(
     // SVG can carry script; opened directly it must not run same-origin.
     "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
   });
+  if (new URL(request.url).searchParams.get("download") === "1") {
+    const ext = image.mime.split("/")[1]?.replace("svg+xml", "svg") ?? "bin";
+    headers.set("content-disposition", `attachment; filename="jarvis-image-${id}.${ext}"`);
+  }
   if (image.mime === "image/svg+xml") {
     // SVG data is raw markup, not base64.
     return new Response(image.data, { headers });

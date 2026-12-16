@@ -6,6 +6,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * Used as the fallback engine when the browser has no Web Speech API
  * or when Chrome's speech service is unreachable (VPN/adblock/Brave). */
 
+/** Whisper model + language from Settings → Voice input (fetched once). */
+let prefsPromise: Promise<{ model: string; language: string }> | null = null;
+function sttPrefs() {
+  prefsPromise ??= fetch("/api/settings")
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((s: { sttModel?: string; sttLanguage?: string }) => ({ model: s.sttModel ?? "whisper-base", language: s.sttLanguage ?? "en" }))
+    .catch(() => ({ model: "whisper-base", language: "en" }));
+  return prefsPromise;
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("jarvis:settings", () => {
+    prefsPromise = null;
+  });
+}
+
 export type WhisperPhase = "idle" | "recording" | "loading" | "transcribing";
 
 export function useWhisper(
@@ -168,7 +183,8 @@ export function useWhisper(
                 setError(`On-device transcription failed: ${msg.message}`);
               }
             };
-            worker.postMessage({ type: "transcribe", audio });
+            const pref = await sttPrefs();
+            worker.postMessage({ type: "transcribe", audio, model: pref.model, language: pref.language });
           } catch (err) {
             cleanupMedia();
             setPhase("idle");

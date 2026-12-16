@@ -6,6 +6,7 @@ import type { AgentMode } from "@/lib/jarvis-agent";
 import { cn } from "@/lib/cn";
 import type { OsChat } from "../hooks/useOsChat";
 import { useSlidingIndicator } from "../hooks/useSlidingIndicator";
+import { AttachButtons, AttachmentChips, ContextPicker, GenerationParamsButton, QueueChips } from "@/components/chat/parity/ChatExtras";
 
 const MODES: ReadonlyArray<{ value: AgentMode; label: string; short: string }> = [
   { value: "chat", label: "CHAT", short: "CHAT" },
@@ -34,7 +35,8 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const { containerRef, indicatorRef } = useSlidingIndicator<HTMLDivElement, HTMLSpanElement>(chat.mode);
   const { voice } = chat;
-  const canSend = (chat.input.trim().length > 0 || chat.image !== null) && !chat.streaming;
+  // While a reply streams, typed messages queue (sent in order afterwards).
+  const canSend = chat.input.trim().length > 0 || ((chat.image !== null || chat.attachments.length > 0) && !chat.streaming);
   const submit = () => {
     if (canSend) chat.send(chat.input, chat.image);
   };
@@ -53,6 +55,8 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
         clearNav ? "lg:pb-[120px]" : "lg:pb-14",
       )}
     >
+      <QueueChips queue={chat.queue.queue} onClear={chat.queue.clear} />
+      <AttachmentChips items={chat.attachments} onRemove={(i) => chat.setAttachments(chat.attachments.filter((_, k) => k !== i))} />
       {chat.image && (
         <span className="relative inline-block self-start">
           {/* Local data URL preview — nothing for next/image to optimize. */}
@@ -135,7 +139,19 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
           </>
         )}
 
+        <span className="text-os-soft">
+          <AttachButtons
+            onFile={(a) => chat.setAttachments([...chat.attachments, a])}
+            onPhoto={visionCapable ? (url) => chat.setImage(url) : undefined}
+          />
+        </span>
+        <ContextPicker className="hidden text-os-soft md:inline-flex" />
+
         <span className="flex-1" />
+
+        <span className="text-os-soft">
+          <GenerationParamsButton />
+        </span>
 
         {voice.supported && (
           <button

@@ -58,7 +58,8 @@ export async function POST(request: Request) {
   if (text.length > MAX_TEXT_CHARS) {
     return NextResponse.json({ error: "text too large (max 200000 chars)" }, { status: 413 });
   }
-  const result = await ingestDocument({ name, mime, text });
+  const projectId = Number(form.get("projectId")) || null;
+  const result = await ingestDocument({ name, mime, text, projectId });
   return NextResponse.json({ ...result, warning: extracted.warning }, { status: 201 });
 }
 

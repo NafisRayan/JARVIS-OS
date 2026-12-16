@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { pushSubscriptions } from "@/db/schema";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
 import { assertValidPushEndpoint, ensureVapidKeys } from "@/lib/push";
+import { parseDeviceToken } from "@/lib/devices";
 
 async function requireSession(): Promise<Response | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
@@ -48,10 +49,12 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+  // Bind the subscription to the paired device (revoking it deletes these).
+  const deviceId = parseDeviceToken((await cookies()).get(SESSION_COOKIE)?.value);
   await db
     .insert(pushSubscriptions)
-    .values({ endpoint, p256dh, auth })
-    .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { p256dh, auth } });
+    .values({ endpoint, p256dh, auth, deviceId })
+    .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { p256dh, auth, deviceId } });
   return NextResponse.json({ ok: true });
 }
 

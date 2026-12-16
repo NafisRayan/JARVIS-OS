@@ -34,6 +34,9 @@ export function gmailAuthUrl(state: string): string {
     scope: [
       "https://www.googleapis.com/auth/gmail.readonly",
       "https://www.googleapis.com/auth/gmail.compose",
+      // send_email (approval-gated) — owners connected before this scope
+      // existed must re-connect Google once.
+      "https://www.googleapis.com/auth/gmail.send",
       "https://www.googleapis.com/auth/calendar.readonly",
       "https://www.googleapis.com/auth/tasks",
     ],
@@ -259,4 +262,24 @@ export async function createDraft(input: {
     requestBody: { message: { raw: mimeMessage(input.to, input.subject, input.body) } },
   });
   return JSON.stringify({ ok: true, draftId: draft.data.id, note: "Draft saved to Gmail Drafts folder." });
+}
+
+/** Send an email (only called after the owner approved the exact payload in
+ * chat — see APPROVAL_TOOLS in chat-tools.ts). */
+export async function sendEmail(input: { to: string; subject: string; body: string }): Promise<string> {
+  const client = await getAuthorizedClient();
+  const gmail = google.gmail({ version: "v1", auth: client });
+  try {
+    const sent = await gmail.users.messages.send({
+      userId: "me",
+      requestBody: { raw: mimeMessage(input.to, input.subject, input.body) },
+    });
+    return JSON.stringify({ ok: true, messageId: sent.data.id, note: `Email sent to ${input.to}.` });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/insufficient|scope|403/i.test(msg)) {
+      return JSON.stringify({ ok: false, error: "Sending needs the gmail.send permission — reconnect Google in Settings." });
+    }
+    throw err;
+  }
 }

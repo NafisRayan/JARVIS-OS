@@ -19,9 +19,11 @@ export const config = {
   // /api/hooks authenticates itself (x-hook-secret) for the same reason.
   // /api/telegram authenticates itself (x-telegram-bot-api-secret-token) —
   // Telegram's servers can't hold a session cookie either.
+  // /pair/<code> and /api/pair/redeem let a new device redeem a pairing code
+  // before it has a session (codes are single-use, 120 s, rate limited).
   // Public PWA files (manifest, service worker, offline page, icon) must load
   // logged out, or install + SW registration on /login break.
   matcher: [
-    "/((?!login|_next/static|_next/image|favicon.ico|manifest.json|sw.js|offline.html|icon.svg|whisper-worker.js|api/auth|api/cron|api/hooks|api/telegram).*)",
+    "/((?!login|_next/static|_next/image|favicon.ico|manifest.json|sw.js|offline.html|icon.svg|whisper-worker.js|api/auth|api/cron|api/hooks|api/telegram|pair|api/pair/redeem).*)",
   ],
 };
