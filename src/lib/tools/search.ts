@@ -10,6 +10,11 @@ const FETCH_TIMEOUT_MS = 10_000;
 // r.jina.ai renders the page with a headless browser before responding —
 // count on several seconds even when DDG is quick.
 const JINA_TIMEOUT_MS = 25_000;
+// Total wall-clock budget for the whole source×variant chain (all keyless
+// searches run inside /api/chat's 60s maxDuration, alongside the model call's
+// other work). Once spent, remaining sources are skipped instead of stacking
+// 25s render timeouts into a multi-minute turn.
+const CHAIN_BUDGET_MS = 40_000;
 // Jittered backoff after rate-limit/429/5xx-class failures (the scraping
 // client's "anomaly" blocks count too), capped so a fully rate-limited call
 // adds at most ~3s of waiting before the error surfaces.
@@ -62,9 +67,8 @@ function delay(ms: number): Promise<void> {
   return promise;
 }
 
-/** Rejects unless `p` settles within `ms`. duck-duck-scrape exposes no
- * AbortSignal hook, so its calls are bounded with a race; the direct endpoint
- * fetches use AbortSignal.timeout directly. */
+/** Rejects unless `p` settles within `ms` — a race bound independent of the
+ * fetch signal, so a hung response body can't outlive the budget. */
 async function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   const { promise: timedOut, reject } = Promise.withResolvers<never>();
   const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
@@ -190,9 +194,14 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
   // markdown links. Sources run per query variant (keywords first, raw
   // phrasing second).
   let sawEmptyPage = false;
-  for (const variant of variants) {
+  const chainDeadline = Date.now() + CHAIN_BUDGET_MS;
+  variantLoop: for (const variant of variants) {
     const encoded = encodeURIComponent(variant).replace(/%20/g, "+");
     for (const source of HTML_SEARCH_SOURCES) {
+      if (Date.now() >= chainDeadline) {
+        lastError = new Error(`search chain budget (${CHAIN_BUDGET_MS}ms) exhausted`);
+        break variantLoop;
+      }
       try {
         const results = await scrapeHtmlResults(source(encoded), limit);
         if (results.length) {

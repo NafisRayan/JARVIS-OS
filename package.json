@@ -30,7 +30,6 @@
     "@vercel/sandbox": "^3.9.1",
     "ai": "^7.0.159",
     "drizzle-orm": "^0.45.4",
-    "duck-duck-scrape": "^2.2.7",
     "fast-xml-parser": "^5.11.2",
     "googleapis": "^188.0.0",
     "kokoro-js": "^1.2.1",
