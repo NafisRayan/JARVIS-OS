@@ -30,7 +30,7 @@ export function DataView({ active }: { active: boolean }) {
         <h1 className="text-[clamp(36px,5vw,72px)] leading-[0.94] font-medium tracking-[-0.028em] uppercase">Data</h1>
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 2xl:grid-cols-3">
+      <div className="columns-1 gap-5 md:columns-2 xl:columns-3 [&>*]:mb-5 [&>*]:break-inside-avoid">
         <TodosSection active={active} />
         <NotesSection active={active} />
         <MemoriesSection active={active} />

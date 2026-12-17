@@ -8,12 +8,11 @@ import {
 } from "ai";
 import { getChatModel } from "@/lib/ai";
 import { createJarvisToolsWithMeta, type ToolContext } from "@/lib/chat-tools";
-import { createHash } from "node:crypto";
 import { genParams } from "@/lib/providers";
 import { selectTools, toolBudget } from "@/lib/tool-router";
 import { embed } from "@/lib/embeddings";
-import { passphrase } from "@/lib/auth";
 import { isImagePart } from "@/lib/chat-sessions";
+import { toolApprovalSecret } from "@/lib/approvals";
 import { buildSystemPrompt, buildResearchPrompt } from "@/lib/agent/prompt";
 import { recentMemories } from "@/lib/tools/memory";
 import { getActiveProvider, isProviderConfigured, PROVIDER_NOT_CONFIGURED, type Provider } from "@/lib/providers";
@@ -52,12 +51,6 @@ export async function buildToolsWithMeta(
   if (!provider.toolCapable) return { tools: {}, gated: new Set(), close: async () => {} };
   const meta = await createJarvisToolsWithMeta(ctx);
   return { tools: ((meta.tools as ToolSet | null) ?? {}) as ToolSet, gated: meta.gated, close: meta.closeMcp };
-}
-
-/** HMAC secret that binds tool approvals to this server (forged approvals
- * replayed from client history are rejected). */
-export function toolApprovalSecret(): string {
-  return process.env.TOOL_APPROVAL_SECRET || createHash("sha256").update(`jarvis-approvals:${passphrase()}`).digest("base64");
 }
 
 export type AgentOptions = {

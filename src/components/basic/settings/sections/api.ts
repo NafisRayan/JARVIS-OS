@@ -42,27 +42,7 @@ export type UsageShape = {
   totals?: { requests?: number; promptTokens?: number; completionTokens?: number };
 };
 
-export type TopicId =
-  | "provider"
-  | "voice"
-  | "feeds"
-  | "skills"
-  | "documents"
-  | "gmail"
-  | "telegram"
-  | "agents"
-  | "notifications"
-  | "ops"
-  | "webhooks"
-  | "projects"
-  | "personas"
-  | "search"
-  | "mcp"
-  | "media"
-  | "devices"
-  | "security"
-  | "appearance"
-  | "system";
+export type TopicId = "model" | "knowledge" | "channels" | "automation" | "system";
 
 export type Dot = "ok" | "warn" | null;
 export type Topic = { id: TopicId; label: string; sub: string; dot: Dot };

@@ -110,6 +110,35 @@ describe("reconcile (server rows survive client saves)", () => {
     const loaded = await chatStore.loadChat();
     expect(loaded.some((m) => JSON.stringify(m.parts).includes("dropped message"))).toBe(false);
   });
+
+  it("spares rows from other sessions when the save covers one session only", async () => {
+    const sessionA = [uiMessage("user", "session A q"), uiMessage("assistant", "session A a")];
+    const sessionB = [uiMessage("user", "session B q"), uiMessage("assistant", "session B a")];
+    await chatStore.saveChat([...sessionA, ...sessionB]);
+    // Client opens B and sends: transcript + claimed ids cover B only.
+    await chatStore.saveChat([...sessionB, uiMessage("assistant", "session B a2")], sessionB.map((m) => m.id));
+    const loaded = await chatStore.loadChat();
+    expect(loaded.some((m) => JSON.stringify(m.parts).includes("session A q"))).toBe(true);
+    expect(loaded.some((m) => JSON.stringify(m.parts).includes("session B a2"))).toBe(true);
+  });
+
+  it("an empty claimed-id set spares every stored client row (degraded client)", async () => {
+    const msgs = [uiMessage("user", "kept despite empty claims"), uiMessage("assistant", "also kept")];
+    await chatStore.saveChat(msgs);
+    await chatStore.saveChat([uiMessage("user", "fresh start")], []);
+    const loaded = await chatStore.loadChat();
+    expect(loaded.some((m) => JSON.stringify(m.parts).includes("kept despite empty claims"))).toBe(true);
+    expect(loaded.some((m) => JSON.stringify(m.parts).includes("fresh start"))).toBe(true);
+  });
+
+  it("ids claimed and dropped are still deleted (edit semantics with claimed scope)", async () => {
+    const a = uiMessage("user", "kept");
+    const b = uiMessage("assistant", "claimed and dropped");
+    await chatStore.saveChat([a, b]);
+    await chatStore.saveChat([a], [a.id, b.id]);
+    const loaded = await chatStore.loadChat();
+    expect(loaded.some((m) => JSON.stringify(m.parts).includes("claimed and dropped"))).toBe(false);
+  });
 });
 
 describe("chatStore regressions", () => {

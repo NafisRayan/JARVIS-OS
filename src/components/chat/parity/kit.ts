@@ -3,6 +3,12 @@ import type { ComponentProps, ComponentType, ReactNode } from "react";
 /* The two skins (/os, /basic) ship field components with the same API but
  * different looks. Shared parity sections take the skin's kit as a prop so
  * one implementation renders natively in both UIs. */
+export type SegmentedTabItem<T extends string = string> = {
+  id: T;
+  label: string;
+  icon?: ComponentType<{ className?: string }>;
+};
+
 export type Kit = {
   Card: ComponentType<{ title: string; children: ReactNode; className?: string }>;
   Field: ComponentType<{ label: string; children: ReactNode }>;
@@ -13,6 +19,13 @@ export type Kit = {
   Hint: ComponentType<{ children: ReactNode; className?: string }>;
   Status: ComponentType<{ children: ReactNode }>;
   Pill: ComponentType<{ variant?: "primary" | "secondary" } & ComponentProps<"button">>;
+  IconPill: ComponentType<{ label: string } & ComponentProps<"button">>;
+  SegmentedTabs: <T extends string>(props: {
+    items: readonly SegmentedTabItem<T>[];
+    active: T;
+    onSelect: (id: T) => void;
+    className?: string;
+  }) => ReactNode;
   List: ComponentType<{ children: ReactNode; className?: string }>;
   SubLabel: ComponentType<{ children: ReactNode }>;
 };

@@ -54,8 +54,8 @@ export function useVoiceInput(onTranscript: (text: string) => void, opts: { clou
   const engine: Engine = saved === "native" && !native.supported ? fallbackEngine : saved;
   const useNative = engine === "native";
   const fallback = opts.cloudStt ? cloudWhisper : deviceWhisper;
-  const { start: nativeStart, stop: nativeStop, errorCode: nativeErrorCode } = native;
-  const { start: fallbackStart, stop: fallbackStop } = fallback;
+  const { start: nativeStart, stop: nativeStop, errorCode: nativeErrorCode, clearError: nativeClearError } = native;
+  const { start: fallbackStart, stop: fallbackStop, clearError: fallbackClearError } = fallback;
 
   const start = useCallback(() => {
     if (useNative) {
@@ -75,10 +75,11 @@ export function useVoiceInput(onTranscript: (text: string) => void, opts: { clou
   useEffect(() => {
     if (!useNative) return;
     if (nativeErrorCode === "network" || nativeErrorCode === "service-not-allowed") {
+      nativeClearError();
       writeEngine(fallbackEngine);
       fallbackStart();
     }
-  }, [useNative, nativeErrorCode, fallbackEngine, fallbackStart]);
+  }, [useNative, nativeErrorCode, nativeClearError, fallbackEngine, fallbackStart]);
 
   const phase: VoicePhase = useMemo(() => {
     if (useNative) return native.listening ? "listening" : "idle";
@@ -88,15 +89,21 @@ export function useVoiceInput(onTranscript: (text: string) => void, opts: { clou
     return "idle";
   }, [useNative, native.listening, fallback.phase]);
 
+  const clearError = useCallback(() => {
+    nativeClearError();
+    fallbackClearError();
+  }, [nativeClearError, fallbackClearError]);
+
   return {
     listening: phase === "listening",
     /** Always true: on-device Whisper works wherever getUserMedia does. */
     supported: true,
     interim: useNative ? native.interim : "",
-    error: useNative ? native.error : fallback.error || native.error,
+    error: useNative ? native.error : fallback.error,
     errorCode: useNative ? nativeErrorCode : "",
     phase,
     start,
     stop,
+    clearError,
   };
 }

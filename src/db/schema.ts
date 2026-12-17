@@ -465,12 +465,17 @@ export const codingWorkspaces = pgTable("coding_workspaces", {
   sandboxId: text("sandbox_id"),
   snapshotId: text("snapshot_id"),
   runtime: text("runtime").notNull().default("node24"),
-  status: text("status", { enum: ["idle", "running", "stopped", "error"] }).notNull().default("idle"),
+  status: text("status", { enum: ["idle", "running", "stopped", "error", "waiting-approval"] }).notNull().default("idle"),
   approvalMode: text("approval_mode", { enum: ["safe", "auto", "strict"] }).notNull().default("safe"),
   previewPort: integer("preview_port").notNull().default(3000),
   previewUrl: text("preview_url"),
   sessionId: text("session_id"),
   checkpoint: jsonb("checkpoint"),
+  /** Approval cards pending a user decision while a strict-mode turn is
+   * suspended: [{ approvalId, toolCallId, name, input }]. */
+  pendingApproval: jsonb("pending_approval").$type<
+    { approvalId: string; toolCallId: string; name: string; input: unknown }[]
+  >(),
   lastError: text("last_error"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()

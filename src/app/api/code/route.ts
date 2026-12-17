@@ -18,7 +18,7 @@ const RunBody = z.object({
   autoStop: z.boolean().optional(),
 });
 
-export async function GET() {
+export async function GET(req?: Request) {
   if (!(await requireSession())) return unauthorized();
   if (!(await requireOwner())) return ownerOnly();
 
@@ -27,7 +27,7 @@ export async function GET() {
     listWorkspaces().catch(() => []),
   ]);
 
-  const sandboxConfigured = isSandboxConfigured();
+  const sandboxConfigured = isSandboxConfigured(process.env, req?.headers);
   const providerConfigured = isProviderConfigured(provider);
 
   return Response.json({

@@ -91,18 +91,27 @@ describe("final review fixes", () => {
   });
 
   it("I8: approvals answered after 30 minutes become denials server-side", async () => {
-    const { expireStaleApprovals, APPROVAL_TTL_MS } = await import("@/lib/approvals");
-    const msg = (createdAt: number) =>
+    const { expireStaleApprovals, collectTrustedIssuances, stampApprovalIssuedAt, toolApprovalSecret, APPROVAL_TTL_MS } =
+      await import("@/lib/approvals");
+    // Parts cross the API as untyped wire data; one accessor localizes that.
+    const approvalOf = (msg: UIMessage): Record<string, unknown> =>
+      (msg.parts as Array<{ approval?: Record<string, unknown> }>)[0]?.approval ?? {};
+    const msg = (approval: Record<string, unknown>) =>
       ({
         id: "a",
         role: "assistant",
-        metadata: { createdAt },
-        parts: [{ type: "tool-send_email", toolCallId: "t", state: "approval-responded", input: {}, approval: { id: "ap", approved: true } }],
+        metadata: { createdAt: Date.now() },
+        parts: [{ type: "tool-send_email", toolCallId: "t", state: "approval-responded", input: {}, approval }],
       }) as unknown as UIMessage;
+    const secret = toolApprovalSecret();
     const now = Date.now();
-    const stale = expireStaleApprovals([msg(now - APPROVAL_TTL_MS - 1000)], now);
-    expect((stale[0].parts[0] as unknown as { approval: { approved: boolean } }).approval.approved).toBe(false);
-    const fresh = [msg(now - 1000)];
-    expect(expireStaleApprovals(fresh, now)).toEqual(fresh);
+    const staleRows = stampApprovalIssuedAt([msg({ id: "ap", approved: true })], secret, now - APPROVAL_TTL_MS - 1000);
+    const stale = expireStaleApprovals(staleRows, {
+      trustedIssuedAt: collectTrustedIssuances(staleRows, secret, now),
+      now,
+    });
+    expect(approvalOf(stale[0]).approved).toBe(false);
+    const fresh = stampApprovalIssuedAt([msg({ id: "ap", approved: true })], secret, now - 1000);
+    expect(expireStaleApprovals(fresh, { trustedIssuedAt: collectTrustedIssuances(fresh, secret, now), now })).toEqual(fresh);
   });
 });

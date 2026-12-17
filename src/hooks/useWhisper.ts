@@ -216,5 +216,7 @@ export function useWhisper(
     workerRef.current = null;
   }, [cleanupMedia]);
 
-  return { phase, error, start, stop, cancel };
+  const clearError = useCallback(() => setError(""), []);
+
+  return { phase, error, start, stop, cancel, clearError };
 }

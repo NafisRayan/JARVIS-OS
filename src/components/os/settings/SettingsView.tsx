@@ -304,7 +304,7 @@ export function SettingsView({ active }: { active: boolean }) {
     <div
       className={cn(
         "h-full overflow-y-auto px-5 pt-[max(32px,env(safe-area-inset-top))] no-scrollbar sm:px-11 md:pt-10",
-        "pb-[calc(120px+env(safe-area-inset-bottom))] md:pb-20",
+        "pb-[calc(120px+env(safe-area-inset-bottom))] md:pb-[110px]",
         active && "motion-safe:animate-os-fade-in",
       )}
     >
@@ -376,7 +376,7 @@ export function SettingsView({ active }: { active: boolean }) {
           <div key={group} className="min-w-0 flex-1">
             {group === "set-model" && (
               <Group id="set-model" index="01" title="Model" blurb="Provider, models, voice and generation context. Changes save automatically.">
-                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
+                <div className="columns-1 gap-5 md:columns-2 xl:columns-3 [&>*]:mb-5 [&>*]:break-inside-avoid">
                 <ProvidersSection />
                 <Card title="Default provider">
             <Hint className="mb-5">Used while no provider profile exists.</Hint>
@@ -473,7 +473,6 @@ export function SettingsView({ active }: { active: boolean }) {
             </Field>
           </Card>
 
-                <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:col-span-2 xl:col-span-1 xl:grid-cols-1">
                   <Card title="Voice">
             <Field label="TTS voice (Kokoro)">
               <Select value={form.ttsVoice} onChange={(e) => set("ttsVoice", e.target.value)}>
@@ -507,9 +506,6 @@ export function SettingsView({ active }: { active: boolean }) {
                       />
                     </Field>
                   </Card>
-                </div>
-              </div>
-              <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
                   <ImageStudioSettings kit={kit} />
                   <VoiceInputSection kit={kit} />
                 </div>
@@ -523,16 +519,12 @@ export function SettingsView({ active }: { active: boolean }) {
                 title="Knowledge"
                 blurb="What JARVIS can read, install and search. Each card saves on its own action."
               >
-                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-                  <div className="grid grid-cols-1 items-start gap-5">
-                    <DocumentsSection />
-                    <FeedsSection initial={load.state === "ready" ? load.extra.rssFeeds : []} />
-                    <SearchSection kit={kit} />
-                  </div>
-                  <div className="grid grid-cols-1 items-start gap-5">
-                    <SkillsSection />
-                    <McpSection kit={kit} />
-                  </div>
+                <div className="columns-1 gap-5 lg:columns-2 [&>*]:mb-5 [&>*]:break-inside-avoid">
+                  <DocumentsSection />
+                  <SkillsSection />
+                  <FeedsSection initial={load.state === "ready" ? load.extra.rssFeeds : []} />
+                  <McpSection kit={kit} />
+                  <SearchSection kit={kit} />
                   <ProjectsSection kit={kit} />
                   <PersonasSection kit={kit} />
                 </div>
@@ -546,7 +538,7 @@ export function SettingsView({ active }: { active: boolean }) {
                 title="Channels"
                 blurb="Other doors to JARVIS: email and Telegram. Each card saves on its own action."
               >
-                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                <div className="columns-1 gap-5 lg:columns-2 [&>*]:mb-5 [&>*]:break-inside-avoid">
                   <GmailSection />
                   <TelegramSection configured={load.state === "ready" && load.extra.telegramConfigured} />
                   <DevicesSection kit={kit} />
@@ -561,9 +553,9 @@ export function SettingsView({ active }: { active: boolean }) {
                 title="Automation"
                 blurb="Scheduled agents, push notifications and inbound webhooks. Each card saves on its own action."
               >
-                <div className="grid grid-cols-1 items-start gap-5">
+                <div className="space-y-5">
                   <ScheduledAgentsSection />
-                  <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                  <div className="columns-1 gap-5 lg:columns-2 [&>*]:mb-5 [&>*]:break-inside-avoid">
                     <NotificationsSection />
                     <WebhooksSection hookSecret={load.state === "ready" ? load.extra.hookSecret : ""} />
                   </div>
@@ -573,7 +565,7 @@ export function SettingsView({ active }: { active: boolean }) {
 
             {group === "set-system" && (
               <Group id="set-system" index="05" title="System" blurb="Usage, backup, security, appearance, storage and diagnostics.">
-                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                <div className="columns-1 gap-5 lg:columns-2 [&>*]:mb-5 [&>*]:break-inside-avoid">
                   <UsageSection />
                   <BackupSection />
                   <SecuritySection kit={kit} />

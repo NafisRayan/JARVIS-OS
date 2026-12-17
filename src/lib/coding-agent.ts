@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { asc, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { BuiltinToolApprovalPolicy, HarnessAgentNonDurableCheckpoint } from "@ai-sdk/harness/agent";
 import type { HarnessV2Reasoning } from "@ai-sdk/harness";
 import type { PiHarnessSettings } from "@ai-sdk/harness-pi";
@@ -16,6 +16,15 @@ export type CodingThinkingLevel = "low" | "medium" | "high";
 export type CodingWorkspace = typeof codingWorkspaces.$inferSelect;
 export type CodingMessage = typeof codingMessages.$inferSelect;
 
+/** A gated tool call waiting for a user decision while a strict-mode turn is
+ * suspended. Persisted on the workspace so the decision survives a reload. */
+export type CodingPendingApproval = {
+  approvalId: string;
+  toolCallId: string;
+  name: string;
+  input: unknown;
+};
+
 export type CodingStreamEvent =
   | { type: "status"; status: string; sandboxId?: string; previewUrl?: string | null }
   | { type: "text-delta"; delta: string }
@@ -24,8 +33,17 @@ export type CodingStreamEvent =
   | { type: "tool-result"; id: string; name: string; output: unknown; isError?: boolean }
   | { type: "terminal"; command: string; output: string; exitCode?: number; isError?: boolean }
   | { type: "file-change"; path: string; action: "write" | "edit" | "delete" }
+  | { type: "approval-request"; id: string; toolCallId: string; name: string; input: unknown }
   | { type: "preview"; url: string; port: number }
-  | { type: "done"; text: string; workspaceId: number; sandboxId?: string; previewUrl?: string | null }
+  | {
+      type: "done";
+      text: string;
+      workspaceId: number;
+      sandboxId?: string;
+      previewUrl?: string | null;
+      /** Set when the turn suspended on user-approval gates. */
+      pendingApproval?: CodingPendingApproval[];
+    }
   | { type: "error"; message: string };
 
 const CODING_SYSTEM_INSTRUCTIONS = [
@@ -44,8 +62,12 @@ const SANDBOX_TIMEOUT_MS = 15 * 60 * 1000; // 15 min per active turn window
  * True when Vercel Sandbox credentials are present (either automatic Vercel OIDC
  * token in production/preview deployments or explicit token + team + project IDs).
  */
-export function isSandboxConfigured(env: Record<string, string | undefined> = process.env): boolean {
+export function isSandboxConfigured(
+  env: Record<string, string | undefined> = process.env,
+  headers?: Headers,
+): boolean {
   if (env.VERCEL_OIDC_TOKEN?.trim()) return true;
+  if (headers?.get("x-vercel-oidc-token")?.trim()) return true;
   return Boolean(env.VERCEL_TOKEN?.trim() && env.VERCEL_TEAM_ID?.trim() && env.VERCEL_PROJECT_ID?.trim());
 }
 
@@ -205,7 +227,7 @@ export async function updateWorkspace(
   patch: Partial<
     Pick<
       CodingWorkspace,
-      "name" | "approvalMode" | "previewPort" | "previewUrl" | "sandboxId" | "snapshotId" | "status" | "sessionId" | "checkpoint" | "lastError"
+      "name" | "approvalMode" | "previewPort" | "previewUrl" | "sandboxId" | "snapshotId" | "status" | "sessionId" | "checkpoint" | "pendingApproval" | "lastError"
     >
   >,
 ): Promise<CodingWorkspace | null> {
@@ -237,12 +259,16 @@ export async function deleteWorkspace(id: number): Promise<boolean> {
 }
 
 export async function listWorkspaceMessages(workspaceId: number, limit = 100): Promise<CodingMessage[]> {
-  return db
+  // Newest window, returned oldest-first for rendering order. An asc+limit
+  // would pin the first 100 rows forever and hide recent turns in long
+  // sessions.
+  const rows = await db
     .select()
     .from(codingMessages)
     .where(eq(codingMessages.workspaceId, workspaceId))
-    .orderBy(asc(codingMessages.createdAt))
+    .orderBy(desc(codingMessages.createdAt))
     .limit(limit);
+  return rows.reverse();
 }
 
 export async function appendWorkspaceMessage(input: {
@@ -460,18 +486,50 @@ function extractToolText(output: unknown): string {
   return "";
 }
 
-export async function* streamCodingTurn(options: {
+/** Parameters for one drive of a coding-agent turn. A drive either submits a
+ * new prompt, or (approval resume) records a decision on calls suspended by
+ * strict-mode `user-approval` gates and retries them. */
+type TurnDrive = {
   workspaceId: number;
-  prompt: string;
+  prompt?: string;
+  approval?: { approvalId: string; approved: boolean };
   approvalMode?: CodingApprovalMode;
   thinkingLevel?: CodingThinkingLevel;
   autoStop?: boolean;
   abortSignal?: AbortSignal;
-}): AsyncGenerator<CodingStreamEvent> {
+};
+
+export async function* streamCodingTurn(
+  options: TurnDrive & { prompt: string },
+): AsyncGenerator<CodingStreamEvent> {
+  yield* runTurnDrive(options);
+}
+
+/** Resumes a turn suspended on user-approval gates (strict mode): records the
+ * user's decision via sendToolApprovalResponses, then a prompt-less drive
+ * retries the suspended calls and streams the remainder of the turn. Calls
+ * still awaiting decisions re-emit approval-request events. */
+export async function* streamApprovalTurn(
+  options: TurnDrive & { approval: { approvalId: string; approved: boolean } },
+): AsyncGenerator<CodingStreamEvent> {
+  yield* runTurnDrive(options);
+}
+
+async function* runTurnDrive(options: TurnDrive): AsyncGenerator<CodingStreamEvent> {
   const startedAt = Date.now();
   const workspace = await getWorkspace(options.workspaceId);
   if (!workspace) {
     yield { type: "error", message: "Workspace not found." };
+    return;
+  }
+
+  const resume = Boolean(options.approval);
+  if (!resume && (workspace.status === "running" || workspace.status === "waiting-approval")) {
+    yield { type: "error", message: "A turn is already active in this workspace. Wait for it to finish or stop the sandbox first." };
+    return;
+  }
+  if (resume && workspace.status !== "waiting-approval") {
+    yield { type: "error", message: "No approval is pending for this workspace." };
     return;
   }
 
@@ -489,11 +547,13 @@ export async function* streamCodingTurn(options: {
   const approvalMode = options.approvalMode ?? (workspace.approvalMode as CodingApprovalMode);
   const thinkingLevel: HarnessV2Reasoning = options.thinkingLevel ?? "medium";
 
-  await appendWorkspaceMessage({
-    workspaceId: workspace.id,
-    role: "user",
-    content: options.prompt,
-  });
+  if (options.prompt) {
+    await appendWorkspaceMessage({
+      workspaceId: workspace.id,
+      role: "user",
+      content: options.prompt,
+    });
+  }
 
   yield { type: "status", status: "Starting Vercel Sandbox..." };
 
@@ -558,16 +618,42 @@ export async function* streamCodingTurn(options: {
     abortSignal: options.abortSignal,
   });
 
+  if (options.approval) {
+    await agent.sendToolApprovalResponses({
+      session,
+      responses: [
+        {
+          approvalId: options.approval.approvalId,
+          approved: options.approval.approved,
+          reason: options.approval.approved ? undefined : "Denied by the user.",
+        },
+      ],
+    });
+  }
+
   let fullText = "";
   const recordedEvents: CodingStreamEvent[] = [];
   const toolInputs = new Map<string, { name: string; input: unknown }>();
+  const pendingApprovals = new Map<string, CodingPendingApproval>();
 
   try {
-    const streamResult = await agent.stream({
-      session,
-      prompt: options.prompt,
-      abortSignal: options.abortSignal,
-    });
+    let streamResult;
+    if (options.prompt) {
+      streamResult = await agent.stream({
+        session,
+        prompt: options.prompt,
+        abortSignal: options.abortSignal,
+      });
+    } else {
+      // Approval resume: a prompt-less drive retries the suspended calls.
+      const drive = agent.drive({ session });
+      streamResult = await agent.readStream({
+        session,
+        start: { type: "local-drive", drive },
+        end: { type: "local-drive", drive },
+        abortSignal: options.abortSignal,
+      });
+    }
 
     for await (const part of streamResult.fullStream) {
       if (part.type === "text-delta") {
@@ -600,6 +686,7 @@ export async function* streamCodingTurn(options: {
         }
       } else if (part.type === "tool-result") {
         const meta = toolInputs.get(part.toolCallId);
+        pendingApprovals.delete(part.toolCallId);
         const textOut = extractToolText(part.output);
         const isError =
           Boolean(part.output && typeof part.output === "object" && (part.output as { isError?: boolean }).isError);
@@ -628,6 +715,23 @@ export async function* streamCodingTurn(options: {
           recordedEvents.push(tEv);
           yield tEv;
         }
+      } else if (part.type === "tool-approval-request") {
+        const pending: CodingPendingApproval = {
+          approvalId: part.approvalId,
+          toolCallId: part.toolCall.toolCallId,
+          name: part.toolCall.toolName,
+          input: part.toolCall.input ?? null,
+        };
+        pendingApprovals.set(part.approvalId, pending);
+        const aEv: CodingStreamEvent = {
+          type: "approval-request",
+          id: part.approvalId,
+          toolCallId: pending.toolCallId,
+          name: pending.name,
+          input: pending.input,
+        };
+        recordedEvents.push(aEv);
+        yield aEv;
       } else if (part.type === "error") {
         const msg = part.error instanceof Error ? part.error.message : String(part.error);
         const eEv: CodingStreamEvent = { type: "error", message: msg };
@@ -652,6 +756,35 @@ export async function* streamCodingTurn(options: {
       checkpoint = await session.exportCheckpoint().catch(() => undefined);
     }
 
+    if (pendingApprovals.size) {
+      // Suspended on user-approval gates (strict mode): the turn is not over.
+      // No "Completed." transcript row and no running status — the workspace
+      // parks in waiting-approval with the pending cards persisted so the UI
+      // (and a reload) can render the decision buttons.
+      const pending = [...pendingApprovals.values()];
+      await updateWorkspace(workspace.id, {
+        sessionId: session.sessionId,
+        checkpoint: checkpoint ?? workspace.checkpoint,
+        approvalMode,
+        previewUrl,
+        status: "waiting-approval",
+        lastError: null,
+        pendingApproval: pending,
+      });
+      if (previewUrl) {
+        yield { type: "preview", url: previewUrl, port: workspace.previewPort };
+      }
+      yield {
+        type: "done",
+        text: fullText.trim(),
+        workspaceId: workspace.id,
+        sandboxId: sandbox.name,
+        previewUrl,
+        pendingApproval: pending,
+      };
+      return;
+    }
+
     await updateWorkspace(workspace.id, {
       sessionId: session.sessionId,
       checkpoint: checkpoint ?? workspace.checkpoint,
@@ -659,6 +792,7 @@ export async function* streamCodingTurn(options: {
       previewUrl,
       status: options.autoStop ? "stopped" : "running",
       lastError: null,
+      pendingApproval: null,
     });
 
     await appendWorkspaceMessage({
@@ -680,7 +814,7 @@ export async function* streamCodingTurn(options: {
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Coding agent failed.";
-    await updateWorkspace(workspace.id, { status: "error", lastError: message });
+    await updateWorkspace(workspace.id, { status: "error", lastError: message, pendingApproval: null });
     yield { type: "error", message };
   } finally {
     if (options.autoStop) {

@@ -1,17 +1,20 @@
 "use client";
 
-import { useRef } from "react";
-import { ArrowUp, ImagePlus, Mic, Square, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowUp, Mic, Paperclip, Square, X } from "lucide-react";
 import type { AgentMode } from "@/lib/jarvis-agent";
 import { cn } from "@/lib/cn";
 import type { OsChat } from "../hooks/useOsChat";
 import { useSlidingIndicator } from "../hooks/useSlidingIndicator";
-import { AttachButtons, AttachmentChips, ContextPicker, GenerationParamsButton, QueueChips } from "@/components/chat/parity/ChatExtras";
+import { AttachmentChips, ContextPicker, GenerationParamsButton, QueueChips, type Attachment } from "@/components/chat/parity/ChatExtras";
 
 const MODES: ReadonlyArray<{ value: AgentMode; label: string; short: string }> = [
   { value: "chat", label: "CHAT", short: "CHAT" },
   { value: "research", label: "DEEP RESEARCH", short: "RESEARCH" },
 ];
+
+const ALL_UPLOAD_ACCEPT =
+  "image/*,.pdf,.txt,.md,.json,.csv,.tsv,.xml,.yaml,.yml,.log,.html,.css,.js,.jsx,.ts,.tsx,.py,.go,.rs,.java,.kt,.c,.cpp,.h,.cs,.php,.sh,.sql,.swift,.rb";
 
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -20,6 +23,15 @@ function readAsDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
+}
+
+async function uploadAttachment(file: File): Promise<Attachment> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch("/api/attachments", { method: "POST", body: form });
+  const data = (await res.json()) as Attachment & { error?: string };
+  if (!res.ok) throw new Error(data.error || "Attach failed");
+  return data;
 }
 
 type Props = {
@@ -33,6 +45,7 @@ type Props = {
 /** Directive input, mode switch, image attach, mic, send/stop. */
 export function Composer({ chat, clearNav, visionCapable }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [uploadErr, setUploadErr] = useState("");
   const { containerRef, indicatorRef } = useSlidingIndicator<HTMLDivElement, HTMLSpanElement>(chat.mode);
   const { voice } = chat;
   // While a reply streams, typed messages queue (sent in order afterwards).
@@ -117,34 +130,68 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
           })}
         </div>
 
-        {visionCapable && (
-          <>
-            <button type="button" onClick={() => fileRef.current?.click()} className={cn(pill, "p-2.5 sm:px-[18px] sm:py-[9px]")}>
-              <ImagePlus aria-hidden className="size-3.5" />
-              <span className="sr-only sm:not-sr-only">IMAGE</span>
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                // Reset only after the read finishes: resetting first invalidates
-                // the File handle in some Chromium builds (see DocumentsSection).
-                if (f) readAsDataUrl(f).then(chat.setImage).catch(() => {}).finally(() => { e.target.value = ""; });
-                else e.target.value = "";
-              }}
-            />
-          </>
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          title="Upload image or file"
+          aria-label="Upload image or file"
+          className={cn(pill, "p-2.5 sm:px-[18px] sm:py-[9px]")}
+        >
+          <Paperclip aria-hidden className="size-3.5" />
+          <span className="sr-only sm:not-sr-only">UPLOAD</span>
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          multiple
+          accept={ALL_UPLOAD_ACCEPT}
+          hidden
+          onChange={async (e) => {
+            const files = Array.from(e.target.files ?? []);
+            // Reset only after reads finish: resetting first invalidates
+            // the File handle in some Chromium builds (see DocumentsSection).
+            if (!files.length) {
+              e.target.value = "";
+              return;
+            }
+            setUploadErr("");
+            // Single image slot: a multi-image drop keeps only the first —
+            // say so instead of silently discarding the rest.
+            if (files.filter((f) => f.type.startsWith("image/")).length > 1) {
+              setUploadErr(visionCapable ? "One image at a time — kept the first." : "Active model doesn't support images");
+            }
+            const nextAttachments: Attachment[] = [];
+            let keptFirstImage = false;
+            try {
+              for (const f of files) {
+                if (f.type.startsWith("image/")) {
+                  if (keptFirstImage) continue;
+                  keptFirstImage = true;
+                  if (visionCapable) {
+                    const dataUrl = await readAsDataUrl(f);
+                    chat.setImage(dataUrl);
+                  } else {
+                    setUploadErr("Active model doesn't support images");
+                  }
+                } else {
+                  nextAttachments.push(await uploadAttachment(f));
+                }
+              }
+              if (nextAttachments.length) {
+                chat.setAttachments([...chat.attachments, ...nextAttachments]);
+              }
+            } catch (err) {
+              setUploadErr(err instanceof Error ? err.message : "Upload failed");
+            } finally {
+              e.target.value = "";
+            }
+          }}
+        />
+        {uploadErr && (
+          <span role="alert" className="font-os-mono text-[11px] text-red-400">
+            {uploadErr}
+          </span>
         )}
-
-        <span className="text-os-soft">
-          <AttachButtons
-            onFile={(a) => chat.setAttachments([...chat.attachments, a])}
-            onPhoto={visionCapable ? (url) => chat.setImage(url) : undefined}
-          />
-        </span>
         <ContextPicker className="hidden text-os-soft md:inline-flex" />
 
         <span className="flex-1" />

@@ -95,19 +95,6 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
           <SoundToggle on={soundOn} onToggle={onToggleSound} className="shrink-0" />
         </header>
 
-        {chat.cleared && (
-          <div className="flex justify-center px-5 pt-2 lg:px-11">
-            <button
-              type="button"
-              onClick={chat.restoreCleared}
-              role="status"
-              className="flex items-center gap-3 rounded-full border border-os-hairline bg-os-panel px-4 py-2 font-os-mono text-[11px] tracking-[0.08em] text-os-soft transition-colors duration-250 ease-os hover:border-os-bright hover:text-os-bright"
-            >
-              TRANSCRIPT CLEARED <span className="text-os-bright">— UNDO</span>
-            </button>
-          </div>
-        )}
-
         <MessageList
           messages={chat.messages}
           streaming={chat.streaming}

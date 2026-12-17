@@ -199,7 +199,10 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
         "not-allowed": "Microphone blocked — allow mic access for this site, then tap the mic again.",
         "service-not-allowed": "Speech service blocked — allow mic access in browser settings.",
         "no-speech": "I didn't catch that — tap the mic and speak again.",
-        network: "Speech recognition needs an internet connection.",
+        network:
+          typeof navigator !== "undefined" && navigator.onLine === false
+            ? "You're offline — speech recognition needs an internet connection."
+            : "Browser speech service unreachable — switching to offline voice input.",
         "audio-capture": "No microphone found on this device.",
         aborted: "",
       };
@@ -229,5 +232,10 @@ export function useSpeechInput(onFinalTranscript: (text: string) => void) {
     setListening(false);
   }, [stopNative]);
 
-  return { listening, supported, interim, error, errorCode, start, stop };
+  const clearError = useCallback(() => {
+    setError("");
+    setErrorCode("");
+  }, []);
+
+  return { listening, supported, interim, error, errorCode, start, stop, clearError };
 }

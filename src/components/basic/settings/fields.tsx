@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { useEffect } from "react";
 import { cn } from "@/lib/cn";
 import type { Dot } from "./sections/api";
@@ -239,4 +239,41 @@ export function List({ children, className }: { children: ReactNode; className?:
 /** Uppercase sub-heading inside a card. */
 export function SubLabel({ children }: { children: ReactNode }) {
   return <span className="mt-5 mb-2 block text-xs font-medium text-muted">{children}</span>;
+}
+
+/** Capsule segmented tab switcher matching Basic UI surface chrome. */
+export function SegmentedTabs<T extends string>({
+  items,
+  active,
+  onSelect,
+  className,
+}: {
+  items: readonly { id: T; label: string; icon?: ComponentType<{ className?: string }> }[];
+  active: T;
+  onSelect: (id: T) => void;
+  className?: string;
+}) {
+  return (
+    <div role="tablist" className={cn("inline-flex items-center gap-1 rounded-full border border-border bg-background p-1", className)}>
+      {items.map(({ id, label, icon: Icon }) => {
+        const isActive = id === active;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            onClick={() => onSelect(id)}
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-colors",
+              isActive ? "grad-brand-deep text-on-brand" : "text-muted hover:text-foreground",
+            )}
+          >
+            {Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
 }

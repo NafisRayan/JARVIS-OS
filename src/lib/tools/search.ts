@@ -1,4 +1,3 @@
-import { search, SafeSearchType } from "duck-duck-scrape";
 import { safeFetchText } from "@/lib/safe-fetch";
 
 export type SearchResult = {
@@ -8,7 +7,14 @@ export type SearchResult = {
 };
 
 const FETCH_TIMEOUT_MS = 10_000;
-const SCRAPE_ATTEMPTS = 3;
+// r.jina.ai renders the page with a headless browser before responding —
+// count on several seconds even when DDG is quick.
+const JINA_TIMEOUT_MS = 25_000;
+// Total wall-clock budget for the whole source×variant chain (all keyless
+// searches run inside /api/chat's 60s maxDuration, alongside the model call's
+// other work). Once spent, remaining sources are skipped instead of stacking
+// 25s render timeouts into a multi-minute turn.
+const CHAIN_BUDGET_MS = 40_000;
 // Jittered backoff after rate-limit/429/5xx-class failures (the scraping
 // client's "anomaly" blocks count too), capped so a fully rate-limited call
 // adds at most ~3s of waiting before the error surfaces.
@@ -61,9 +67,8 @@ function delay(ms: number): Promise<void> {
   return promise;
 }
 
-/** Rejects unless `p` settles within `ms`. duck-duck-scrape exposes no
- * AbortSignal hook, so its calls are bounded with a race; the direct endpoint
- * fetches use AbortSignal.timeout directly. */
+/** Rejects unless `p` settles within `ms` — a race bound independent of the
+ * fetch signal, so a hung response body can't outlive the budget. */
 async function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   const { promise: timedOut, reject } = Promise.withResolvers<never>();
   const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
@@ -175,58 +180,40 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
     await delay(wait);
   };
 
-  // The scraping client is frequently rate-limited ("anomaly" responses), so retry
-  // with backoff before giving up.
-  for (let attempt = 0; attempt < SCRAPE_ATTEMPTS; attempt++) {
-    if (attempt > 0) await backoffAfterFailure(lastError);
-    try {
-      const res = await withTimeout(
-        search(trimmed, { safeSearch: SafeSearchType.OFF }),
-        FETCH_TIMEOUT_MS,
-        "duck-duck-scrape",
-      );
-      // An anomaly block frequently parses as an empty result set rather than a
-      // thrown error — an empty scrape must not short-circuit: fall through to
-      // the direct HTML endpoints, which sit in separate rate-limit pools.
-      if (res.noResults || !res.results?.length) break;
-      const results = res.results.slice(0, limit).map((r) => ({
-        title: r.title,
-        url: r.url,
-        description: stripTags(r.description ?? ""),
-      }));
-      cacheSet(cacheKey, results);
-      return results;
-    } catch (err) {
-      lastError = err;
-    }
-  }
+  // Search engines index keywords, but the model often phrases queries as
+  // questions — Bing's RSS feed returns zero items for "who is X" while the
+  // bare keywords return full results. Query the stripped keywords first and
+  // keep the raw phrasing as a fallback variant.
+  const variants = [...new Set([normalizeQuery(trimmed) || trimmed, trimmed])];
 
-  // Fallbacks: the lightweight HTML and lite endpoints, parsed directly.
-  // An empty result page (no match for the query) is a valid outcome, not an
-  // error — but keep falling through, because an anomaly block can also parse
-  // as empty. Only if every endpoint errors do we report unavailability; if
-  // endpoints respond but every page is empty, the query simply has no hits.
+  // URL-based search chain — platform agnostic. Search engines hard-wall
+  // direct server-side fetches (DDG answers every endpoint with an HTTP 202
+  // anomaly challenge), so each source's results page is loaded through
+  // r.jina.ai's keyless reader, which renders it with a headless browser.
+  // Any engine's HTML results URL works; the parser only needs prominent
+  // markdown links. Sources run per query variant (keywords first, raw
+  // phrasing second).
   let sawEmptyPage = false;
-  try {
-    const results = await htmlSearch(trimmed, limit);
-    if (results.length) {
-      cacheSet(cacheKey, results);
-      return results;
+  const chainDeadline = Date.now() + CHAIN_BUDGET_MS;
+  variantLoop: for (const variant of variants) {
+    const encoded = encodeURIComponent(variant).replace(/%20/g, "+");
+    for (const source of HTML_SEARCH_SOURCES) {
+      if (Date.now() >= chainDeadline) {
+        lastError = new Error(`search chain budget (${CHAIN_BUDGET_MS}ms) exhausted`);
+        break variantLoop;
+      }
+      try {
+        const results = await scrapeHtmlResults(source(encoded), limit);
+        if (results.length) {
+          cacheSet(cacheKey, results);
+          return results;
+        }
+        sawEmptyPage = true;
+      } catch (err) {
+        lastError = err;
+        await backoffAfterFailure(err);
+      }
     }
-    sawEmptyPage = true;
-  } catch (err) {
-    lastError = err;
-    await backoffAfterFailure(err);
-  }
-  try {
-    const results = await liteSearch(trimmed, limit);
-    if (results.length) {
-      cacheSet(cacheKey, results);
-      return results;
-    }
-    sawEmptyPage = true;
-  } catch (err) {
-    lastError = err;
   }
 
   if (sawEmptyPage) return [];
@@ -238,81 +225,115 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
   );
 }
 
-async function htmlSearch(query: string, limit: number): Promise<SearchResult[]> {
-  const res = await fetch(
-    `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`,
-    {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-      },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    },
+const DDG_HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "en-US,en;q=0.9",
+};
+
+/** Strips question scaffolding the model wraps around search subjects —
+ * "who is Nafis Rayan?" → "Nafis Rayan", "can you look up X" → "X". Only
+ * leading phrases are removed (repeatedly, so chains unravel); a query that
+ * is pure scaffolding normalizes to the original text. */
+function normalizeQuery(query: string): string {
+  let q = query.trim().replace(/\s+/g, " ").replace(/[?!.]+$/, "");
+  for (;;) {
+    const stripped = q.replace(
+      /^(?:please\s+|can\s+you\s+|could\s+you\s+|tell\s+me\s+about\s+|look\s+up\s+|search\s+(?:the\s+web\s+)?(?:for|online)\s+|find\s+|who\s+(?:is|are|was|were)\s+|what\s+(?:is|are|was|were)\s+|where\s+is\s+|when\s+(?:is|was|did)\s+|why\s+is\s+|how\s+(?:is|does|do|did)\s+)/i,
+      "",
+    );
+    if (stripped === q) break;
+    q = stripped;
+  }
+  const result = q.trim();
+  return result || query.trim();
+}
+
+/** Platform-agnostic HTML search sources. Any engine whose results page lists
+ * hits as prominent links works through the renderer; add a template here to
+ * wire in another engine. DDG html runs first (the app's default engine). */
+const HTML_SEARCH_SOURCES: Array<(encodedQuery: string) => string> = [
+  (q) => `https://html.duckduckgo.com/html/?q=${q}`,
+  (q) => `https://lite.duckduckgo.com/lite/?q=${q}`,
+  (q) => `https://www.mojeek.com/search?q=${q}`,
+  (q) => `https://search.brave.com/search?q=${q}`,
+];
+
+const ENGINE_HOST_RE =
+  /^(?:(?:www|html|lite|search)\.)?(?:duckduckgo|google|bing|brave|mojeek|ecosia|startpage|yandex)\.[a-z.]{2,}$/i;
+
+/** Scrapes one search-results HTML page through the rendering proxy. The
+ * whole request+read is raced against a timer: the request signal aborts the
+ * connection, but a hung response body would otherwise evade it. */
+async function scrapeHtmlResults(sourceUrl: string, limit: number): Promise<SearchResult[]> {
+  const text = await withTimeout(
+    (async () => {
+      const res = await fetch(`https://r.jina.ai/${sourceUrl}`, {
+        headers: DDG_HEADERS,
+        signal: AbortSignal.timeout(JINA_TIMEOUT_MS),
+      });
+      if (!res.ok) throw new EndpointStatusError("html-scrape", res.status);
+      return res.text();
+    })(),
+    JINA_TIMEOUT_MS,
+    "html-scrape",
   );
-  if (!res.ok) throw new EndpointStatusError("html", res.status);
-  const html = await res.text();
+  return parseMarkdownResults(text, limit);
+}
 
+/** Parses a rendered search results page (markdown from the reader). Each
+ * result is a `## [title](url)` heading — direct links on most engines,
+ * uddg-wrapped targets on DDG — followed by a snippet link. A rendered
+ * challenge page has no such headings, so it parses as zero results and the
+ * next source runs. */
+export function parseMarkdownResults(md: string, limit: number): SearchResult[] {
   const results: SearchResult[] = [];
-  const linkRe = /<a[^>]+class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
-  const snippetRe = /<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
-  const snippets: string[] = [];
-  let s: RegExpExecArray | null;
-  while ((s = snippetRe.exec(html))) snippets.push(stripTags(s[1]));
+  const seen = new Set<string>();
+  const headingRe = /^##\s+\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)\s*$/gm;
   let m: RegExpExecArray | null;
-  while ((m = linkRe.exec(html)) && results.length < limit) {
-    const url = decodeDdgHref(m[1]);
-    if (!url) continue;
+  while ((m = headingRe.exec(md)) && results.length < limit) {
+    const title = stripTags(m[1]);
+    let url = m[2];
+    const uddg = /[?&]uddg=([^)&]+)/.exec(url);
+    if (uddg) {
+      try {
+        url = decodeURIComponent(uddg[1]);
+      } catch {
+        continue;
+      }
+    }
+    try {
+      const parsed = new URL(url);
+      // Portal homepages and nav chrome are not web results; dropping them
+      // keeps an all-noise page reading as empty so the next source runs.
+      if (!/^https?:$/.test(parsed.protocol)) continue;
+      if (ENGINE_HOST_RE.test(parsed.host) && parsed.pathname === "/") continue;
+    } catch {
+      continue;
+    }
+    if (!title || seen.has(url)) continue;
+    seen.add(url);
+    // Snippet: within this heading's block, the link whose text reads like
+    // prose (favicon wrappers and visible-URL lines are short and spaceless).
+    const headingEnd = m.index + m[0].length;
+    const nextHeading = md.slice(headingEnd).search(/^##\s+\[/m);
+    const block = md.slice(headingEnd, nextHeading === -1 ? undefined : headingEnd + nextHeading);
+    const snippetRe = /\[([^\]]+)\]\(https?:\/\/[^)]+\)/g;
+    let best = "";
+    let s: RegExpExecArray | null;
+    while ((s = snippetRe.exec(block))) {
+      const text = s[1];
+      if (text.includes(" ") && text.length > best.length) best = text;
+    }
     results.push({
-      title: stripTags(m[2]),
+      title,
       url,
-      description: snippets[results.length] ?? "",
+      description: stripTags(best.replace(/\*\*/g, "")),
     });
   }
-  if (!results.length) return [];
   return results;
 }
-
-async function liteSearch(query: string, limit: number): Promise<SearchResult[]> {
-  const res = await fetch(`https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`, {
-    headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-    },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new EndpointStatusError("lite", res.status);
-  const html = await res.text();
-
-  const results: SearchResult[] = [];
-  const linkRe = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
-  const snippetRe = /<td[^>]*class="result-snippet"[^>]*>([\s\S]*?)<\/td>/g;
-  const snippets: string[] = [];
-  let s: RegExpExecArray | null;
-  while ((s = snippetRe.exec(html))) snippets.push(stripTags(s[1]));
-  let m: RegExpExecArray | null;
-  while ((m = linkRe.exec(html)) && results.length < limit) {
-    // Result anchors are wrapped redirects; page chrome (menus, pagination) links elsewhere.
-    if (!m[1].includes("uddg=")) continue;
-    const url = decodeDdgHref(m[1]);
-    if (!url) continue;
-    results.push({
-      title: stripTags(m[2]),
-      url,
-      description: snippets[results.length] ?? "",
-    });
-  }
-  if (!results.length) return [];
-  return results;
-}
-
-function decodeDdgHref(href: string): string | null {
-  // html.duckduckgo.com wraps target URLs in /l/?uddg=<urlencoded>
-  const m = /[?&]uddg=([^&]+)/.exec(href);
-  if (m) return decodeURIComponent(m[1]);
-  if (href.startsWith("http")) return href;
-  return null;
-}
-
 export function stripTags(html: string): string {
   return html
     .replace(/<[^>]*>/g, " ")

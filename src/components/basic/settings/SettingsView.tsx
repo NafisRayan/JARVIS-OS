@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Menu } from "lucide-react";
-import { VOICE_OPTIONS, DEFAULT_VOICE } from "@/lib/voices";
 import { Pane, TopicList, TopicsDrawer } from "./fields";
 import {
   loadDocs,
@@ -55,7 +54,7 @@ import {
 export default function SettingsView() {
   const [s, setS] = useState<SettingsShape | null>(null);
   const [models, setModels] = useState<string[]>([]);
-  const [topic, setTopic] = useState<Topic["id"]>("provider");
+  const [topic, setTopic] = useState<Topic["id"]>("model");
   const [savedFlash, setSavedFlash] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -500,42 +499,42 @@ export default function SettingsView() {
     }
   }
 
-  // ---- topic model (labels + live status for the list) ----
+  // ---- topic model (5 groups matching OS Settings structure) ----
 
-  const activeVoice = VOICE_OPTIONS.some((v) => v.value === s?.ttsVoice) ? s?.ttsVoice : DEFAULT_VOICE;
-  const voiceLabel = VOICE_OPTIONS.find((v) => v.value === activeVoice)?.name ?? "—";
+  const channelsOk = gmailStatus === "connected" || telegramConfigured;
+  const channelsWarn = !channelsOk && (gmailStatus === "disconnected" || gmailStatus === "unconfigured");
 
   const topics: Topic[] = [
-    { id: "provider", label: "AI provider", sub: s?.model || "no model set", dot: s?.model ? "ok" : "warn" },
-    { id: "voice", label: "Voice", sub: voiceLabel, dot: null },
-    { id: "feeds", label: "News feeds", sub: `${s?.rssFeeds.length ?? 0} feeds`, dot: (s?.rssFeeds.length ?? 0) > 0 ? "ok" : null },
-    { id: "skills", label: "Skills", sub: `${skills.length} installed`, dot: skills.length > 0 ? "ok" : null },
-    { id: "documents", label: "Documents", sub: `${docs.length} indexed`, dot: null },
     {
-      id: "gmail",
-      label: "Gmail",
-      sub: gmailStatus === "connected" ? "connected" : gmailStatus === "unconfigured" ? "env vars missing" : gmailStatus === "loading" ? "checking…" : gmailStatus === "error" ? "status unknown" : "not connected",
-      dot: gmailStatus === "connected" ? "ok" : gmailStatus === "disconnected" || gmailStatus === "unconfigured" ? "warn" : null,
+      id: "model",
+      label: "Model",
+      sub: s?.model || "no model set",
+      dot: s?.model ? "ok" : "warn",
     },
-    { id: "telegram", label: "Telegram", sub: telegramConfigured ? "configured" : "not configured", dot: telegramConfigured ? "ok" : "warn" },
-    { id: "agents", label: "Scheduled agents", sub: `${tasks.length} agents`, dot: null },
-    { id: "notifications", label: "Notifications", sub: pushPublicKey ? "server ready" : "not configured", dot: pushPublicKey ? "ok" : null },
     {
-      id: "ops",
-      label: "Usage & backup",
-      sub: usage?.totals ? `${usage.totals.requests ?? 0} calls / 30d` : "—",
+      id: "knowledge",
+      label: "Knowledge",
+      sub: `${docs.length} docs · ${skills.length} skills`,
+      dot: docs.length > 0 || skills.length > 0 ? "ok" : null,
+    },
+    {
+      id: "channels",
+      label: "Channels",
+      sub: gmailStatus === "connected" && telegramConfigured ? "Gmail + Telegram" : gmailStatus === "connected" ? "Gmail connected" : telegramConfigured ? "Telegram ready" : "Gmail, Telegram, devices",
+      dot: channelsOk ? "ok" : channelsWarn ? "warn" : null,
+    },
+    {
+      id: "automation",
+      label: "Automation",
+      sub: `${tasks.length} agents · ${pushPublicKey ? "push ready" : "webhooks"}`,
+      dot: tasks.length > 0 || pushPublicKey ? "ok" : null,
+    },
+    {
+      id: "system",
+      label: "System",
+      sub: usage?.totals ? `${usage.totals.requests ?? 0} calls / 30d` : "backup, security, theme",
       dot: null,
     },
-    { id: "webhooks", label: "Webhooks", sub: s?.hookSecret ? "secret active" : "no secret yet", dot: null },
-    { id: "projects", label: "Projects", sub: "instructions, knowledge", dot: null },
-    { id: "personas", label: "Personas", sub: "voices & own memory", dot: null },
-    { id: "search", label: "Web search", sub: "DuckDuckGo / Brave / Tavily", dot: null },
-    { id: "mcp", label: "MCP servers", sub: "extra tools", dot: null },
-    { id: "media", label: "Images & voice input", sub: "studio, Whisper", dot: null },
-    { id: "devices", label: "Devices", sub: "QR pairing", dot: null },
-    { id: "security", label: "Security", sub: "passkeys, app lock", dot: null },
-    { id: "appearance", label: "Appearance & language", sub: "theme, language", dot: null },
-    { id: "system", label: "Storage & diagnostics", sub: "cleanup, problem report", dot: null },
   ];
 
   if (!s) {
@@ -601,81 +600,77 @@ export default function SettingsView() {
         {/* content pane */}
         <div className="min-w-0 flex-1">
           <Pane key={topic}>
-            {topic === "provider" && (
+            {topic === "model" && (
               <>
                 <ProvidersSection />
                 <ProviderSection s={s} patch={patch} models={models} onFetchModels={fetchModels} />
-              </>
-            )}
-            {topic === "voice" && <VoiceSection s={s} patch={patch} />}
-            {topic === "feeds" && <FeedsSection s={s} patch={patch} />}
-            {topic === "gmail" && <GmailSection status={gmailStatus} onConnect={connectGmail} />}
-            {topic === "agents" && (
-              <ScheduledAgentsSection
-                tasks={tasks}
-                editingId={editingId}
-                editCron={editCron}
-                editPrompt={editPrompt}
-                newName={newName}
-                newKind={newKind}
-                newCron={newCron}
-                newPrompt={newPrompt}
-                message={taskMessage}
-                onSetEditCron={setEditCron}
-                onSetEditPrompt={setEditPrompt}
-                onSetNewName={setNewName}
-                onSetNewKind={setNewKind}
-                onSetNewCron={setNewCron}
-                onSetNewPrompt={setNewPrompt}
-                onToggleTask={toggleTask}
-                onPlayAudio={playBriefing}
-                onRunNow={runTaskNow}
-                onToggleEdit={(t) => (editingId === t.id ? setEditingId(null) : startEdit(t))}
-                onSaveEdit={saveTaskEdit}
-                onCreate={createTask}
-              />
-            )}
-            {topic === "skills" && (
-              <SkillsSection
-                skills={skills}
-                disabledSkills={disabledSkills}
-                repo={skillRepo}
-                message={skillMessage}
-                onToggleDisabled={toggleSkillDisabled}
-                onDelete={deleteSkill}
-                onRepoChange={setSkillRepo}
-                onInstall={installSkill}
-              />
-            )}
-            {topic === "documents" && (
-              <DocumentsSection docs={docs} message={docMessage} onUpload={uploadDoc} onDelete={deleteDoc} />
-            )}
-            {topic === "notifications" && (
-              <NotificationsSection message={pushMessage} onEnable={enablePush} onTest={testPush} />
-            )}
-            {topic === "ops" && (
-              <>
-                <UsageSection usage={usage} />
-                <BackupSection />
-              </>
-            )}
-            {topic === "telegram" && <TelegramSection configured={telegramConfigured} />}
-            {topic === "webhooks" && <WebhooksSection hookSecret={s.hookSecret} />}
-            {topic === "projects" && <ProjectsSection kit={basicKit} />}
-            {topic === "personas" && <PersonasSection kit={basicKit} />}
-            {topic === "search" && <SearchSection kit={basicKit} />}
-            {topic === "mcp" && <McpSection kit={basicKit} />}
-            {topic === "media" && (
-              <>
+                <VoiceSection s={s} patch={patch} />
                 <ImageStudioSettings kit={basicKit} />
                 <VoiceInputSection kit={basicKit} />
               </>
             )}
-            {topic === "devices" && <DevicesSection kit={basicKit} />}
-            {topic === "security" && <SecuritySection kit={basicKit} />}
-            {topic === "appearance" && <AppearanceSection kit={basicKit} />}
+            {topic === "knowledge" && (
+              <>
+                <DocumentsSection docs={docs} message={docMessage} onUpload={uploadDoc} onDelete={deleteDoc} />
+                <SkillsSection
+                  skills={skills}
+                  disabledSkills={disabledSkills}
+                  repo={skillRepo}
+                  message={skillMessage}
+                  onToggleDisabled={toggleSkillDisabled}
+                  onDelete={deleteSkill}
+                  onRepoChange={setSkillRepo}
+                  onInstall={installSkill}
+                />
+                <FeedsSection s={s} patch={patch} />
+                <SearchSection kit={basicKit} />
+                <McpSection kit={basicKit} />
+                <ProjectsSection kit={basicKit} />
+                <PersonasSection kit={basicKit} />
+              </>
+            )}
+            {topic === "channels" && (
+              <>
+                <GmailSection status={gmailStatus} onConnect={connectGmail} />
+                <TelegramSection configured={telegramConfigured} />
+                <DevicesSection kit={basicKit} />
+              </>
+            )}
+            {topic === "automation" && (
+              <>
+                <ScheduledAgentsSection
+                  tasks={tasks}
+                  editingId={editingId}
+                  editCron={editCron}
+                  editPrompt={editPrompt}
+                  newName={newName}
+                  newKind={newKind}
+                  newCron={newCron}
+                  newPrompt={newPrompt}
+                  message={taskMessage}
+                  onSetEditCron={setEditCron}
+                  onSetEditPrompt={setEditPrompt}
+                  onSetNewName={setNewName}
+                  onSetNewKind={setNewKind}
+                  onSetNewCron={setNewCron}
+                  onSetNewPrompt={setNewPrompt}
+                  onToggleTask={toggleTask}
+                  onPlayAudio={playBriefing}
+                  onRunNow={runTaskNow}
+                  onToggleEdit={(t) => (editingId === t.id ? setEditingId(null) : startEdit(t))}
+                  onSaveEdit={saveTaskEdit}
+                  onCreate={createTask}
+                />
+                <NotificationsSection message={pushMessage} onEnable={enablePush} onTest={testPush} />
+                <WebhooksSection hookSecret={s.hookSecret} />
+              </>
+            )}
             {topic === "system" && (
               <>
+                <UsageSection usage={usage} />
+                <BackupSection />
+                <SecuritySection kit={basicKit} />
+                <AppearanceSection kit={basicKit} />
                 <StorageSection kit={basicKit} />
                 <DiagnosticsSection kit={basicKit} />
               </>

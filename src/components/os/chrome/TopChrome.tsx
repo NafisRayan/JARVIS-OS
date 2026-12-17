@@ -10,6 +10,30 @@ type Props = {
   onTalk: () => void;
 };
 
+export function DataSettingsPill({ activeView }: { activeView?: "data" | "settings" }) {
+  const linkClass = (active: boolean) =>
+    cn(
+      "rounded-full px-4 text-[13px] leading-[38px] font-medium transition-colors duration-250 ease-os sm:px-5 sm:text-[15px] sm:leading-[44px] 2xl:px-6 2xl:text-[16px] 2xl:leading-[52px]",
+      active ? "bg-os-bright text-os-ink" : "text-os-bright hover:bg-os-bright hover:text-os-ink",
+    );
+
+  return (
+    <div className="flex shrink-0 items-center rounded-full bg-os-pill p-1 backdrop-blur-[10px]">
+      {activeView && (
+        <a href="#/tools" className={linkClass(false)}>
+          Tools
+        </a>
+      )}
+      <a href="#/data" aria-current={activeView === "data" ? "page" : undefined} className={linkClass(activeView === "data")}>
+        Data
+      </a>
+      <a href="#/settings" aria-current={activeView === "settings" ? "page" : undefined} className={linkClass(activeView === "settings")}>
+        Settings
+      </a>
+    </div>
+  );
+}
+
 /** Tools-view header: logo, sound toggle, tagline, clocks, "Let's Talk". */
 export function TopChrome({ visible, soundOn, onToggleSound, onTalk }: Props) {
   return (
@@ -48,12 +72,7 @@ export function TopChrome({ visible, soundOn, onToggleSound, onTalk }: Props) {
 
       <Clocks className="ml-auto hidden lg:flex" />
 
-      <a
-        href="#/data"
-        className="shrink-0 rounded-full border border-os-bright/30 px-5 py-3 font-os-mono text-[13px] font-semibold tracking-[0.08em] text-os-bright transition-colors duration-250 ease-os hover:border-os-bright/70 sm:px-6 sm:py-3.5 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[15px]"
-      >
-        DATA
-      </a>
+      <DataSettingsPill />
       <button
         type="button"
         onClick={onTalk}
