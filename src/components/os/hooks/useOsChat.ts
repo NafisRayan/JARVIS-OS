@@ -32,6 +32,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   const [history, setHistory] = useState<UIMessage[]>(bootstrap.messages);
   const followupReq = useRef(0);
   const voiceStartRef = useRef<() => void>(() => {});
+  const clearVoiceErrorRef = useRef<() => void>(() => {});
   const soundRef = useRef(soundOn);
   const { speak, stop: stopSpeech } = useVoiceOut();
 
@@ -135,6 +136,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       const trimmed = text.trim();
       if ((!trimmed && !attachment && !attachments.length) || streaming) return;
       stopSpeech();
+      clearVoiceErrorRef.current();
       resetTransient();
       // A send after a clear makes the armed undo stale — restoring would
       // clobber this message.
@@ -218,6 +220,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   });
   const voice = useVoiceInput((text) => sendRef.current(text, imageRef.current), { cloudStt: bootstrap.cloudStt });
   useEffect(() => {
+    clearVoiceErrorRef.current = voice.clearError;
     voiceStartRef.current = () => {
       if (!voice.listening) voice.start();
     };
@@ -243,6 +246,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       clearReq.current = fetch("/api/chat", { method: "DELETE", keepalive: true }).catch(() => {});
     }
     setMessages([]);
+    clearVoiceErrorRef.current();
     resetTransient();
   }, [messages, setMessages, resetTransient]);
 
@@ -271,6 +275,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       setCleared(null);
       clearTimeout(clearTimer.current);
       setMessages(s.messages);
+      clearVoiceErrorRef.current();
       resetTransient();
     },
     [setMessages, resetTransient],
@@ -315,6 +320,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     clearError: () => {
       setError("");
       clearError();
+      voice.clearError();
     },
     input,
     setInput,

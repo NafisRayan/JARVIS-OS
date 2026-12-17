@@ -493,16 +493,18 @@ export default function CodingStudio({
     }
   };
 
-  // Theme tokens
+  // Theme tokens aligned with OS (/os) and Basic (/basic) design systems
   const shellBg = isOs ? "bg-os-bg text-os-bright font-os-sans" : "bg-background text-foreground";
-  const panelBg = isOs ? "bg-os-panel border-os-hairline" : "bg-surface border-border";
-  const fieldBg = isOs ? "bg-os-field border-os-hairline text-os-bright" : "bg-input border-border text-foreground";
+  const railBg = isOs ? "bg-os-bg border-os-hairline" : "bg-surface border-border";
+  const fieldBg = isOs
+    ? "bg-os-field border-os-hairline text-os-bright focus:border-os-bright"
+    : "bg-input border-border text-foreground focus:border-accent";
   const mutedText = isOs ? "text-os-grey-2" : "text-muted";
   const primaryBtn = isOs
-    ? "bg-os-bright text-os-ink hover:opacity-90"
+    ? "bg-os-bright text-os-ink font-os-mono font-semibold tracking-[0.06em] hover:opacity-90"
     : "bg-accent-deep text-on-brand hover:bg-accent";
   const subtleBtn = isOs
-    ? "border border-os-hairline text-os-soft hover:bg-os-tag"
+    ? "border border-os-hairline text-os-soft font-os-mono tracking-[0.06em] hover:border-os-bright hover:text-os-bright"
     : "border border-border text-foreground hover:bg-surface-hover";
 
   const statusColor = (st: WorkspaceSummary["status"]) => {
@@ -514,21 +516,19 @@ export default function CodingStudio({
 
   const renderWorkspaceList = () => (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={cn("flex items-center justify-between border-b px-3 py-3", isOs ? "border-os-hairline" : "border-border")}>
-        <div className="flex items-center gap-2 min-w-0">
-          <Code2 className="h-4 w-4 shrink-0" />
-          <span className={cn("truncate text-sm font-semibold", isOs && "font-os-mono uppercase tracking-wider text-xs")}>
-            Workspaces
-          </span>
-        </div>
+      <div className={cn("border-b px-3.5 py-3", isOs ? "border-os-hairline" : "border-border")}>
         <button
           type="button"
           onClick={() => setCreating((v) => !v)}
-          className={cn("inline-flex h-8 w-8 items-center justify-center rounded-full transition", primaryBtn)}
-          title="New workspace"
-          aria-label="New workspace"
+          className={cn(
+            "flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs transition",
+            isOs
+              ? "border border-os-hairline font-os-mono tracking-[0.08em] text-os-bright hover:border-os-bright"
+              : primaryBtn,
+          )}
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-3.5 w-3.5" />
+          <span>{isOs ? "NEW WORKSPACE" : "New workspace"}</span>
         </button>
       </div>
 
@@ -596,10 +596,10 @@ export default function CodingStudio({
                   "group flex items-center gap-2 rounded-xl px-2.5 py-2 transition",
                   isSelected
                     ? isOs
-                      ? "bg-os-bright text-os-ink"
+                      ? "bg-os-bright/10 text-os-bright ring-1 ring-os-hairline"
                       : "bg-accent-deep/20 text-foreground ring-1 ring-accent/40"
                     : isOs
-                      ? "hover:bg-os-tag text-os-soft"
+                      ? "hover:bg-os-bright/[0.05] text-os-soft"
                       : "hover:bg-surface-hover text-foreground",
                 )}
               >
@@ -614,12 +614,7 @@ export default function CodingStudio({
                   <span className={cn("h-2 w-2 shrink-0 rounded-full", statusColor(ws.status))} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-xs font-medium">{ws.name}</div>
-                    <div
-                      className={cn(
-                        "truncate text-[10px]",
-                        isSelected && isOs ? "text-os-ink/70" : mutedText,
-                      )}
-                    >
+                    <div className={cn("truncate text-[10px]", mutedText)}>
                       {ws.runtime} · :{ws.previewPort}
                     </div>
                   </div>
@@ -629,8 +624,8 @@ export default function CodingStudio({
                   onClick={() => handleDeleteWorkspace(ws.id)}
                   aria-label={`Delete ${ws.name}`}
                   className={cn(
-                    "shrink-0 rounded-md p-1 opacity-70 hover:opacity-100",
-                    isSelected && isOs ? "text-os-ink" : mutedText,
+                    "shrink-0 rounded-md p-1 opacity-60 transition-opacity hover:opacity-100",
+                    mutedText,
                   )}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -642,14 +637,15 @@ export default function CodingStudio({
       </div>
 
       {status && (
-        <div className={cn("border-t p-3 text-[11px] space-y-1", isOs ? "border-os-hairline" : "border-border", mutedText)}>
+        <div className={cn("border-t px-3 py-2.5 text-[11px] space-y-1", isOs ? "border-os-hairline" : "border-border", mutedText)}>
           <div className="flex items-center justify-between gap-2">
             <span>Pi Sandbox</span>
-            <span className={status.sandboxConfigured ? "text-emerald-400 font-medium" : "text-amber-400 font-medium"}>
+            <span className={cn("inline-flex items-center gap-1.5 font-medium", status.sandboxConfigured ? "text-emerald-400" : "text-amber-400")}>
+              <span className={cn("h-1.5 w-1.5 rounded-full", status.sandboxConfigured ? "bg-emerald-400" : "bg-amber-400")} />
               {status.sandboxConfigured ? "Ready" : "Not configured"}
             </span>
           </div>
-          <div className="truncate">Model: {status.model || "Not set"}</div>
+          <div className="truncate text-[10px]">Model: {status.model || "Not set"}</div>
         </div>
       )}
     </div>
@@ -897,7 +893,7 @@ export default function CodingStudio({
       <header
         className={cn(
           "flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-4",
-          isOs ? "border-os-hairline bg-os-bg/90 md:pr-56" : "border-border bg-background/95",
+          isOs ? "border-os-hairline bg-os-bg/90 md:min-h-[80px] md:pr-[330px]" : "border-border bg-background/95",
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
@@ -975,13 +971,28 @@ export default function CodingStudio({
       {(error || (status && !status.sandboxConfigured)) && (
         <div
           className={cn(
-            "shrink-0 border-b px-4 py-2 text-xs",
-            error
-              ? "border-red-500/30 bg-red-500/10 text-red-200"
-              : "border-amber-500/30 bg-amber-500/10 text-amber-200",
+            "flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2 text-[11px]",
+            isOs
+              ? "border-os-hairline bg-os-panel font-os-mono text-os-soft"
+              : error
+                ? "border-red-500/25 bg-red-500/10 text-red-200"
+                : "border-amber-500/25 bg-amber-500/10 text-amber-200",
           )}
         >
-          {error ?? status?.sandboxMessage}
+          <span className="flex min-w-0 items-center gap-2 truncate" title={error ?? status?.sandboxMessage ?? undefined}>
+            <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", error ? "bg-red-400" : "bg-amber-400")} />
+            <span className="truncate">{error ?? status?.sandboxMessage}</span>
+          </span>
+          {error && (
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              aria-label="Dismiss error"
+              className="shrink-0 rounded-full p-0.5 opacity-70 transition-opacity hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       )}
 
@@ -1022,20 +1033,20 @@ export default function CodingStudio({
       {/* Main Responsive Body */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Desktop Workspace Rail */}
-        <aside className={cn("hidden w-64 shrink-0 border-r lg:block", panelBg)}>
+        <aside className={cn("hidden w-64 shrink-0 border-r lg:block", railBg)}>
           {renderWorkspaceList()}
         </aside>
 
         {/* Mobile Workspace Drawer */}
         {drawerOpen && (
           <div className="fixed inset-0 z-50 flex lg:hidden">
-            <div className="fixed inset-0 bg-black/60" onClick={() => setDrawerOpen(false)} />
-            <div className={cn("relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r", panelBg)}>
+            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
+            <div className={cn("relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r", railBg)}>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close workspaces"
-                className="absolute top-2.5 right-12 rounded-full p-1.5"
+                className="absolute top-2.5 right-3 rounded-full p-1.5"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1053,22 +1064,26 @@ export default function CodingStudio({
         >
           <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 os-scrollbar">
             {messages.length === 0 ? (
-              <div className="mx-auto max-w-xl py-8 space-y-4">
-                <div className="space-y-1">
-                  <h2 className="text-base font-semibold">Build, test, and preview in an isolated Linux sandbox</h2>
+              <div className="mx-auto max-w-xl py-8 space-y-5">
+                <div className="space-y-1.5">
+                  <h2 className={cn("font-semibold", isOs ? "text-xl tracking-[-0.02em] text-os-bright" : "text-base")}>
+                    Build, test, and preview in an isolated Linux sandbox
+                  </h2>
                   <p className={cn("text-xs leading-relaxed", mutedText)}>
                     Pi reads your workspace files, edits code, runs npm/git/test commands, and exposes live preview URLs.
                   </p>
                 </div>
-                <div className="grid gap-2">
+                <div className="grid gap-2.5">
                   {STARTER_PROMPTS.map((sp) => (
                     <button
                       key={sp}
                       type="button"
                       onClick={() => handleSendPrompt(sp)}
                       className={cn(
-                        "rounded-xl border p-3 text-left text-xs transition",
-                        isOs ? "border-os-hairline bg-os-panel hover:bg-os-tag" : "border-border bg-surface hover:bg-surface-hover",
+                        "rounded-2xl border p-3.5 text-left text-xs transition",
+                        isOs
+                          ? "border-os-hairline bg-os-panel text-os-soft hover:border-os-bright/40 hover:text-os-bright"
+                          : "border-border bg-surface hover:bg-surface-hover",
                       )}
                     >
                       {sp}
@@ -1077,23 +1092,28 @@ export default function CodingStudio({
                 </div>
               </div>
             ) : (
-              messages.map((m) => (
+              messages.map((m) => {
+                const hasEvents = Array.isArray(m.events) && m.events.length > 0;
+                if (m.role !== "user" && !m.content && !streaming && !hasEvents) return null;
+                return (
                 <div key={m.id} className={cn("flex flex-col gap-1.5", m.role === "user" ? "items-end" : "items-start")}>
                   <div
                     className={cn(
-                      "max-w-[92%] sm:max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words",
+                      "max-w-[92%] sm:max-w-[82%] text-sm leading-relaxed whitespace-pre-wrap break-words",
                       m.role === "user"
-                        ? primaryBtn
+                        ? isOs
+                          ? "rounded-[20px] bg-os-tag px-4 py-2.5 text-os-bright"
+                          : cn("rounded-2xl px-3.5 py-2.5", primaryBtn)
                         : isOs
-                          ? "border border-os-hairline bg-os-panel text-os-bright"
-                          : "border border-border bg-surface text-foreground",
+                          ? "py-1 text-os-bright"
+                          : "rounded-2xl border border-border bg-surface px-3.5 py-2.5 text-foreground",
                     )}
                   >
                     {m.content || (streaming ? "Thinking..." : "")}
                   </div>
-                  {Array.isArray(m.events) && m.events.length > 0 && (
+                  {hasEvents && (
                     <div className="flex max-w-[92%] flex-wrap gap-1.5">
-                      {m.events
+                      {m.events!
                         .filter((ev) => ev.type === "file-change" || ev.type === "tool-call")
                         .slice(0, 12)
                         .map((ev, idx) => (
@@ -1110,7 +1130,8 @@ export default function CodingStudio({
                     </div>
                   )}
                 </div>
-              ))
+                );
+              })
             )}
 
             {streaming && (liveStatus || liveReasoning || liveEvents.length > 0) && (
@@ -1157,7 +1178,7 @@ export default function CodingStudio({
           >
             <div className="flex items-end gap-2">
               <textarea
-                rows={2}
+                rows={1}
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 onKeyDown={(e) => {
@@ -1168,7 +1189,7 @@ export default function CodingStudio({
                 }}
                 placeholder="Ask Pi to build a feature, install packages, run tests, or fix errors..."
                 className={cn(
-                  "min-h-[44px] max-h-36 min-w-0 flex-1 resize-y rounded-xl border px-3 py-2 text-sm outline-none",
+                  "min-h-[44px] max-h-36 min-w-0 flex-1 resize-none rounded-2xl border px-3.5 py-2.5 text-sm outline-none",
                   fieldBg,
                 )}
               />
@@ -1202,11 +1223,12 @@ export default function CodingStudio({
         <section
           className={cn(
             "flex min-h-0 min-w-0 flex-col border-l lg:w-[44%] xl:w-[46%]",
-            panelBg,
+            railBg,
             mobilePane === "chat" ? "hidden lg:flex" : "flex flex-1 lg:flex-none",
           )}
         >
-          <div className={cn("hidden shrink-0 items-center gap-1 border-b px-2.5 py-2 lg:flex", isOs ? "border-os-hairline" : "border-border")}>
+          <div className={cn("hidden shrink-0 items-center border-b px-3 py-2 lg:flex", isOs ? "border-os-hairline" : "border-border")}>
+            <div className={cn("inline-flex items-center gap-1 rounded-full p-1", isOs ? "bg-os-pill" : "bg-surface")}>
             {(
               [
                 { id: "terminal", label: "Terminal", icon: Terminal },
@@ -1220,14 +1242,22 @@ export default function CodingStudio({
                 type="button"
                 onClick={() => setInspectorTab(id)}
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition",
-                  inspectorTab === id ? primaryBtn : subtleBtn,
+                  "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs transition",
+                  isOs && "font-os-mono text-[11px] tracking-[0.06em]",
+                  inspectorTab === id
+                    ? isOs
+                      ? "bg-os-bright font-semibold text-os-ink"
+                      : primaryBtn
+                    : isOs
+                      ? "text-os-soft hover:text-os-bright"
+                      : subtleBtn,
                 )}
               >
                 <TabIcon className="h-3.5 w-3.5" />
                 {label}
               </button>
             ))}
+            </div>
           </div>
           <div className="min-h-0 flex-1 overflow-hidden">
             {renderInspector(mobilePane === "chat" ? inspectorTab : mobilePane)}

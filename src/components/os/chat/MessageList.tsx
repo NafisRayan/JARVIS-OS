@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import type { UIMessage } from "ai";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { firstText, quizFromMessage, toolChips } from "@/lib/chat-sessions";
 import QuizPlayer from "@/components/chat/QuizPlayer";
@@ -69,11 +69,24 @@ const md: Components = {
   td: (props) => <td className="border-b border-os-bright/10 px-3 py-2" {...dom(props)} />,
 };
 
-function Notice({ children }: { children: React.ReactNode }) {
+function Notice({ children, onDismiss }: { children: React.ReactNode; onDismiss?: () => void }) {
   return (
-    <p role="alert" className="my-3.5 self-start rounded-full bg-os-tag px-[18px] py-2.5 font-os-mono text-[11px] text-os-soft">
-      {children}
-    </p>
+    <div
+      role="alert"
+      className="my-3.5 flex items-center gap-2.5 self-start rounded-full bg-os-tag px-[18px] py-2 font-os-mono text-[11px] text-os-soft"
+    >
+      <span>{children}</span>
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss notice"
+          className="-mr-1.5 rounded-full p-1 text-os-grey-2 transition-colors hover:bg-os-bright/10 hover:text-os-bright"
+        >
+          <X className="size-3.5" aria-hidden />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -182,7 +195,7 @@ export function MessageList(p: Props) {
         })}
 
         <LoadingTip waiting={p.streaming && lastMessage?.role === "user"} />
-        {p.error && (parseAdvice(p.error) ? <AdviceCard error={p.error} onDismiss={p.onDismissError} /> : <Notice>{errorText(p.error)}</Notice>)}
+        {p.error && (parseAdvice(p.error) ? <AdviceCard error={p.error} onDismiss={p.onDismissError} /> : <Notice onDismiss={p.onDismissError}>{errorText(p.error)}</Notice>)}
 
         {!p.streaming && p.followups.length > 0 && (
           <ul className="flex flex-col gap-0.5 border-t border-os-hairline pt-2" aria-label="Suggested follow-ups">

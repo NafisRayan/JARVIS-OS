@@ -229,6 +229,20 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
     lastError = err;
   }
 
+  // Datacenter-friendly fallbacks when DuckDuckGo rate-limits or serves CAPTCHAs.
+  for (const fn of [bingSearch, wikipediaSearch, ddgInstantSearch]) {
+    try {
+      const results = await fn(trimmed, limit);
+      if (results.length) {
+        cacheSet(cacheKey, results);
+        return results;
+      }
+      sawEmptyPage = true;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
   if (sawEmptyPage) return [];
 
   throw new Error(
@@ -302,6 +316,89 @@ async function liteSearch(query: string, limit: number): Promise<SearchResult[]>
     });
   }
   if (!results.length) return [];
+  return results;
+}
+
+async function bingSearch(query: string, limit: number): Promise<SearchResult[]> {
+  const res = await fetch(`https://www.bing.com/search?q=${encodeURIComponent(query)}&count=${Math.min(20, limit)}`, {
+    headers: {
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+      "Accept-Language": "en-US,en;q=0.9",
+    },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new EndpointStatusError("bing", res.status);
+  const html = await res.text();
+  const results: SearchResult[] = [];
+  const blockRe = /<li[^>]+class="[^"]*\bb_algo\b[^"]*"[^>]*>([\s\S]*?)<\/li>/g;
+  let b: RegExpExecArray | null;
+  while ((b = blockRe.exec(html)) && results.length < limit) {
+    const block = b[1];
+    const linkMatch = /<h2[^>]*>[\s\S]*?<a[^>]+href="(https?:\/\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(block);
+    if (!linkMatch) continue;
+    const snipMatch = /<div[^>]+class="[^"]*\bb_caption\b[^"]*"[^>]*>[\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/i.exec(block)
+      ?? /<p[^>]*>([\s\S]*?)<\/p>/i.exec(block);
+    results.push({
+      title: stripTags(linkMatch[2]),
+      url: linkMatch[1],
+      description: stripTags(snipMatch?.[1] ?? ""),
+    });
+  }
+  return results;
+}
+
+async function wikipediaSearch(query: string, limit: number): Promise<SearchResult[]> {
+  const url = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&utf8=1&srlimit=${Math.min(10, limit)}`;
+  const res = await fetch(url, {
+    headers: { Accept: "application/json", "User-Agent": "JARVIS-OS/1.0" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new EndpointStatusError("wikipedia", res.status);
+  const data = (await res.json()) as {
+    query?: { search?: Array<{ title?: string; snippet?: string }> };
+  };
+  return (data.query?.search ?? []).slice(0, limit).map((item) => {
+    const title = item.title ?? "";
+    return {
+      title,
+      url: `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`,
+      description: stripTags(item.snippet ?? ""),
+    };
+  });
+}
+
+async function ddgInstantSearch(query: string, limit: number): Promise<SearchResult[]> {
+  const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+  const res = await fetch(url, {
+    headers: { Accept: "application/json", "User-Agent": "JARVIS-OS/1.0" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new EndpointStatusError("ddg-ia", res.status);
+  const data = (await res.json()) as {
+    Heading?: string;
+    AbstractText?: string;
+    AbstractURL?: string;
+    RelatedTopics?: Array<{ Text?: string; FirstURL?: string }>;
+  };
+  const results: SearchResult[] = [];
+  if (data.AbstractText && data.AbstractURL) {
+    results.push({
+      title: data.Heading || query,
+      url: data.AbstractURL,
+      description: data.AbstractText,
+    });
+  }
+  for (const t of data.RelatedTopics ?? []) {
+    if (results.length >= limit) break;
+    if (t.FirstURL && t.Text) {
+      results.push({
+        title: t.Text.split(" - ")[0] || t.Text.slice(0, 60),
+        url: t.FirstURL,
+        description: t.Text,
+      });
+    }
+  }
   return results;
 }
 

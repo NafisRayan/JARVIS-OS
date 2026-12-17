@@ -8,8 +8,7 @@ export const OS_VIEWS: ReadonlyArray<{ id: OsView; label: string }> = [
   { id: "tools", label: "Tools" },
   { id: "chat", label: "Chat" },
   { id: "code", label: "Code" },
-  // Data is reachable from the tools-view header link, not the pill.
-  { id: "settings", label: "Settings" },
+  // Data and Settings are reachable from the tools-view header links, not the pill.
 ];
 
 /** Legacy hash names from the first /phantom build. */

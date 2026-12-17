@@ -45,14 +45,14 @@ export function ChatSidebar(p: Props) {
         aria-label="Chat history"
         inert={!p.drawerOpen && !p.desktopOpen}
         className={cn(
-          "flex w-[300px] max-w-[85vw] shrink-0 flex-col gap-1.5 overflow-y-auto border-r border-os-hairline bg-os-bg px-3.5 os-scrollbar",
-          "pt-[max(24px,env(safe-area-inset-top))] pb-[calc(110px+env(safe-area-inset-bottom))] lg:pt-10",
+          "flex w-[300px] max-w-[85vw] shrink-0 flex-col gap-1.5 overflow-y-auto border-r border-os-hairline bg-os-bg px-3.5 lg:w-[324px] os-scrollbar",
+          "pt-[max(24px,env(safe-area-inset-top))] pb-[calc(24px+env(safe-area-inset-bottom))] lg:pt-10 lg:pb-[calc(120px+env(safe-area-inset-bottom))]",
           // < lg: off-canvas drawer
           "fixed inset-y-0 left-0 z-50 transition-[translate,margin,opacity] duration-450 ease-os",
           p.drawerOpen ? "translate-x-0" : "-translate-x-full",
           // lg+: in-flow column that collapses by negative margin
           "lg:static lg:z-auto lg:translate-x-0",
-          p.desktopOpen ? "lg:ml-0 lg:opacity-100" : "lg:-ml-[300px] lg:opacity-0",
+          p.desktopOpen ? "lg:ml-0 lg:opacity-100" : "lg:-ml-[324px] lg:opacity-0",
         )}
       >
         <div className="flex items-center gap-2">
@@ -107,7 +107,7 @@ export function ChatSidebar(p: Props) {
           })}
         </ul>
 
-        <div className="mt-auto shrink-0 border-t border-os-hairline pt-2">
+        <div className="mt-auto shrink-0 border-t border-os-hairline pt-2 lg:mb-2">
           <button
             type="button"
             onClick={() => {

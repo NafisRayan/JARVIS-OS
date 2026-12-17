@@ -44,8 +44,12 @@ const SANDBOX_TIMEOUT_MS = 15 * 60 * 1000; // 15 min per active turn window
  * True when Vercel Sandbox credentials are present (either automatic Vercel OIDC
  * token in production/preview deployments or explicit token + team + project IDs).
  */
-export function isSandboxConfigured(env: Record<string, string | undefined> = process.env): boolean {
+export function isSandboxConfigured(
+  env: Record<string, string | undefined> = process.env,
+  headers?: Headers,
+): boolean {
   if (env.VERCEL_OIDC_TOKEN?.trim()) return true;
+  if (headers?.get("x-vercel-oidc-token")?.trim()) return true;
   return Boolean(env.VERCEL_TOKEN?.trim() && env.VERCEL_TEAM_ID?.trim() && env.VERCEL_PROJECT_ID?.trim());
 }
 
