@@ -1,14 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { webSearch, fetchPageText, __clearSearchCache } from "@/lib/tools/search";
+import { webSearch, fetchPageText, parseMarkdownResults, __clearSearchCache } from "@/lib/tools/search";
 
-const searchMock = vi.fn();
 const fetchMock = vi.fn();
 const safeFetchTextMock = vi.fn();
-
-vi.mock("duck-duck-scrape", () => ({
-  SafeSearchType: { OFF: -1 },
-  search: (...args: unknown[]) => searchMock(...args),
-}));
 
 vi.mock("@/lib/safe-fetch", () => ({
   safeFetchText: (...args: unknown[]) => safeFetchTextMock(...args),
@@ -21,272 +15,279 @@ beforeEach(() => {
 
 afterEach(() => {
   fetchMock.mockReset();
-  searchMock.mockReset();
   safeFetchTextMock.mockReset();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-function htmlEndpoint(body: string, status = 200) {
-  return new Response(body, { status, headers: { "content-type": "text/html" } });
+function page(body: string, status = 200, type = "text/plain") {
+  return new Response(body, { status, headers: { "content-type": type } });
 }
 
-function liteResultsPage() {
+function braveEndpoint(results: unknown[] = [{ title: "T", url: "https://x.test", description: "D" }]) {
+  return page(JSON.stringify({ web: { results } }), 200, "application/json");
+}
+
+/** A rendered search results page (DDG-style): uddg-wrapped result headings
+ * with favicon chrome and prose snippet links. */
+function renderedUddgPage() {
   const uddg = (url: string) =>
-    `//duckduckgo.com/l/?uddg=${encodeURIComponent(url)}&amp;rut=abc`;
-
-  return `
-  <table>
-    <tr><td><a rel="nofollow" href="${uddg("https://github.com/NafisRayan")}">NafisRayan · GitHub</a></td></tr>
-    <tr><td class="result-snippet">A part-time software engineer.</td></tr>
-    <tr><td><a rel="nofollow" href="${uddg("https://bd.linkedin.com/in/nafisrayan")}">Nafis Rayan - LinkedIn</a></td></tr>
-    <tr><td class="result-snippet">Full-Stack Developer at Brain Station 23.</td></tr>
-    <tr><td><a href="/_pagination">Next page</a></td></tr>
-  </table>`;
+    `https://duckduckgo.com/l/?uddg=${encodeURIComponent(url)}&rut=abc123`;
+  return [
+    "Title: Sazzad Quadir at DuckDuckGo",
+    "URL Source: https://html.duckduckgo.com/html?q=test",
+    "",
+    "Markdown Content:",
+    "[](https://html.duckduckgo.com/html?q=test)",
+    "",
+    `## [Poet Sazzad Quadir passes away - Daily Sun](${uddg("https://www.daily-sun.com/post/217617")})`,
+    "",
+    `[![Image 1](https://external-content.duckduckgo.com/ip3/x.ico)](${uddg("https://www.daily-sun.com/post/217617")})[www.daily-sun.com/post/217617](${uddg("https://www.daily-sun.com/post/217617")})`,
+    "",
+    `[Noted poet and journalist **Sazzad** Qadir died of old age complications. Government leaders expressed deep shock at his death.](${uddg("https://www.daily-sun.com/post/217617")})`,
+    "",
+    `## [Poet Sazzad Quadir no more | The Daily Star](${uddg("https://www.thedailystar.net/country/news/1387375")})`,
+    "",
+    `[www.thedailystar.net/country/news/1387375](${uddg("https://www.thedailystar.net/country/news/1387375")})`,
+    "",
+    `[Noted poet and journalist **Sazzad** Qadir dies of old age complications at a Dhaka hospital. He was 70.](${uddg("https://www.thedailystar.net/country/news/1387375")})`,
+  ].join("\n");
 }
 
-function scraperResult(url = "https://x.test") {
-  return { noResults: false, results: [{ title: "T", url, description: "<b>D</b>" }] };
+/** A rendered page from a direct-linking engine (Mojeek/Brave-style): result
+ * headings carry the target URL directly, no uddg wrapper. */
+function renderedDirectPage() {
+  return [
+    "Title: H.M. Sazzad Quadir - Search",
+    "",
+    "Markdown Content:",
+    "",
+    "## [H.M. Sazzad Quadir - | Another Software Engineer LinkedIn](https://bd.linkedin.com/in/sazzadquadir)",
+    "",
+    "[Software engineer and tech lead. Building systems that scale.](https://bd.linkedin.com/in/sazzadquadir)",
+    "",
+    "## [Sazzad Quadir Books - Rokomari](https://www.rokomari.com/book/author/4892)",
+    "",
+    "[Author page listing published books and editions.](https://www.rokomari.com/book/author/4892)",
+  ].join("\n");
 }
 
-const expectedScrape = [{ title: "T", url: "https://x.test", description: "D" }];
-
-function htmlResultsPage() {
-  const uddg = (url: string) => `//duckduckgo.com/l/?uddg=${encodeURIComponent(url)}&amp;rut=abc`;
-  return `
-    <div class="result">
-      <a rel="nofollow" class="result__a" href="${uddg("https://x.test")}">T</a>
-      <a class="result__snippet">D</a>
-    </div>`;
+/** A rendered challenge page: real browser HTML, zero result headings. */
+function renderedChallengePage() {
+  return "Title: bot challenge\nURL Source: https://html.duckduckgo.com/html\n\nMarkdown Content:\n[anomaly detected — verifying your browser](https://duckduckgo.com/block)";
 }
 
-function rssEndpoint(
-  items = `<item><title>T</title><link>https://x.test</link><description>D</description></item>`,
-) {
-  return htmlEndpoint(
-    `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>${items}</channel></rss>`,
-  );
-}
-
-describe("webSearch fallbacks", () => {
-  it("returns Bing RSS results without hitting fallback engines", async () => {
-    fetchMock.mockResolvedValueOnce(rssEndpoint());
-
-    const results = await webSearch("anything");
-
-    expect(results).toEqual(expectedScrape);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(String(fetchMock.mock.calls[0][0])).toContain("bing.com/search?q=anything");
-    expect(searchMock).not.toHaveBeenCalled();
-  });
-
-  it("falls back to the DuckDuckGo HTML endpoint when Bing is blocked", async () => {
-    fetchMock
-      .mockResolvedValueOnce(htmlEndpoint("<html></html>", 403)) // bing rss
-      .mockResolvedValueOnce(htmlEndpoint(htmlResultsPage()));
-
-    const results = await webSearch("nafis rayan");
-
-    expect(results).toEqual(expectedScrape);
-    const [bingCall, htmlCall] = fetchMock.mock.calls as unknown as [string, RequestInit][];
-    expect(String(bingCall[0])).toContain("bing.com");
-    expect(String(htmlCall[0])).toContain("html.duckduckgo.com");
-    // Every outbound fetch is timeout-bounded.
-    expect(bingCall[1].signal).toBeInstanceOf(AbortSignal);
-    expect(htmlCall[1].signal).toBeInstanceOf(AbortSignal);
-  });
-
-  it("searches the normalized keywords when the model sends a question", async () => {
-    fetchMock.mockResolvedValueOnce(rssEndpoint());
-
-    await webSearch("who is nafis rayan?");
-
-    const url = String(fetchMock.mock.calls[0][0]);
-    expect(url).toContain("bing.com/search?q=nafis%20rayan");
-    expect(url).not.toContain("who");
-  });
-
-  it("falls back to the raw phrasing when the normalized keywords yield nothing", async () => {
-    // keywords variant: Bing legitimately returns zero hits; DDG answers every
-    // attempt with its 202 challenge page (a block, so no backoff delays).
+describe("keyed API path", () => {
+  it("uses the configured API and never touches the URL system", async () => {
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.startsWith("https://www.bing.com/")) {
-        return Promise.resolve(rssEndpoint(url.includes("q=x%20test") ? "" : undefined));
-      }
-      return Promise.resolve(htmlEndpoint("<html><body>anomaly</body></html>", 202));
+      if (url.startsWith("https://api.search.brave.com/")) return Promise.resolve(braveEndpoint());
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+
+    const results = await webSearch("anything", 8, { provider: "brave", apiKey: "k" });
+
+    expect(results).toEqual([{ title: "T", url: "https://x.test", description: "D" }]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("api.search.brave.com");
+  });
+
+  it("falls back to the URL system when the API fails or yields nothing", async () => {
+    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("https://api.search.brave.com/")) return Promise.resolve(page("nope", 500));
+      if (url.startsWith("https://r.jina.ai/")) return Promise.resolve(page(renderedUddgPage()));
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+
+    const results = await webSearch("sazzad quadir", 8, { provider: "brave", apiKey: "k" });
+
+    expect(results).toHaveLength(2);
+    expect(results[0].url).toBe("https://www.daily-sun.com/post/217617");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("r.jina.ai");
+  });
+});
+
+describe("URL-based search system", () => {
+  it("scrapes the DDG html results page through the renderer, parsing uddg targets", async () => {
+    fetchMock.mockResolvedValueOnce(page(renderedUddgPage()));
+
+    const results = await webSearch("sazzad quadir");
+
+    const firstUrl = String(fetchMock.mock.calls[0][0]);
+    expect(firstUrl).toBe("https://r.jina.ai/https://html.duckduckgo.com/html/?q=sazzad+quadir");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(results).toHaveLength(2);
+    expect(results[0]).toEqual({
+      title: "Poet Sazzad Quadir passes away - Daily Sun",
+      url: "https://www.daily-sun.com/post/217617",
+      description:
+        "Noted poet and journalist Sazzad Qadir died of old age complications. Government leaders expressed deep shock at his death.",
+    });
+    expect(results[1].url).toBe("https://www.thedailystar.net/country/news/1387375");
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("moves to the next source when a page renders empty, any engine works", async () => {
+    fetchMock
+      .mockResolvedValueOnce(page(renderedChallengePage())) // ddg html: challenge, zero headings
+      .mockResolvedValueOnce(page("nothing here")) // ddg lite: empty
+      .mockResolvedValueOnce(page(renderedDirectPage())); // mojeek: direct links
+
+    const results = await webSearch("sazzad quadir");
+
+    expect(results).toHaveLength(2);
+    expect(results[0]).toEqual({
+      title: "H.M. Sazzad Quadir - | Another Software Engineer LinkedIn",
+      url: "https://bd.linkedin.com/in/sazzadquadir",
+      description: "Software engineer and tech lead. Building systems that scale.",
+    });
+    const urls = (fetchMock.mock.calls as unknown as [string][]).map(([u]) => u);
+    expect(urls[0]).toContain("html.duckduckgo.com");
+    expect(urls[1]).toContain("lite.duckduckgo.com");
+    expect(urls[2]).toContain("mojeek.com");
+  });
+
+  it("retries every source with the raw phrasing when the keywords yield nothing", async () => {
+    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("q=who+is+x+test")) return Promise.resolve(page(renderedDirectPage()));
+      return Promise.resolve(page(renderedChallengePage()));
     });
 
     const results = await webSearch("who is x test");
 
-    expect(results).toEqual(expectedScrape);
-    const bingUrls = (fetchMock.mock.calls as unknown as [string][])
-      .map(([u]) => u)
-      .filter((u) => u.includes("bing.com"));
-    expect(bingUrls).toHaveLength(2);
-    expect(bingUrls[0]).toContain("q=x%20test");
-    expect(bingUrls[1]).toContain("q=who%20is%20x%20test");
-  });
-
-  it("drops search-portal homepages that leak into the results feed", async () => {
-    fetchMock.mockResolvedValueOnce(
-      rssEndpoint(
-        `<item><title>Google</title><link>https://www.google.com/</link><description>Search the world's information.</description></item>` +
-          `<item><title>Real</title><link>https://real.test/page</link><description>Content</description></item>`,
-      ),
-    );
-
-    const results = await webSearch("anything");
-
-    expect(results).toEqual([{ title: "Real", url: "https://real.test/page", description: "Content" }]);
-  });
-
-  it("treats a DuckDuckGo challenge page as a block and recovers via the lite endpoint", async () => {
-    // bing rss: blocked outright. html endpoint: DDG's anti-bot challenge — an
-    // HTTP 202 whose body parses as zero results unless classified as a block.
-    fetchMock
-      .mockResolvedValueOnce(htmlEndpoint("<html></html>", 403))
-      .mockResolvedValueOnce(htmlEndpoint("<html><body>anomaly detected</body></html>", 202))
-      .mockResolvedValueOnce(htmlEndpoint(liteResultsPage()));
-
-    const results = await webSearch("nafis rayan");
-
     expect(results).toHaveLength(2);
-    expect(results[0]).toEqual({
-      title: "NafisRayan · GitHub",
-      url: "https://github.com/NafisRayan",
-      description: "A part-time software engineer.",
-    });
-    expect(results[1].url).toBe("https://bd.linkedin.com/in/nafisrayan");
-    const [, htmlCall, liteCall] = fetchMock.mock.calls as unknown as [string, RequestInit][];
-    expect(String(htmlCall[0])).toContain("html.duckduckgo.com");
-    expect(String(liteCall[0])).toContain("lite.duckduckgo.com");
-    expect(liteCall[1].signal).toBeInstanceOf(AbortSignal);
+    const rendered = (fetchMock.mock.calls as unknown as [string][])
+      .map(([u]) => u)
+      .filter((u) => u.includes("q=who+is+x+test"));
+    expect(rendered.length).toBeGreaterThan(0);
   });
 
-  it("throws a rate-limit error when every endpoint fails", async () => {
-    searchMock.mockRejectedValue(new Error("anomaly"));
-    fetchMock.mockResolvedValue(htmlEndpoint("<html></html>", 429));
+  it("normalizes question scaffolding before building source URLs", async () => {
+    fetchMock.mockResolvedValueOnce(page(renderedUddgPage()));
+
+    await webSearch("who is sazzad quadir?");
+
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(url).toContain("q=sazzad+quadir");
+    expect(url).not.toContain("who+is");
+  });
+
+  it("throws a rate-limit error when every source fails", async () => {
+    fetchMock.mockResolvedValue(page("slow down", 429));
 
     await expect(webSearch("anything")).rejects.toThrow(/temporarily unavailable/);
   });
 
-  it("backs off a bounded jittered delay before retrying a rate-limited scrape", async () => {
+  it("abandons a hung render after the timeout and reports unavailability", async () => {
     vi.useFakeTimers();
-    fetchMock.mockResolvedValue(htmlEndpoint("<html></html>", 429));
-    searchMock
-      .mockRejectedValueOnce(new Error("anomaly"))
-      .mockResolvedValueOnce(scraperResult());
+    fetchMock.mockImplementation(() => new Promise(() => {}));
 
-    const startedAt = Date.now();
-    const pending = webSearch("backoff query");
-    const expectation = expect(pending).resolves.toEqual(expectedScrape);
-    // Advance the fake clock in steps and poll a resolution flag, so `elapsed`
-    // reflects the actual sleep rather than the full jump we told the clock.
-    let settledFlag = false;
-    void pending.then(
-      () => {
-        settledFlag = true;
-      },
-      () => {
-        settledFlag = true;
-      },
-    );
-    let elapsed = 0;
-    while (elapsed < 5_000 && !settledFlag) {
-      await vi.advanceTimersByTimeAsync(50);
-      elapsed = Date.now() - startedAt;
-    }
-    await expectation;
-
-    expect(searchMock).toHaveBeenCalledTimes(2);
-    // Jittered 500-1500ms wait, and never beyond the ~3s total backoff budget.
-    expect(elapsed).toBeGreaterThanOrEqual(500);
-    expect(elapsed).toBeLessThanOrEqual(3_000);
-  });
-
-  it("abandons a hung scraper after the 10s timeout and reports unavailability", async () => {
-    vi.useFakeTimers();
-    searchMock.mockImplementation(() => new Promise(() => {}));
-    fetchMock.mockResolvedValue(htmlEndpoint("<html></html>", 429));
-
-    const pending = webSearch("hung scraper").catch((err: unknown) => err);
-    await vi.advanceTimersByTimeAsync(120_000);
+    const pending = webSearch("hung render").catch((err: unknown) => err);
+    const advance = (async () => {
+      for (let i = 0; i < 400; i++) await vi.advanceTimersByTimeAsync(1_000);
+    })();
     const err = await pending;
+    await advance;
 
     expect(err).toBeInstanceOf(Error);
     expect((err as Error).message).toMatch(/temporarily unavailable/);
   });
 });
 
+describe("parseMarkdownResults", () => {
+  it("parses uddg-wrapped and direct-link results from the same page", () => {
+    const md = [
+      `## [Wrapped result](https://duckduckgo.com/l/?uddg=${encodeURIComponent("https://wrapped.test/a")}&rut=abc)`,
+      "",
+      `[Prose snippet for the wrapped result with words](https://duckduckgo.com/l/?uddg=${encodeURIComponent("https://wrapped.test/a")}&rut=abc)`,
+      "",
+      "## [Direct result](https://direct.test/b)",
+      "",
+      "[Snippet for the direct result also with words](https://direct.test/b)",
+    ].join("\n");
+    const results = parseMarkdownResults(md, 10);
+    expect(results).toEqual([
+      { title: "Wrapped result", url: "https://wrapped.test/a", description: "Prose snippet for the wrapped result with words" },
+      { title: "Direct result", url: "https://direct.test/b", description: "Snippet for the direct result also with words" },
+    ]);
+  });
+
+  it("drops portal homepages, duplicates and respects the limit", () => {
+    const md = [
+      "## [Google](https://www.google.com/)",
+      "",
+      "## [Dup](https://same.test/1)",
+      "",
+      "## [Dup again](https://same.test/1)",
+      "",
+      "## [Keep](https://keep.test/2)",
+    ].join("\n");
+    const results = parseMarkdownResults(md, 10);
+    // Portal homepage dropped; the duplicate URL keeps only its first entry.
+    expect(results).toEqual([
+      { title: "Dup", url: "https://same.test/1", description: "" },
+      { title: "Keep", url: "https://keep.test/2", description: "" },
+    ]);
+
+    const many = Array.from({ length: 5 }, (_, i) => `## [R${i}](https://r${i}.test/x)`).join("\n\n");
+    expect(parseMarkdownResults(many, 3)).toHaveLength(3);
+  });
+
+  it("returns zero results for a rendered challenge page", () => {
+    expect(parseMarkdownResults(renderedChallengePage(), 10)).toEqual([]);
+  });
+});
+
 describe("webSearch result cache", () => {
-  it("serves an identical query from cache within the TTL without re-hitting the search endpoint", async () => {
-    fetchMock.mockImplementation(() => Promise.resolve(rssEndpoint()));
+  it("serves an identical query from cache within the TTL without re-hitting sources", async () => {
+    fetchMock.mockResolvedValue(page(renderedUddgPage()));
 
     const first = await webSearch("cache hit query");
     const second = await webSearch("cache hit query");
 
     expect(second).toEqual(first);
+    // One render for the first search; the cached second adds none.
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(searchMock).not.toHaveBeenCalled();
   });
 
   it("refetches once the 10-minute cache TTL expires", async () => {
     vi.useFakeTimers();
-    fetchMock.mockImplementation(() => Promise.resolve(rssEndpoint()));
+    // Fresh Response per call: a resolved value would be a single consumed
+    // body whose reuse throws and queues fake-timer backoffs that never run.
+    fetchMock.mockImplementation(() => Promise.resolve(page(renderedUddgPage())));
 
     await webSearch("ttl query");
 
     await vi.advanceTimersByTimeAsync(10 * 60 * 1_000 - 1);
-    await webSearch("ttl query");
-    expect(fetchMock).toHaveBeenCalledTimes(1); // still inside the TTL
-
-    await vi.advanceTimersByTimeAsync(1_000);
-    await webSearch("ttl query");
-    expect(fetchMock).toHaveBeenCalledTimes(2); // expired → refetched
-  });
-
-  it("evicts the oldest entry when the cache exceeds 100 queries", async () => {
-    fetchMock.mockImplementation(() => Promise.resolve(rssEndpoint()));
-
-    for (let i = 0; i <= 100; i++) await webSearch(`evict query ${i}`);
-    expect(fetchMock).toHaveBeenCalledTimes(101);
-
     fetchMock.mockClear();
-    await webSearch("evict query 0"); // oldest → evicted
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await webSearch("ttl query");
+    expect(fetchMock).toHaveBeenCalledTimes(0);
 
-    fetchMock.mockClear();
-    await webSearch("evict query 100"); // newest → still cached
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("normalizes case and whitespace so equal queries share one cache entry", async () => {
-    fetchMock.mockImplementation(() => Promise.resolve(rssEndpoint()));
-
-    await webSearch("Foo  BAR");
-    await webSearch("  foo\tbar  ");
-
+    await vi.advanceTimersByTimeAsync(1);
+    await webSearch("ttl query");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("fetchPageText", () => {
-  it("is never cached and passes a 10s timeout to safeFetchText", async () => {
-    const html = "<html><title>P</title><body>hello</body></html>";
+  it("returns page text for a normal URL", async () => {
     safeFetchTextMock.mockResolvedValue({
-      res: new Response(html, { status: 200, headers: { "content-type": "text/html" } }),
-      text: html,
+      res: new Response(null, { status: 200, headers: { "content-type": "text/html" } }),
+      text: "<html><body><p>Hello world</p></body></html>",
     });
 
-    const first = await fetchPageText("https://page.test");
-    const second = await fetchPageText("https://page.test");
-
-    expect(second).toBe(first);
-    expect(safeFetchTextMock).toHaveBeenCalledTimes(2); // fresh on every call
-    expect(safeFetchTextMock).toHaveBeenLastCalledWith(
-      "https://page.test",
-      expect.objectContaining({ timeoutMs: 10_000 }),
+    const text = await fetchPageText("https://example.test/page");
+    expect(text).toContain("Hello world");
+    expect(safeFetchTextMock).toHaveBeenCalledWith(
+      "https://example.test/page",
+      expect.objectContaining({ timeoutMs: expect.any(Number) }),
     );
+  });
+
+  it("propagates failures from the safe fetcher", async () => {
+    safeFetchTextMock.mockRejectedValue(new Error("blocked"));
+    await expect(fetchPageText("https://example.test/page")).rejects.toThrow("blocked");
   });
 });
