@@ -180,7 +180,7 @@ export async function createJarvisToolsWithMeta(ctx: ToolContext = {}) {
       },
     }),
     web_search: tool({
-      description: "Search the web with DuckDuckGo. Use for current facts, prices, events.",
+      description: "Search the web. Use for current facts, prices, events, people, news.",
       inputSchema: z.object({
         query: z.string().describe("The search query."),
       }),

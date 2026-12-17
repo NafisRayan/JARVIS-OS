@@ -51,23 +51,103 @@ function scraperResult(url = "https://x.test") {
 
 const expectedScrape = [{ title: "T", url: "https://x.test", description: "D" }];
 
+function htmlResultsPage() {
+  const uddg = (url: string) => `//duckduckgo.com/l/?uddg=${encodeURIComponent(url)}&amp;rut=abc`;
+  return `
+    <div class="result">
+      <a rel="nofollow" class="result__a" href="${uddg("https://x.test")}">T</a>
+      <a class="result__snippet">D</a>
+    </div>`;
+}
+
+function rssEndpoint(
+  items = `<item><title>T</title><link>https://x.test</link><description>D</description></item>`,
+) {
+  return htmlEndpoint(
+    `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>${items}</channel></rss>`,
+  );
+}
+
 describe("webSearch fallbacks", () => {
-  it("returns scraped results without hitting any fallback endpoint", async () => {
-    searchMock.mockResolvedValue(scraperResult());
+  it("returns Bing RSS results without hitting fallback engines", async () => {
+    fetchMock.mockResolvedValueOnce(rssEndpoint());
 
     const results = await webSearch("anything");
 
     expect(results).toEqual(expectedScrape);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("bing.com/search?q=anything");
+    expect(searchMock).not.toHaveBeenCalled();
   });
 
-  it("treats an empty scrape as a block and recovers via the lite endpoint", async () => {
-    // DDG anomaly blocks parse as "no results" instead of throwing.
-    searchMock.mockResolvedValue({ noResults: true, results: [] });
-    // html endpoint: blocked/empty page (no result anchors).
-    fetchMock.mockResolvedValueOnce(htmlEndpoint("<html><body>Anomaly</body></html>"));
-    // lite endpoint: healthy results.
-    fetchMock.mockResolvedValueOnce(htmlEndpoint(liteResultsPage()));
+  it("falls back to the DuckDuckGo HTML endpoint when Bing is blocked", async () => {
+    fetchMock
+      .mockResolvedValueOnce(htmlEndpoint("<html></html>", 403)) // bing rss
+      .mockResolvedValueOnce(htmlEndpoint(htmlResultsPage()));
+
+    const results = await webSearch("nafis rayan");
+
+    expect(results).toEqual(expectedScrape);
+    const [bingCall, htmlCall] = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    expect(String(bingCall[0])).toContain("bing.com");
+    expect(String(htmlCall[0])).toContain("html.duckduckgo.com");
+    // Every outbound fetch is timeout-bounded.
+    expect(bingCall[1].signal).toBeInstanceOf(AbortSignal);
+    expect(htmlCall[1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("searches the normalized keywords when the model sends a question", async () => {
+    fetchMock.mockResolvedValueOnce(rssEndpoint());
+
+    await webSearch("who is nafis rayan?");
+
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(url).toContain("bing.com/search?q=nafis%20rayan");
+    expect(url).not.toContain("who");
+  });
+
+  it("falls back to the raw phrasing when the normalized keywords yield nothing", async () => {
+    // keywords variant: Bing legitimately returns zero hits; DDG answers every
+    // attempt with its 202 challenge page (a block, so no backoff delays).
+    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("https://www.bing.com/")) {
+        return Promise.resolve(rssEndpoint(url.includes("q=x%20test") ? "" : undefined));
+      }
+      return Promise.resolve(htmlEndpoint("<html><body>anomaly</body></html>", 202));
+    });
+
+    const results = await webSearch("who is x test");
+
+    expect(results).toEqual(expectedScrape);
+    const bingUrls = (fetchMock.mock.calls as unknown as [string][])
+      .map(([u]) => u)
+      .filter((u) => u.includes("bing.com"));
+    expect(bingUrls).toHaveLength(2);
+    expect(bingUrls[0]).toContain("q=x%20test");
+    expect(bingUrls[1]).toContain("q=who%20is%20x%20test");
+  });
+
+  it("drops search-portal homepages that leak into the results feed", async () => {
+    fetchMock.mockResolvedValueOnce(
+      rssEndpoint(
+        `<item><title>Google</title><link>https://www.google.com/</link><description>Search the world's information.</description></item>` +
+          `<item><title>Real</title><link>https://real.test/page</link><description>Content</description></item>`,
+      ),
+    );
+
+    const results = await webSearch("anything");
+
+    expect(results).toEqual([{ title: "Real", url: "https://real.test/page", description: "Content" }]);
+  });
+
+  it("treats a DuckDuckGo challenge page as a block and recovers via the lite endpoint", async () => {
+    // bing rss: blocked outright. html endpoint: DDG's anti-bot challenge — an
+    // HTTP 202 whose body parses as zero results unless classified as a block.
+    fetchMock
+      .mockResolvedValueOnce(htmlEndpoint("<html></html>", 403))
+      .mockResolvedValueOnce(htmlEndpoint("<html><body>anomaly detected</body></html>", 202))
+      .mockResolvedValueOnce(htmlEndpoint(liteResultsPage()));
 
     const results = await webSearch("nafis rayan");
 
@@ -78,11 +158,9 @@ describe("webSearch fallbacks", () => {
       description: "A part-time software engineer.",
     });
     expect(results[1].url).toBe("https://bd.linkedin.com/in/nafisrayan");
-    const [htmlCall, liteCall] = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    const [, htmlCall, liteCall] = fetchMock.mock.calls as unknown as [string, RequestInit][];
     expect(String(htmlCall[0])).toContain("html.duckduckgo.com");
     expect(String(liteCall[0])).toContain("lite.duckduckgo.com");
-    // Every outbound fetch is timeout-bounded.
-    expect(htmlCall[1].signal).toBeInstanceOf(AbortSignal);
     expect(liteCall[1].signal).toBeInstanceOf(AbortSignal);
   });
 
@@ -95,6 +173,7 @@ describe("webSearch fallbacks", () => {
 
   it("backs off a bounded jittered delay before retrying a rate-limited scrape", async () => {
     vi.useFakeTimers();
+    fetchMock.mockResolvedValue(htmlEndpoint("<html></html>", 429));
     searchMock
       .mockRejectedValueOnce(new Error("anomaly"))
       .mockResolvedValueOnce(scraperResult());
@@ -141,54 +220,54 @@ describe("webSearch fallbacks", () => {
 });
 
 describe("webSearch result cache", () => {
-  it("serves an identical query from cache within the TTL without re-hitting the scraper", async () => {
-    searchMock.mockResolvedValue(scraperResult());
+  it("serves an identical query from cache within the TTL without re-hitting the search endpoint", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(rssEndpoint()));
 
     const first = await webSearch("cache hit query");
     const second = await webSearch("cache hit query");
 
     expect(second).toEqual(first);
-    expect(searchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(searchMock).not.toHaveBeenCalled();
   });
 
   it("refetches once the 10-minute cache TTL expires", async () => {
     vi.useFakeTimers();
-    searchMock.mockResolvedValue(scraperResult());
+    fetchMock.mockImplementation(() => Promise.resolve(rssEndpoint()));
 
     await webSearch("ttl query");
 
     await vi.advanceTimersByTimeAsync(10 * 60 * 1_000 - 1);
     await webSearch("ttl query");
-    expect(searchMock).toHaveBeenCalledTimes(1); // still inside the TTL
+    expect(fetchMock).toHaveBeenCalledTimes(1); // still inside the TTL
 
     await vi.advanceTimersByTimeAsync(1_000);
     await webSearch("ttl query");
-    expect(searchMock).toHaveBeenCalledTimes(2); // expired → refetched
+    expect(fetchMock).toHaveBeenCalledTimes(2); // expired → refetched
   });
 
   it("evicts the oldest entry when the cache exceeds 100 queries", async () => {
-    searchMock.mockResolvedValue(scraperResult());
+    fetchMock.mockImplementation(() => Promise.resolve(rssEndpoint()));
 
     for (let i = 0; i <= 100; i++) await webSearch(`evict query ${i}`);
-    expect(searchMock).toHaveBeenCalledTimes(101);
+    expect(fetchMock).toHaveBeenCalledTimes(101);
 
-    searchMock.mockClear();
+    fetchMock.mockClear();
     await webSearch("evict query 0"); // oldest → evicted
-    expect(searchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    searchMock.mockClear();
+    fetchMock.mockClear();
     await webSearch("evict query 100"); // newest → still cached
-    expect(searchMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("normalizes case and whitespace so equal queries share one cache entry", async () => {
-    searchMock.mockResolvedValue(scraperResult());
+    fetchMock.mockImplementation(() => Promise.resolve(rssEndpoint()));
 
     await webSearch("Foo  BAR");
     await webSearch("  foo\tbar  ");
 
-    expect(searchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

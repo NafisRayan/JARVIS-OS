@@ -58,7 +58,7 @@ function decodeParts(raw: unknown): UIMessage | null {
   return null;
 }
 
-export async function saveChat(messages: UIMessage[]): Promise<void> {
+export async function saveChat(messages: UIMessage[], reconcileIds?: readonly string[]): Promise<void> {
   const incoming = messages
     .filter((m) => m.role === "user" || m.role === "assistant")
     // loadChat projects id-less server rows (scheduler reports, reminders) as
@@ -80,6 +80,12 @@ export async function saveChat(messages: UIMessage[]): Promise<void> {
     if (epochAtEntry !== clearEpoch) return;
 
     const incomingIds = new Set(incoming.map((m) => m.id));
+    // Reconcile scope: when the caller passes the ids its view actually holds,
+    // a stored row is deletable only if the client claims it AND dropped it.
+    // Clients hold one session's transcript at a time, so rows from other
+    // sessions — or from before a degraded/empty bootstrap load — are spared.
+    // No scope passed = legacy reconcile (undo PATCH, clear-on-save callers).
+    const reconcileScope = reconcileIds ? new Set(reconcileIds) : null;
     const knownIds = new Set<string>();
     const keepRowIds: number[] = [];
     const removeRowIds: number[] = [];
@@ -90,8 +96,13 @@ export async function saveChat(messages: UIMessage[]): Promise<void> {
         keepRowIds.push(row.id);
         continue;
       }
-      // Duplicate of an earlier row, or the client no longer has this id.
-      if (knownIds.has(id) || !incomingIds.has(id)) {
+      // Duplicate of an earlier row, or a claimed id the transcript no longer
+      // carries (edit / regenerate / window overflow). Absence alone doesn't
+      // delete: with a claimed scope, ids the client never held — another
+      // session's rows, or rows saved before a degraded load — are spared.
+      const dropped = !incomingIds.has(id);
+      const deletable = !reconcileScope || reconcileScope.has(id);
+      if (knownIds.has(id) || (dropped && deletable)) {
         removeRowIds.push(row.id);
         continue;
       }

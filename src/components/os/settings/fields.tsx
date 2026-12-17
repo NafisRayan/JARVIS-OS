@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const control =
@@ -120,4 +120,41 @@ export function List({ children, className }: { children: ReactNode; className?:
 /** Mono uppercase sub-heading inside a card. */
 export function SubLabel({ children }: { children: ReactNode }) {
   return <span className="mt-6 mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-os-soft">{children}</span>;
+}
+
+/** Capsule segmented tab switcher matching OS pill chrome. */
+export function SegmentedTabs<T extends string>({
+  items,
+  active,
+  onSelect,
+  className,
+}: {
+  items: readonly { id: T; label: string; icon?: ComponentType<{ className?: string }> }[];
+  active: T;
+  onSelect: (id: T) => void;
+  className?: string;
+}) {
+  return (
+    <div role="tablist" className={cn("inline-flex items-center gap-1 rounded-full bg-os-pill p-1", className)}>
+      {items.map(({ id, label, icon: Icon }) => {
+        const isActive = id === active;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            onClick={() => onSelect(id)}
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 font-os-mono text-[11px] tracking-[0.06em] whitespace-nowrap transition-colors duration-250 ease-os",
+              isActive ? "bg-os-bright font-semibold text-os-ink" : "text-os-soft hover:text-os-bright",
+            )}
+          >
+            {Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
 }

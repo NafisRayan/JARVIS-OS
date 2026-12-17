@@ -175,8 +175,33 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
     await delay(wait);
   };
 
-  // The scraping client is frequently rate-limited ("anomaly" responses), so retry
-  // with backoff before giving up.
+  // Search engines index keywords, but the model often phrases queries as
+  // questions — Bing's RSS feed returns zero items for "who is X" while the
+  // bare keywords return full results. Query the stripped keywords first and
+  // keep the raw phrasing as a fallback variant.
+  const variants = [...new Set([normalizeQuery(trimmed) || trimmed, trimmed])];
+
+  // Keyless search chain: Bing's RSS feed first (fast, and unlike DuckDuckGo it
+  // has no bot wall for server-side fetches), then DuckDuckGo's HTML/lite
+  // endpoints, which often answer with an anti-bot challenge instead of results.
+  let sawEmptyPage = false;
+  for (const variant of variants) {
+    for (const fn of [bingRssSearch, htmlSearch, liteSearch, htmlPostSearch]) {
+      try {
+        const results = await fn(variant, limit);
+        if (results.length) {
+          cacheSet(cacheKey, results);
+          return results;
+        }
+        sawEmptyPage = true;
+      } catch (err) {
+        lastError = err;
+        await backoffAfterFailure(err);
+      }
+    }
+  }
+
+  // Fallback to duck-duck-scrape with bounded jittered backoff if HTML/lite endpoints fail.
   for (let attempt = 0; attempt < SCRAPE_ATTEMPTS; attempt++) {
     if (attempt > 0) await backoffAfterFailure(lastError);
     try {
@@ -185,10 +210,10 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
         FETCH_TIMEOUT_MS,
         "duck-duck-scrape",
       );
-      // An anomaly block frequently parses as an empty result set rather than a
-      // thrown error — an empty scrape must not short-circuit: fall through to
-      // the direct HTML endpoints, which sit in separate rate-limit pools.
-      if (res.noResults || !res.results?.length) break;
+      if (res.noResults || !res.results?.length) {
+        sawEmptyPage = true;
+        break;
+      }
       const results = res.results.slice(0, limit).map((r) => ({
         title: r.title,
         url: r.url,
@@ -201,14 +226,9 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
     }
   }
 
-  // Fallbacks: the lightweight HTML and lite endpoints, parsed directly.
-  // An empty result page (no match for the query) is a valid outcome, not an
-  // error — but keep falling through, because an anomaly block can also parse
-  // as empty. Only if every endpoint errors do we report unavailability; if
-  // endpoints respond but every page is empty, the query simply has no hits.
-  let sawEmptyPage = false;
+  // Final keyless fallback: DuckDuckGo Instant Answer JSON API.
   try {
-    const results = await htmlSearch(trimmed, limit);
+    const results = await ddgInstantSearch(trimmed, limit);
     if (results.length) {
       cacheSet(cacheKey, results);
       return results;
@@ -216,31 +236,6 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
     sawEmptyPage = true;
   } catch (err) {
     lastError = err;
-    await backoffAfterFailure(err);
-  }
-  try {
-    const results = await liteSearch(trimmed, limit);
-    if (results.length) {
-      cacheSet(cacheKey, results);
-      return results;
-    }
-    sawEmptyPage = true;
-  } catch (err) {
-    lastError = err;
-  }
-
-  // Datacenter-friendly fallbacks when DuckDuckGo rate-limits or serves CAPTCHAs.
-  for (const fn of [bingSearch, wikipediaSearch, ddgInstantSearch]) {
-    try {
-      const results = await fn(trimmed, limit);
-      if (results.length) {
-        cacheSet(cacheKey, results);
-        return results;
-      }
-      sawEmptyPage = true;
-    } catch (err) {
-      lastError = err;
-    }
   }
 
   if (sawEmptyPage) return [];
@@ -252,37 +247,131 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
   );
 }
 
+const DDG_HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "en-US,en;q=0.9",
+};
+
+/** Strips question scaffolding the model wraps around search subjects —
+ * "who is Nafis Rayan?" → "Nafis Rayan", "can you look up X" → "X". Only
+ * leading phrases are removed (repeatedly, so chains unravel); a query that
+ * is pure scaffolding normalizes to the original text. */
+function normalizeQuery(query: string): string {
+  let q = query.trim().replace(/\s+/g, " ").replace(/[?!.]+$/, "");
+  for (;;) {
+    const stripped = q.replace(
+      /^(?:please\s+|can\s+you\s+|could\s+you\s+|tell\s+me\s+about\s+|look\s+up\s+|search\s+(?:the\s+web\s+)?(?:for|online)\s+|find\s+|who\s+(?:is|are|was|were)\s+|what\s+(?:is|are|was|were)\s+|where\s+is\s+|when\s+(?:is|was|did)\s+|why\s+is\s+|how\s+(?:is|does|do|did)\s+)/i,
+      "",
+    );
+    if (stripped === q) break;
+    q = stripped;
+  }
+  const result = q.trim();
+  return result || query.trim();
+}
+
+/** Bing web results via its public RSS feed — keyless and bot-wall-free, so it
+ * works from server-side fetches where DuckDuckGo serves challenge pages.
+ * `mkt=en-US` pins the market; without it region defaults can yield zero hits. */
+async function bingRssSearch(query: string, limit: number): Promise<SearchResult[]> {
+  const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}&format=rss&mkt=en-US`;
+  const res = await fetch(url, {
+    headers: { ...DDG_HEADERS, Accept: "application/rss+xml, application/xml, text/xml;q=0.9,*/*;q=0.8" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new EndpointStatusError("bing-rss", res.status);
+  const xml = await res.text();
+  const results: SearchResult[] = [];
+  const itemRe = /<item>([\s\S]*?)<\/item>/g;
+  let m: RegExpExecArray | null;
+  while ((m = itemRe.exec(xml)) && results.length < limit) {
+    const title = stripTags(xmlTag(m[1], "title"));
+    const link = xmlTag(m[1], "link").trim();
+    if (!link.startsWith("http") || !title) continue;
+    // Phrased queries leak search-portal homepages into the feed ("Google —
+    // search the world's information"). They are not web results; dropping
+    // them keeps an all-noise feed reading as empty so the fallbacks run.
+    try {
+      const parsed = new URL(link);
+      if (
+        /^(?:(?:www|m)\.)?(?:google|bing|duckduckgo|ecosia|yandex)\.[a-z.]{2,}$/i.test(parsed.host) &&
+        (parsed.pathname === "/" || parsed.pathname === "")
+      ) {
+        continue;
+      }
+    } catch {
+      continue;
+    }
+    results.push({ title, url: link, description: stripTags(xmlTag(m[1], "description")) });
+  }
+  return results;
+}
+
+function xmlTag(xml: string, tag: string): string {
+  const m = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(xml);
+  if (!m) return "";
+  return m[1].replace(/^<!\[CDATA\[/, "").replace(/\]\]>$/, "");
+}
+
+/** DuckDuckGo answers blocked bots with HTTP 202 — a 2xx status, so `res.ok`
+ * passes — carrying an anti-bot "anomaly"/challenge page with zero result
+ * anchors. Left unclassified it would parse as a legitimate empty result set,
+ * so challenge pages are re-thrown as failures and the next provider runs. */
+function assertNotChallengePage(endpoint: string, status: number, body: string): void {
+  if (status === 202 || /anomaly|captcha|verifying your browser/i.test(body.slice(0, 4000))) {
+    throw new EndpointStatusError(endpoint, status);
+  }
+}
+
 async function htmlSearch(query: string, limit: number): Promise<SearchResult[]> {
-  const res = await fetch(
-    `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`,
-    {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-      },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    },
-  );
+  const encoded = encodeURIComponent(query).replace(/%20/g, "+");
+  const res = await fetch(`https://html.duckduckgo.com/html/?q=${encoded}`, {
+    headers: DDG_HEADERS,
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
   if (!res.ok) throw new EndpointStatusError("html", res.status);
   const html = await res.text();
+  assertNotChallengePage("html", res.status, html);
+  return parseDdgHtml(html, limit);
+}
 
+async function htmlPostSearch(query: string, limit: number): Promise<SearchResult[]> {
+  const res = await fetch("https://html.duckduckgo.com/html/", {
+    method: "POST",
+    headers: {
+      ...DDG_HEADERS,
+      "Content-Type": "application/x-www-form-urlencoded",
+      Referer: "https://html.duckduckgo.com/",
+    },
+    body: new URLSearchParams({ q: query }).toString(),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new EndpointStatusError("html-post", res.status);
+  const html = await res.text();
+  assertNotChallengePage("html-post", res.status, html);
+  return parseDdgHtml(html, limit);
+}
+
+function parseDdgHtml(html: string, limit: number): SearchResult[] {
   const results: SearchResult[] = [];
-  const linkRe = /<a[^>]+class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
-  const snippetRe = /<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
+  const linkRe = /<a[^>]+class="[^"]*\bresult__a\b[^"]*"[^>]*>([\s\S]*?)<\/a>/g;
+  const snippetRe = /<(?:a|div|span)[^>]+class="[^"]*\bresult__snippet\b[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div|span)>/g;
   const snippets: string[] = [];
   let s: RegExpExecArray | null;
   while ((s = snippetRe.exec(html))) snippets.push(stripTags(s[1]));
   let m: RegExpExecArray | null;
   while ((m = linkRe.exec(html)) && results.length < limit) {
-    const url = decodeDdgHref(m[1]);
+    const hrefMatch = /\bhref="([^"]+)"/.exec(m[0]);
+    const url = hrefMatch ? decodeDdgHref(hrefMatch[1]) : null;
     if (!url) continue;
     results.push({
-      title: stripTags(m[2]),
+      title: stripTags(m[1]),
       url,
       description: snippets[results.length] ?? "",
     });
   }
-  if (!results.length) return [];
   return results;
 }
 
@@ -296,6 +385,7 @@ async function liteSearch(query: string, limit: number): Promise<SearchResult[]>
   });
   if (!res.ok) throw new EndpointStatusError("lite", res.status);
   const html = await res.text();
+  assertNotChallengePage("lite", res.status, html);
 
   const results: SearchResult[] = [];
   const linkRe = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
@@ -317,55 +407,6 @@ async function liteSearch(query: string, limit: number): Promise<SearchResult[]>
   }
   if (!results.length) return [];
   return results;
-}
-
-async function bingSearch(query: string, limit: number): Promise<SearchResult[]> {
-  const res = await fetch(`https://www.bing.com/search?q=${encodeURIComponent(query)}&count=${Math.min(20, limit)}`, {
-    headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-      "Accept-Language": "en-US,en;q=0.9",
-    },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new EndpointStatusError("bing", res.status);
-  const html = await res.text();
-  const results: SearchResult[] = [];
-  const blockRe = /<li[^>]+class="[^"]*\bb_algo\b[^"]*"[^>]*>([\s\S]*?)<\/li>/g;
-  let b: RegExpExecArray | null;
-  while ((b = blockRe.exec(html)) && results.length < limit) {
-    const block = b[1];
-    const linkMatch = /<h2[^>]*>[\s\S]*?<a[^>]+href="(https?:\/\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(block);
-    if (!linkMatch) continue;
-    const snipMatch = /<div[^>]+class="[^"]*\bb_caption\b[^"]*"[^>]*>[\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/i.exec(block)
-      ?? /<p[^>]*>([\s\S]*?)<\/p>/i.exec(block);
-    results.push({
-      title: stripTags(linkMatch[2]),
-      url: linkMatch[1],
-      description: stripTags(snipMatch?.[1] ?? ""),
-    });
-  }
-  return results;
-}
-
-async function wikipediaSearch(query: string, limit: number): Promise<SearchResult[]> {
-  const url = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&utf8=1&srlimit=${Math.min(10, limit)}`;
-  const res = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": "JARVIS-OS/1.0" },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new EndpointStatusError("wikipedia", res.status);
-  const data = (await res.json()) as {
-    query?: { search?: Array<{ title?: string; snippet?: string }> };
-  };
-  return (data.query?.search ?? []).slice(0, limit).map((item) => {
-    const title = item.title ?? "";
-    return {
-      title,
-      url: `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`,
-      description: stripTags(item.snippet ?? ""),
-    };
-  });
 }
 
 async function ddgInstantSearch(query: string, limit: number): Promise<SearchResult[]> {

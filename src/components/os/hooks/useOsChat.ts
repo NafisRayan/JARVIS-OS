@@ -8,7 +8,7 @@ import type { ChatBootstrap } from "@/lib/bootstrap";
 import { firstText, groupSessions, isImagePart, mergeHistory, type ChatSession } from "@/lib/chat-sessions";
 import { useVoiceOut } from "@/hooks/useVoiceOut";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
-import { parityChatOptions, persistTranscript, setChatContext } from "@/components/chat/parity/chat-store";
+import { parityChatOptions, persistTranscript, setChatContext, setChatKnownIds } from "@/components/chat/parity/chat-store";
 import { stampApprovals, useSendQueue, useShortcuts, useVersions, type Attachment } from "@/components/chat/parity/ChatExtras";
 
 async function fetchFollowups(reply: string): Promise<string[]> {
@@ -118,12 +118,6 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-time mount hydration
   }, []);
 
-  // Transcript-clear with a short undo window (matches /basic's New chat).
-  const [cleared, setCleared] = useState<UIMessage[] | null>(null);
-  const clearTimer = useRef<number | undefined>(undefined);
-  const clearReq = useRef<Promise<unknown> | null>(null);
-  useEffect(() => () => clearTimeout(clearTimer.current), []);
-
   const resetTransient = useCallback(() => {
     followupReq.current++;
     setFollowups([]);
@@ -138,10 +132,6 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       stopSpeech();
       clearVoiceErrorRef.current();
       resetTransient();
-      // A send after a clear makes the armed undo stale — restoring would
-      // clobber this message.
-      setCleared(null);
-      clearTimeout(clearTimer.current);
       setImage(null);
       setInput("");
       const blocks = attachments.map((a) => ({ type: "text" as const, text: a.block }));
@@ -195,7 +185,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       setInput(firstText(messages[idx]));
       const kept = messages.slice(0, idx);
       setMessages(kept);
-      persistTranscript(kept);
+      persistTranscript(kept, messages.map((m) => m.id));
     },
     [messages, setMessages, streaming],
   );
@@ -203,7 +193,7 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     (id: string) => {
       const kept = messages.filter((m) => m.id !== id);
       setMessages(kept);
-      persistTranscript(kept);
+      persistTranscript(kept, messages.map((m) => m.id));
     },
     [messages, setMessages],
   );
@@ -235,45 +225,17 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   });
 
   const newSession = useCallback(() => {
-    if (messages.length) {
-      setCleared(messages);
-      clearTimeout(clearTimer.current);
-      clearTimer.current = window.setTimeout(() => setCleared(null), 6000);
-      // Server rows are wiped now, not lazily on the next send — otherwise a
-      // reload before the next send resurrects the "cleared" transcript.
-      // keepalive lets the request survive an immediate navigation. The
-      // in-flight promise is kept so the undo's PATCH can sequence after it.
-      clearReq.current = fetch("/api/chat", { method: "DELETE", keepalive: true }).catch(() => {});
-    }
+    // Starting a session never deletes anything: the previous transcript
+    // stays in the DB and in Recent; only the active view resets. Destructive
+    // clears belong to an explicit action with an undo, not to starting a
+    // session.
     setMessages([]);
     clearVoiceErrorRef.current();
     resetTransient();
-  }, [messages, setMessages, resetTransient]);
-
-  const restoreCleared = useCallback(() => {
-    clearTimeout(clearTimer.current);
-    setCleared(null);
-    if (!cleared) return;
-    setMessages(cleared);
-    // Sequence the re-persist after any in-flight DELETE — otherwise the late
-    // delete wipes the rows the undo just re-inserted.
-    const settled = clearReq.current ?? Promise.resolve();
-    clearReq.current = settled
-      .then(() =>
-        fetch("/api/chat", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ messages: cleared }),
-        }),
-      )
-      .catch(() => {});
-  }, [cleared, setMessages]);
+  }, [setMessages, resetTransient]);
 
   const openSession = useCallback(
     (s: ChatSession) => {
-      // Opening another session invalidates the armed clear-undo.
-      setCleared(null);
-      clearTimeout(clearTimer.current);
       setMessages(s.messages);
       clearVoiceErrorRef.current();
       resetTransient();
@@ -293,6 +255,12 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     },
     [messages, setMessages],
   );
+
+  // Keep the server's save reconcile scoped to ids this view holds, so a save
+  // from one open session can never delete rows belonging to other sessions.
+  useEffect(() => {
+    setChatKnownIds([...new Set(messages.map((m) => m.id))].slice(-5000));
+  }, [messages]);
 
   const sessions = useMemo(() => groupSessions(mergeHistory(history, messages)), [history, messages]);
   const activeSessionId = messages.find((m) => m.role === "user")?.id ?? null;
@@ -332,8 +300,6 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     followups,
     sessions,
     activeSessionId,
-    cleared,
-    restoreCleared,
     newSession,
     openSession,
     removeSession,

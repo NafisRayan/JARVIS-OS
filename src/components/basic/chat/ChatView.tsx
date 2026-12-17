@@ -7,7 +7,7 @@ import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 import { useDragScroll } from "@/hooks/useDragScroll";
 import { useChat } from "@ai-sdk/react";
-import { parityChatOptions, persistTranscript, setChatContext } from "@/components/chat/parity/chat-store";
+import { parityChatOptions, persistTranscript, setChatContext, setChatKnownIds } from "@/components/chat/parity/chat-store";
 import {
   AttachButtons,
   AttachmentChips,
@@ -398,6 +398,12 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
     return () => clearTimeout(t);
   }, [voiceMode, voiceStage, sttError, micPaused, streaming, phase, speaking, start]);
 
+  // Keep the server's save reconcile scoped to ids this view holds, so a save
+  // from one open session can never delete rows belonging to other sessions.
+  useEffect(() => {
+    setChatKnownIds([...new Set(messages.map((m) => m.id))].slice(-5000));
+  }, [messages]);
+
   const sessions = useMemo(() => groupSessions(mergeHistory(history, messages)), [history, messages]);
   const empty = messages.length === 0;
 
@@ -451,6 +457,15 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
       )
       .catch(() => {});
   }, [cleared, setMessages]);
+  // New session never deletes anything: the previous transcript stays in the
+  // DB and in Recent; only the active view resets. clearTranscript (the trash
+  // button) remains the explicit destructive action with its undo window.
+  const startNewSession = useCallback(() => {
+    setMessages([]);
+    setError("");
+    setFollowups([]);
+    setEditing(null);
+  }, [setMessages]);
   // The transcript and empty-state <main> share one DOM node (same element
   // position in the JSX tree), so the transcript's scroll position survives
   // the branch flip — start the empty state at the top.
@@ -563,7 +578,7 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
         railCollapsed={railCollapsed}
         onToggleRail={() => setRailCollapsed((c) => !c)}
         onNewChat={() => {
-          clearTranscript();
+          startNewSession();
           setSidebarOpen(false);
         }}
         onOpenSession={openSession}
@@ -792,7 +807,7 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
             onDelete={(id) => {
               const kept = messages.filter((x) => x.id !== id);
               setMessages(kept);
-              persistTranscript(kept);
+              persistTranscript(kept, messages.map((m) => m.id));
             }}
             onApprove={addToolApprovalResponse}
             onDismissError={() => {

@@ -52,6 +52,17 @@ export function useChatContext(): ChatContext {
   );
 }
 
+/** Message ids the active chat view holds (bootstrap + live merges), synced
+ * from both UIs on every history/messages change and sent with each request
+ * so the server's save reconcile can tell "this client dropped the id"
+ * (delete) from "this client is viewing a different session" (spare). Module
+ * state like ChatContext — never persisted to localStorage. */
+let knownMessageIds: string[] = [];
+
+export function setChatKnownIds(ids: string[]) {
+  knownMessageIds = ids;
+}
+
 export function clientDevice() {
   if (typeof navigator === "undefined") return undefined;
   return {
@@ -67,18 +78,20 @@ export function parityChatOptions() {
   return {
     transport: new DefaultChatTransport({
       api: "/api/chat",
-      body: () => ({ ...getChatContext(), clientDevice: clientDevice() }),
+      body: () => ({ ...getChatContext(), clientDevice: clientDevice(), knownIds: knownMessageIds }),
     }),
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
   };
 }
 
 /** Persist a locally edited transcript (delete / edit-truncate) so it
- * survives a reload — the server otherwise only saves at stream end. */
-export function persistTranscript(messages: unknown[]) {
+ * survives a reload — the server otherwise only saves at stream end.
+ * `knownIds` scopes the server's reconcile to the ids the view held before
+ * the edit, so dropped ids are cleaned up but other sessions' rows survive. */
+export function persistTranscript(messages: unknown[], knownIds?: string[]) {
   void fetch("/api/chat", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ messages, ...(knownIds ? { knownIds } : {}) }),
   }).catch(() => {});
 }

@@ -44,10 +44,15 @@ const chatBodySchema = z.object({
       online: z.boolean().optional(),
     })
     .optional(),
+  // Ids the client's view holds across bootstrap + live merges. Bounds the
+  // transcript reconcile so a save from one open session can never delete
+  // rows belonging to sessions the client isn't viewing.
+  knownIds: z.array(z.string()).max(5000).optional(),
 });
 
 const saveBodySchema = z.object({
   messages: z.array(messageSchema),
+  knownIds: z.array(z.string()).max(5000).optional(),
 });
 
 export async function POST(request: Request) {
@@ -218,7 +223,7 @@ export async function POST(request: Request) {
       // does not freeze the function before DB writes commit (QA-09).
       const persist = async () => {
         if (lastClearEpoch() === startEpoch) {
-          await saveChat(updated).catch((err: unknown) =>
+          await saveChat(updated, body.knownIds).catch((err: unknown) =>
             console.error("[chat] transcript save failed:", err),
           );
         }
@@ -262,6 +267,6 @@ export async function PATCH(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: "messages (array of {role, parts}) is required" }, { status: 400 });
   }
-  await saveChat(parsed.data.messages as UIMessage[]);
+  await saveChat(parsed.data.messages as UIMessage[], parsed.data.knownIds);
   return Response.json({ ok: true });
 }

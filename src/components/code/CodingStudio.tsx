@@ -22,6 +22,9 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import type { Kit } from "@/components/chat/parity/kit";
+import * as osKit from "@/components/os/settings/fields";
+import * as basicKit from "@/components/basic/settings/fields";
 import type {
   CodingApprovalMode,
   CodingRuntime,
@@ -87,6 +90,7 @@ export default function CodingStudio({
   backHref?: string;
 }) {
   const isOs = theme === "os";
+  const kit: Kit = isOs ? osKit : basicKit;
 
   const [status, setStatus] = useState<EngineStatus | null>(null);
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
@@ -496,13 +500,7 @@ export default function CodingStudio({
   // Theme tokens aligned with OS (/os) and Basic (/basic) design systems
   const shellBg = isOs ? "bg-os-bg text-os-bright font-os-sans" : "bg-background text-foreground";
   const railBg = isOs ? "bg-os-bg border-os-hairline" : "bg-surface border-border";
-  const fieldBg = isOs
-    ? "bg-os-field border-os-hairline text-os-bright focus:border-os-bright"
-    : "bg-input border-border text-foreground focus:border-accent";
   const mutedText = isOs ? "text-os-grey-2" : "text-muted";
-  const primaryBtn = isOs
-    ? "bg-os-bright text-os-ink font-os-mono font-semibold tracking-[0.06em] hover:opacity-90"
-    : "bg-accent-deep text-on-brand hover:bg-accent";
   const subtleBtn = isOs
     ? "border border-os-hairline text-os-soft font-os-mono tracking-[0.06em] hover:border-os-bright hover:text-os-bright"
     : "border border-border text-foreground hover:bg-surface-hover";
@@ -517,64 +515,55 @@ export default function CodingStudio({
   const renderWorkspaceList = () => (
     <div className="flex h-full min-h-0 flex-col">
       <div className={cn("border-b px-3.5 py-3", isOs ? "border-os-hairline" : "border-border")}>
-        <button
-          type="button"
+        <kit.Pill
+          variant={isOs ? "secondary" : "primary"}
           onClick={() => setCreating((v) => !v)}
-          className={cn(
-            "flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs transition",
-            isOs
-              ? "border border-os-hairline font-os-mono tracking-[0.08em] text-os-bright hover:border-os-bright"
-              : primaryBtn,
-          )}
+          className="w-full"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>{isOs ? "NEW WORKSPACE" : "New workspace"}</span>
-        </button>
+        </kit.Pill>
       </div>
 
       {creating && (
         <form onSubmit={handleCreateWorkspace} className={cn("space-y-2 border-b p-3", isOs ? "border-os-hairline" : "border-border")}>
-          <input
+          <kit.TextInput
             type="text"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Workspace name (e.g. SaaS App)"
             maxLength={80}
             required
-            className={cn("w-full rounded-lg border px-2.5 py-2 text-xs outline-none", fieldBg)}
+            className="px-3 py-2 text-xs sm:text-xs"
           />
           <div className="grid grid-cols-2 gap-2">
-            <select
+            <kit.Select
               value={newRuntime}
               onChange={(e) => setNewRuntime(e.target.value as CodingRuntime)}
               aria-label="Runtime"
-              className={cn("rounded-lg border px-2 py-1.5 text-xs outline-none", fieldBg)}
+              className="px-2.5 py-1.5 text-xs sm:text-xs"
             >
               <option value="node24">Node 24</option>
               <option value="node22">Node 22</option>
               <option value="python3.13">Python 3.13</option>
-            </select>
-            <input
+            </kit.Select>
+            <kit.TextInput
               type="number"
               value={newPort}
               onChange={(e) => setNewPort(Number(e.target.value) || 3000)}
               min={1024}
               max={65535}
               aria-label="Preview port"
-              className={cn("rounded-lg border px-2 py-1.5 text-xs outline-none", fieldBg)}
+              className="px-2.5 py-1.5 text-xs sm:text-xs"
             />
           </div>
           <div className="flex gap-2">
-            <button type="submit" className={cn("flex-1 rounded-lg px-3 py-1.5 text-xs font-medium", primaryBtn)}>
+            <kit.Pill type="submit" variant="primary" className="min-h-8 flex-1 py-1.5">
               Create
-            </button>
-            <button
-              type="button"
-              onClick={() => setCreating(false)}
-              className={cn("rounded-lg px-2.5 py-1.5 text-xs", subtleBtn)}
-            >
+            </kit.Pill>
+            <kit.Pill variant="secondary" onClick={() => setCreating(false)} className="min-h-8 py-1.5">
               Cancel
-            </button>
+            </kit.Pill>
           </div>
         </form>
       )}
@@ -684,22 +673,23 @@ export default function CodingStudio({
             className={cn("flex items-center gap-2 border-t p-2.5", isOs ? "border-os-hairline" : "border-border")}
           >
             <span className="font-mono text-xs text-emerald-400">$</span>
-            <input
+            <kit.TextInput
               type="text"
               value={cmdInput}
               onChange={(e) => setCmdInput(e.target.value)}
               disabled={!selectedId || runningCmd}
               placeholder="Run command in sandbox (e.g. npm test)..."
-              className={cn("min-w-0 flex-1 rounded-lg border px-2.5 py-2 font-mono text-xs outline-none", fieldBg)}
+              className="min-w-0 flex-1 py-2 font-mono text-xs sm:text-xs"
             />
-            <button
+            <kit.Pill
               type="submit"
+              variant="primary"
               disabled={!selectedId || runningCmd || !cmdInput.trim()}
-              className={cn("inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium disabled:opacity-40", primaryBtn)}
+              className="min-h-9 px-3.5"
             >
               <Play className="h-3.5 w-3.5" />
               Run
-            </button>
+            </kit.Pill>
           </form>
         </div>
       );
@@ -710,15 +700,10 @@ export default function CodingStudio({
         <div className="flex h-full min-h-0 flex-col">
           <div className={cn("flex items-center justify-between border-b px-3 py-2", isOs ? "border-os-hairline" : "border-border")}>
             <span className="text-xs font-medium">Sandbox Files</span>
-            <button
-              type="button"
-              onClick={handleRefreshFiles}
-              disabled={!selectedId || loadingFiles}
-              className={cn("inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs", subtleBtn)}
-            >
+            <kit.Pill variant="secondary" onClick={handleRefreshFiles} disabled={!selectedId || loadingFiles} className="min-h-8 px-3 py-1">
               <RefreshCw className={cn("h-3 w-3", loadingFiles && "animate-spin")} />
               Refresh
-            </button>
+            </kit.Pill>
           </div>
           <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[200px_1fr]">
             <div className={cn("overflow-y-auto border-b p-2 space-y-0.5 md:border-r md:border-b-0 os-scrollbar", isOs ? "border-os-hairline" : "border-border")}>
@@ -767,15 +752,10 @@ export default function CodingStudio({
         <div className="flex h-full min-h-0 flex-col">
           <div className={cn("flex items-center justify-between border-b px-3 py-2", isOs ? "border-os-hairline" : "border-border")}>
             <span className="text-xs font-medium">Git Changes &amp; Diff</span>
-            <button
-              type="button"
-              onClick={handleRefreshDiff}
-              disabled={!selectedId || loadingDiff}
-              className={cn("inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs", subtleBtn)}
-            >
+            <kit.Pill variant="secondary" onClick={handleRefreshDiff} disabled={!selectedId || loadingDiff} className="min-h-8 px-3 py-1">
               <RefreshCw className={cn("h-3 w-3", loadingDiff && "animate-spin")} />
               Refresh
-            </button>
+            </kit.Pill>
           </div>
           <div className="flex-1 overflow-auto p-3 font-mono text-[11px] os-scrollbar">
             {!diffData ? (
@@ -820,42 +800,37 @@ export default function CodingStudio({
           <label className={cn("text-xs", mutedText)} htmlFor="preview-port">
             Port
           </label>
-          <input
+          <kit.TextInput
             id="preview-port"
             type="number"
             value={previewPortInput}
             onChange={(e) => setPreviewPortInput(e.target.value)}
             min={1024}
             max={65535}
-            className={cn("w-20 rounded-lg border px-2 py-1 text-xs outline-none", fieldBg)}
+            className="!w-20 !py-1.5 px-2.5 text-xs sm:text-xs"
           />
-          <button
-            type="button"
-            onClick={handleRefreshPreview}
-            disabled={!selectedId}
-            className={cn("rounded-lg px-2.5 py-1 text-xs font-medium", primaryBtn)}
-          >
+          <kit.Pill variant="primary" onClick={handleRefreshPreview} disabled={!selectedId} className="min-h-8 px-3 py-1">
             Resolve URL
-          </button>
+          </kit.Pill>
           {previewUrl && (
             <>
-              <button
-                type="button"
+              <kit.Pill
+                variant="secondary"
                 onClick={() => {
                   void navigator.clipboard.writeText(previewUrl);
                   setCopiedUrl(true);
                   setTimeout(() => setCopiedUrl(false), 1500);
                 }}
-                className={cn("inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs", subtleBtn)}
+                className="min-h-8 px-3 py-1"
               >
                 {copiedUrl ? <Check className="h-3 w-3 text-emerald-400" /> : null}
                 {copiedUrl ? "Copied" : "Copy URL"}
-              </button>
+              </kit.Pill>
               <a
                 href={previewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={cn("inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs", subtleBtn)}
+                className={cn("inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs", subtleBtn)}
               >
                 Open
                 <ExternalLink className="h-3 w-3" />
@@ -897,14 +872,9 @@ export default function CodingStudio({
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Open workspaces"
-            className={cn("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full lg:hidden", subtleBtn)}
-          >
+          <kit.IconPill label="Open workspaces" onClick={() => setDrawerOpen(true)} className="size-9 lg:hidden">
             <Menu className="h-4 w-4" />
-          </button>
+          </kit.IconPill>
           {backHref && (
             <Link
               href={backHref}
@@ -929,40 +899,40 @@ export default function CodingStudio({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <div className="flex items-center gap-1" title="Safe: auto-approves edits & routine commands, denies destructive commands · Auto: allow all · Strict: approve edits & bash">
-            <Shield className={cn("hidden h-3.5 w-3.5 sm:block", mutedText)} />
-            <select
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2">
+          <div className="flex items-center gap-1.5" title="Safe: auto-approves edits & routine commands, denies destructive commands · Auto: allow all · Strict: approve edits & bash">
+            <Shield className={cn("hidden h-3.5 w-3.5 shrink-0 sm:block", mutedText)} />
+            <kit.Select
               value={approvalMode}
               onChange={(e) => setApprovalMode(e.target.value as CodingApprovalMode)}
               aria-label="Approval mode"
-              className={cn("h-8 rounded-full border px-2.5 text-xs outline-none", fieldBg)}
+              className="!h-9 !w-auto !py-1.5 rounded-full px-3.5 text-xs sm:text-xs"
             >
               <option value="safe">Safe (deny destructive)</option>
               <option value="auto">Auto</option>
               <option value="strict">Strict (ask edits/bash)</option>
-            </select>
+            </kit.Select>
           </div>
-          <select
+          <kit.Select
             value={thinkingLevel}
             onChange={(e) => setThinkingLevel(e.target.value as CodingThinkingLevel)}
             aria-label="Thinking effort"
-            className={cn("h-8 rounded-full border px-2.5 text-xs outline-none", fieldBg)}
+            className="!h-9 !w-auto !py-1.5 rounded-full px-3.5 text-xs sm:text-xs"
           >
             <option value="low">Low</option>
             <option value="medium">Medium</option>
             <option value="high">High</option>
-          </select>
+          </kit.Select>
           {selectedWorkspace && (
-            <button
-              type="button"
+            <kit.Pill
+              variant="secondary"
               onClick={handleStopSandbox}
               title="Stop & snapshot sandbox"
-              className={cn("inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs", subtleBtn)}
+              className="min-h-9 px-3.5 py-1.5"
             >
               <Square className="h-3 w-3" />
               <span className="hidden sm:inline">Snapshot</span>
-            </button>
+            </kit.Pill>
           )}
         </div>
       </header>
@@ -999,35 +969,24 @@ export default function CodingStudio({
       {/* Mobile Pane Switcher (< lg) */}
       <div
         className={cn(
-          "flex shrink-0 items-center gap-1 overflow-x-auto border-b px-2 py-1.5 lg:hidden",
+          "flex shrink-0 items-center overflow-x-auto border-b px-2 py-1.5 lg:hidden",
           isOs ? "border-os-hairline" : "border-border",
         )}
       >
-        {(
-          [
+        <kit.SegmentedTabs
+          items={[
             { id: "chat", label: "Agent", icon: Code2 },
             { id: "terminal", label: "Terminal", icon: Terminal },
             { id: "files", label: "Files", icon: FolderOpen },
             { id: "diff", label: "Diff", icon: GitCompare },
             { id: "preview", label: "Preview", icon: ExternalLink },
-          ] as const
-        ).map(({ id, label, icon: TabIcon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => {
-              setMobilePane(id);
-              if (id !== "chat") setInspectorTab(id);
-            }}
-            className={cn(
-              "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition",
-              mobilePane === id ? primaryBtn : subtleBtn,
-            )}
-          >
-            <TabIcon className="h-3.5 w-3.5" />
-            {label}
-          </button>
-        ))}
+          ]}
+          active={mobilePane}
+          onSelect={(id) => {
+            setMobilePane(id);
+            if (id !== "chat") setInspectorTab(id);
+          }}
+        />
       </div>
 
       {/* Main Responsive Body */}
@@ -1103,7 +1062,7 @@ export default function CodingStudio({
                       m.role === "user"
                         ? isOs
                           ? "rounded-[20px] bg-os-tag px-4 py-2.5 text-os-bright"
-                          : cn("rounded-2xl px-3.5 py-2.5", primaryBtn)
+                          : "rounded-2xl grad-brand-deep px-3.5 py-2.5 text-on-brand"
                         : isOs
                           ? "py-1 text-os-bright"
                           : "rounded-2xl border border-border bg-surface px-3.5 py-2.5 text-foreground",
@@ -1177,7 +1136,7 @@ export default function CodingStudio({
             className={cn("shrink-0 border-t p-2.5 sm:p-3", isOs ? "border-os-hairline" : "border-border")}
           >
             <div className="flex items-end gap-2">
-              <textarea
+              <kit.TextArea
                 rows={1}
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
@@ -1188,32 +1147,22 @@ export default function CodingStudio({
                   }
                 }}
                 placeholder="Ask Pi to build a feature, install packages, run tests, or fix errors..."
-                className={cn(
-                  "min-h-[44px] max-h-36 min-w-0 flex-1 resize-none rounded-2xl border px-3.5 py-2.5 text-sm outline-none",
-                  fieldBg,
-                )}
+                className="min-h-[44px] max-h-36 min-w-0 flex-1 resize-none rounded-2xl px-3.5 py-2.5 text-sm sm:text-sm"
               />
               {streaming ? (
                 <button
                   type="button"
                   onClick={() => abortRef.current?.abort()}
-                  className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-red-500 px-3.5 text-xs font-medium text-white hover:bg-red-600"
+                  className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-red-500 px-4 text-xs font-medium text-white hover:bg-red-600"
                 >
                   <Square className="h-3.5 w-3.5" />
                   Stop
                 </button>
               ) : (
-                <button
-                  type="submit"
-                  disabled={!prompt.trim()}
-                  className={cn(
-                    "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-medium disabled:opacity-40",
-                    primaryBtn,
-                  )}
-                >
+                <kit.Pill type="submit" variant="primary" disabled={!prompt.trim()} className="min-h-11 px-4">
                   <Send className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Run</span>
-                </button>
+                </kit.Pill>
               )}
             </div>
           </form>
@@ -1228,36 +1177,16 @@ export default function CodingStudio({
           )}
         >
           <div className={cn("hidden shrink-0 items-center border-b px-3 py-2 lg:flex", isOs ? "border-os-hairline" : "border-border")}>
-            <div className={cn("inline-flex items-center gap-1 rounded-full p-1", isOs ? "bg-os-pill" : "bg-surface")}>
-            {(
-              [
+            <kit.SegmentedTabs
+              items={[
                 { id: "terminal", label: "Terminal", icon: Terminal },
                 { id: "files", label: "Files", icon: FolderOpen },
                 { id: "diff", label: "Diff", icon: GitCompare },
                 { id: "preview", label: "Preview", icon: ExternalLink },
-              ] as const
-            ).map(({ id, label, icon: TabIcon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setInspectorTab(id)}
-                className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs transition",
-                  isOs && "font-os-mono text-[11px] tracking-[0.06em]",
-                  inspectorTab === id
-                    ? isOs
-                      ? "bg-os-bright font-semibold text-os-ink"
-                      : primaryBtn
-                    : isOs
-                      ? "text-os-soft hover:text-os-bright"
-                      : subtleBtn,
-                )}
-              >
-                <TabIcon className="h-3.5 w-3.5" />
-                {label}
-              </button>
-            ))}
-            </div>
+              ]}
+              active={inspectorTab}
+              onSelect={setInspectorTab}
+            />
           </div>
           <div className="min-h-0 flex-1 overflow-hidden">
             {renderInspector(mobilePane === "chat" ? inspectorTab : mobilePane)}
