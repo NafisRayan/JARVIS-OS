@@ -679,6 +679,13 @@ async function* runTurnDrive(options: TurnDrive): AsyncGenerator<CodingStreamEve
     yield { type: "error", message: "A turn is already streaming in this workspace. Wait for it to finish first." };
     return;
   }
+  // A suspended strict-mode turn owns the session: a new prompt would queue
+  // behind unresolved gates and never run. The UI keeps the decision cards
+  // until the user resolves them, then prompts flow again.
+  if (!resume && workspace.status === "waiting-approval") {
+    yield { type: "error", message: "This workspace has pending approvals. Approve or deny the cards above before sending a new prompt." };
+    return;
+  }
   activeTurns.add(workspace.id);
   try {
     yield* runTurnDriveInner(options, workspace);

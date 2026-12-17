@@ -25,18 +25,22 @@ type SandboxSession = Experimental_SandboxSession;
 
 const MAX_RUN_OUTPUT_BYTES = 8 * 1024 * 1024;
 
-/** Windows lacks a POSIX shell at `cmd /c`; Git Bash is the common substitute.
- * Detect once per process and reuse. */
-let cachedWinShell: "bash" | "cmd" | null = null;
-async function resolveWindowsShell(): Promise<"bash" | "cmd"> {
-  if (cachedWinShell) return cachedWinShell;
-  const probe = nodeSpawn("bash", ["-lc", "echo ok"], { shell: false, windowsHide: true });
-  const found = await new Promise<boolean>((resolve) => {
-    probe.once("error", () => resolve(false));
-    probe.once("exit", (code) => resolve(code === 0));
-  });
-  cachedWinShell = found ? "bash" : "cmd";
-  return cachedWinShell;
+/** Windows lacks a POSIX shell at `cmd /c`. Pi's tools emit POSIX commands,
+ * so route them through Git Bash when present. Bare `bash` on Windows
+ * resolves to the WSL launcher (different filesystem, often unconfigured) —
+ * probe known Git Bash install paths and `JARVIS_BASH_PATH` instead. */
+let cachedWinBashPath: string | null | undefined;
+async function resolveWindowsBash(): Promise<string | null> {
+  if (cachedWinBashPath !== undefined) return cachedWinBashPath;
+  const override = process.env.JARVIS_BASH_PATH;
+  const candidates = [
+    ...(override ? [override] : []),
+    "C:\\Program Files\\Git\\bin\\bash.exe",
+    "C:\\Program Files (x86)\\Git\\bin\\bash.exe",
+    "C:\\Program Files\\Git\\usr\\bin\\bash.exe",
+  ];
+  cachedWinBashPath = candidates.find((p) => existsSync(p)) ?? null;
+  return cachedWinBashPath;
 }
 
 export class LocalHostSandboxSession implements SandboxSession {
@@ -44,6 +48,7 @@ export class LocalHostSandboxSession implements SandboxSession {
   readonly defaultWorkingDirectory: string;
   readonly description: string;
   private readonly root: string;
+  private readonly rootPosix: string;
 
   /** Overload surface mirrors the harness SandboxSession contract so the
    * adapter's call sites type-check against either substrate. */
@@ -56,7 +61,11 @@ export class LocalHostSandboxSession implements SandboxSession {
   constructor(root: string, id: string) {
     this.root = path.resolve(root);
     this.id = id;
-    this.defaultWorkingDirectory = this.root;
+    // Pi resolves tool paths POSIX-style against this directory. A native
+    // Windows path ("C:\\...") is not a valid POSIX cwd — report msys form
+    // ("/c/...") and translate it back on every path that enters the session.
+    this.rootPosix = toPosixPath(this.root);
+    this.defaultWorkingDirectory = process.platform === "win32" ? this.rootPosix : this.root;
     this.description =
       `Local host workspace at ${this.root} on ${process.platform}. ` +
       "Commands run directly on the host machine with the app process's user.";
@@ -67,11 +76,31 @@ export class LocalHostSandboxSession implements SandboxSession {
     this.spawn = spawnUnion as typeof this.spawn;
   }
 
-  /** Absolute path clamped inside the workspace root. */
+  /** Native absolute path clamped inside the workspace root. Accepts native
+   * absolute, msys ("/c/..."), and relative paths; anything that would land
+   * outside the root throws.
+   *
+   * On Windows pi joins tool paths with node's win32 path (backslashes),
+   * while the harness resolves them onto the msys workDir — producing mixed
+   * strings like "/c/.../pi-x/C:\\Users\\...\\file.txt". When a drive path is
+   * embedded, restart resolution from that drive: it is the path pi meant. */
   private resolve(relPath: string): string {
-    const abs = path.resolve(this.root, relPath);
-    if (abs !== this.root && !abs.startsWith(this.root + path.sep)) {
-      console.error("[host-sandbox] resolve-THROW", JSON.stringify({ in: relPath, root: this.root, abs }));
+    let candidate = relPath;
+    const msys = /^\/([a-z])(?:\/(.*))?$/i.exec(candidate);
+    if (msys) {
+      const drive = `${msys[1].toUpperCase()}:`;
+      candidate = msys[2] ? path.posix.join(drive, msys[2]) : drive;
+    }
+    // The LAST drive reference wins: the msys-converted prefix contributes
+    // its own "C:", while the embedded pi-joined path carries the real one.
+    let lastDrive: RegExpExecArray | null = null;
+    for (const m of candidate.matchAll(/([A-Za-z]):[\\/]/g)) lastDrive = m;
+    if (lastDrive && lastDrive.index > 0) {
+      candidate = candidate.slice(lastDrive.index);
+    }
+    const abs = path.resolve(this.root, candidate);
+    const rootAbs = path.resolve(this.root);
+    if (abs !== rootAbs && !abs.startsWith(rootAbs + path.sep)) {
       throw new Error(`Path escapes the workspace root: ${relPath}`);
     }
     return abs;
@@ -113,7 +142,6 @@ export class LocalHostSandboxSession implements SandboxSession {
   }
 
   async readTextFile(options: { path: string; encoding?: string; startLine?: number; endLine?: number }) {
-    console.error("[host-sandbox] readTextFile", JSON.stringify(options));
     const abs = this.resolve(options.path);
     try {
       let text = await fs.readFile(abs, (options.encoding as BufferEncoding | undefined) ?? "utf-8");
@@ -143,7 +171,6 @@ export class LocalHostSandboxSession implements SandboxSession {
   }
 
   async writeBinaryFile(options: { path: string; content: Uint8Array }) {
-    console.error("[host-sandbox] writeBinaryFile", JSON.stringify({ in: options.path }));
     const abs = this.resolve(options.path);
     await fs.mkdir(path.dirname(abs), { recursive: true });
     await fs.writeFile(abs, options.content);
@@ -151,14 +178,11 @@ export class LocalHostSandboxSession implements SandboxSession {
 
   async writeTextFile(options: { path: string; content: string; encoding?: string }) {
     const abs = this.resolve(options.path);
-    console.error("[host-sandbox] writeTextFile", JSON.stringify({ in: options.path, abs, cwd: process.cwd() }));
     await fs.mkdir(path.dirname(abs), { recursive: true });
     await fs.writeFile(abs, options.content, (options.encoding as BufferEncoding | undefined) ?? "utf-8");
-    console.error("[host-sandbox] writeTextFile OK", abs);
   }
 
   async stat(options: { path: string }) {
-    console.error("[host-sandbox] stat", JSON.stringify(options));
     const abs = this.resolve(options.path);
     try {
       const s = await fs.stat(abs);
@@ -173,7 +197,6 @@ export class LocalHostSandboxSession implements SandboxSession {
   }
 
   async listDirectory(options: { path: string }) {
-    console.error("[host-sandbox] listDirectory", JSON.stringify(options));
     const abs = this.resolve(options.path);
     try {
       const entries = await fs.readdir(abs, { withFileTypes: true });
@@ -224,10 +247,17 @@ export class LocalHostSandboxSession implements SandboxSession {
     const env = { ...process.env, ...options.env };
 
     let child: ChildProcess;
-    if (process.platform === "win32" && (await resolveWindowsShell()) === "bash") {
-      child = nodeSpawn("bash", ["-lc", options.command], { cwd, env, windowsHide: true });
+    if (process.platform === "win32") {
+      const bashPath = await resolveWindowsBash();
+      if (bashPath) {
+        // Git Bash speaks msys paths ("/c/...") — the same form the session
+        // reports as its default working directory, so commands stay coherent.
+        child = nodeSpawn(bashPath, ["-lc", options.command], { cwd, env, windowsHide: true });
+      } else {
+        child = nodeSpawn(options.command, { cwd, env, shell: true, windowsHide: true });
+      }
     } else {
-      child = nodeSpawn(options.command, { cwd, env, shell: true, windowsHide: true });
+      child = nodeSpawn(options.command, { cwd, env, shell: false, windowsHide: true });
     }
 
     const abort = () => void child.kill();
@@ -282,6 +312,14 @@ export class LocalHostSandboxSession implements SandboxSession {
     ]);
     return { exitCode: result.exitCode, stdout, stderr };
   }
+}
+
+/** "C:\\Users\\x" → "/c/Users/x" — the form Pi's POSIX path logic accepts. */
+function toPosixPath(absPath: string): string {
+  if (process.platform !== "win32") return absPath.replace(/\\/g, "/");
+  const norm = absPath.replace(/\\/g, "/");
+  const m = /^([A-Za-z]):(\/.*)$/.exec(norm);
+  return m ? `/${m[1].toLowerCase()}${m[2]}` : norm;
 }
 
 function concatChunks(chunks: Uint8Array[]): Uint8Array {
