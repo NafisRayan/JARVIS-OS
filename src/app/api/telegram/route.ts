@@ -12,6 +12,8 @@ type TelegramHistoryEntry = { role: "user" | "assistant"; content: string };
 
 /** Load this chat's saved conversation history (last 12 turns).
  * Degrades to no history when the table is missing (pre drizzle-kit push). */
+export const maxDuration = 60;
+
 async function loadTelegramHistory(chatId: string): Promise<TelegramHistoryEntry[]> {
   try {
     const [session] = await db

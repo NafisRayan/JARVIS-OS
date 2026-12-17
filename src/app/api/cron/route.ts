@@ -6,6 +6,8 @@ import { runDueTasks } from "@/lib/scheduler";
 import { runDueReminders } from "@/lib/reminders";
 import { runEnabledRules } from "@/lib/automations";
 
+export const maxDuration = 60;
+
 async function handle(request: Request) {
   await connection(); // request-time: external cron must never hit a prerender
   // Auth lives in this route (not src/proxy.ts) so external cron services can

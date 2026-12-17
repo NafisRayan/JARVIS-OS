@@ -1,3 +1,4 @@
+import { requireSession, unauthorized, requireOwner, ownerOnly } from "@/lib/route-auth";
 import { NextResponse, connection } from "next/server";
 import { z } from "zod";
 import { safeFetchText } from "@/lib/safe-fetch";
@@ -6,6 +7,8 @@ import { getActiveProvider, getProvider, setActiveModel } from "@/lib/providers"
 
 /** Sets the model of the active provider (profile, or legacy settings). */
 export async function PATCH(request: Request) {
+  if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   const parsed = z.object({ model: z.string().trim().min(1).max(512) }).safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "model is required" }, { status: 400 });
@@ -17,6 +20,7 @@ export async function PATCH(request: Request) {
 /** Lists models of the active provider. */
 export async function GET() {
   await connection();
+  if (!(await requireSession())) return unauthorized();
   const p = await getActiveProvider();
   return listModels(p.baseUrl, p.apiKey, p.kind === "ollama");
 }
@@ -27,6 +31,7 @@ export async function GET() {
  * legacy form (no `kind`), none for a new profile draft. The stored key is
  * only reused for the stored base URL: never sent to a different host. */
 export async function POST(request: Request) {
+  if (!(await requireSession())) return unauthorized();
   const parsed = z
     .object({
       baseUrl: z.string().trim().max(2048).optional(),

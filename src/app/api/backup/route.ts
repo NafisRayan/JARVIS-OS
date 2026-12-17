@@ -1,19 +1,13 @@
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
-import { cookies } from "next/headers";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
 import { exportBackup, importBackup, type Backup } from "@/lib/backup";
-
-async function requireSession(): Promise<boolean> {
-  return isValidSession((await cookies()).get(SESSION_COOKIE)?.value);
-}
+import { ownerOnly, requireOwner, requireSession, unauthorized } from "@/lib/route-auth";
 
 /** GET /api/backup — download the full user-data backup as JSON. */
 export async function GET() {
   await connection();
-  if (!(await requireSession())) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   const backup = await exportBackup();
   const date = new Date().toISOString().slice(0, 10);
   return new Response(JSON.stringify(backup, null, 2), {
@@ -33,15 +27,14 @@ const MAX_BACKUP_BYTES = 50_000_000;
 
 /** POST /api/backup — restore user data from a previously exported backup. */
 export async function POST(request: Request) {
-  if (!(await requireSession())) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   // Reject oversized bodies before buffering them into memory.
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BACKUP_BYTES) {
     return NextResponse.json({ error: "backup file too large" }, { status: 413 });
   }
   const raw = await request.text();
-  if (raw.length > MAX_BACKUP_BYTES) {
+  if (Buffer.byteLength(raw, "utf8") > MAX_BACKUP_BYTES) {
     return NextResponse.json({ error: "backup file too large" }, { status: 413 });
   }
   let backup: Backup;
@@ -56,6 +49,14 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const { counts } = await importBackup(backup);
-  return NextResponse.json({ restored: counts });
+  try {
+    const { counts } = await importBackup(backup);
+    return NextResponse.json({ restored: counts });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "invalid backup payload";
+    if (message.startsWith("backup.")) {
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+    throw err;
+  }
 }

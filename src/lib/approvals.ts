@@ -12,13 +12,24 @@ type ApprovalPart = { type: string; state?: string; approval?: { id: string; app
 export function expireStaleApprovals(messages: UIMessage[], now = Date.now()): UIMessage[] {
   return messages.map((m) => {
     if (m.role !== "assistant") return m;
-    const createdAt = Number((m.metadata as { createdAt?: number } | undefined)?.createdAt ?? 0);
-    if (!createdAt || now - createdAt <= APPROVAL_TTL_MS) return m;
+    const createdAt = Number((m.metadata as { createdAt?: number } | undefined)?.createdAt ?? NaN);
+    const missingOrInvalid = !Number.isFinite(createdAt) || createdAt <= 0 || createdAt - now > 60_000;
+    const expired = missingOrInvalid || now - createdAt > APPROVAL_TTL_MS;
+    if (!expired) return m;
     let changed = false;
     const parts = (m.parts as unknown as ApprovalPart[]).map((p) => {
       if (p.state === "approval-responded" && p.approval?.approved === true) {
         changed = true;
-        return { ...p, approval: { ...p.approval, approved: false, reason: "Approval expired (older than 30 minutes)." } };
+        return {
+          ...p,
+          approval: {
+            ...p.approval,
+            approved: false,
+            reason: missingOrInvalid
+              ? "Approval rejected (missing or invalid timestamp)."
+              : "Approval expired (older than 30 minutes).",
+          },
+        };
       }
       return p;
     });

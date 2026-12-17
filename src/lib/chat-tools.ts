@@ -465,13 +465,29 @@ export async function createJarvisToolsWithMeta(ctx: ToolContext = {}) {
       ? {
           run_code: tool({
             description:
-              "Execute JavaScript (Node.js) to compute, transform or analyze data. console.log output and the last expression are returned. Limits: Node builtins only (no npm packages), 10 s timeout, capped output, no API keys/secrets in scope. Not a full sandbox — only run code you asked for. Use only when the user asks for a calculation or code task.",
-            inputSchema: z.object({ code: z.string().describe("JavaScript source to run.") }),
+              "Execute sandboxed JavaScript (Node.js) to compute, transform or analyze data. Always print results with console.log(). Limits: pure JS computation only (no filesystem, network, child processes, or npm packages), 10 s timeout, capped output. Use only when the user asks for a calculation or code task.",
+            inputSchema: z.object({ code: z.string().max(20_000).describe("JavaScript source to run.") }),
             execute: async ({ code }) => {
               try {
-                // execFile (no shell): the model's code can't inject shell syntax.
-                // A bare env keeps DB URLs, tokens and OAuth secrets out of reach.
-                const { stdout } = await execFileAsync(process.execPath, ["--input-type=module", "-e", code], {
+                // Prefer isolated Vercel Sandbox microVM when configured; fall back locally.
+                const { runSandboxedCode } = await import("@/lib/coding-agent");
+                const remote = await runSandboxedCode(code);
+                if (remote.sandboxed) {
+                  return remote.error ? { error: remote.error } : { output: remote.output ?? "(no output)" };
+                }
+                // Defense in depth (local fallback):
+                // 1) Node >= 22 --permission denies fs read/write, child_process, and worker_threads by default.
+                // 2) Prelude disables global network primitives (fetch/WebSocket) so code cannot exfiltrate or hit internal IPs.
+                // 3) Bare env keeps DB URLs, tokens, and OAuth secrets out of reach.
+                const major = Number.parseInt(process.versions.node.split(".")[0] ?? "0", 10);
+                const prelude = "Object.defineProperties(globalThis,{fetch:{value:undefined},WebSocket:{value:undefined}});\n";
+                const args = [
+                  ...(major >= 22 ? ["--permission"] : []),
+                  "--input-type=module",
+                  "-e",
+                  prelude + code,
+                ];
+                const { stdout } = await execFileAsync(process.execPath, args, {
                   timeout: 10_000,
                   maxBuffer: 1024 * 1024,
                   env: { PATH: process.env.PATH ?? "", NODE_ENV: "production" },

@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/route-auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/route-auth")>()),
+  requireSession: vi.fn(async () => true),
+  requireOwner: vi.fn(async () => true),
+}));
 const workerMock = vi.fn<(text: string, voice: string) => Promise<Buffer>>(async () => Buffer.from([1, 2]));
 
 vi.mock("@/lib/settings", () => ({

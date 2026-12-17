@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { generateText, type UIMessage } from "ai";
+import { requireSession, unauthorized } from "@/lib/route-auth";
 import { z } from "zod";
 import { createJarvisAgent, streamJarvisReply, stripImageParts, type AgentMode } from "@/lib/jarvis-agent";
 import { getActiveProvider, getProvider, isProviderConfigured, listProviders, PROVIDER_NOT_CONFIGURED } from "@/lib/providers";
@@ -20,8 +22,11 @@ export const maxDuration = 60;
 
 const messageSchema = z.object({
   id: z.string().optional(),
-  role: z.enum(["user", "assistant", "system"]),
+  // Clients may only send user/assistant turns; system instructions are server-owned.
+  role: z.enum(["user", "assistant"]),
   parts: z.array(z.unknown()),
+  // Preserve server-stamped metadata (createdAt for approval expiry, gen stats, persona/project).
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 const chatBodySchema = z.object({
@@ -46,6 +51,7 @@ const saveBodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!(await requireSession())) return unauthorized();
   const raw = (await request.json().catch(() => null)) as unknown;
   const parsed = chatBodySchema.safeParse(raw);
   if (!parsed.success) {
@@ -164,6 +170,7 @@ export async function POST(request: Request) {
           projectId: ctx.projectId,
           personaId: ctx.personaId,
           personaName: ctx.personaName,
+          createdAt: startedAt,
           gen: computeMeta({
             startMs: startedAt,
             firstTokenMs: firstTokenAt,
@@ -207,15 +214,14 @@ export async function POST(request: Request) {
       return [err.message, detail].filter(Boolean).join(" — ").slice(0, 300);
     },
     onEnd: ({ messages: updated }) => {
-      // Fire-and-forget persistence of the final UI messages — skipped when a
-      // transcript clear happened during this request. Failures ARE logged
-      // (QA-09): a swallowed save silently loses the user's transcript.
-      if (lastClearEpoch() === startEpoch)
-        void saveChat(updated).catch((err: unknown) =>
-          console.error("[chat] transcript save failed:", err),
-        );
-      // Fire-and-forget usage telemetry from the finished stream.
-      void (async () => {
+      // Run post-stream persistence inside Next.js after() so Vercel serverless
+      // does not freeze the function before DB writes commit (QA-09).
+      const persist = async () => {
+        if (lastClearEpoch() === startEpoch) {
+          await saveChat(updated).catch((err: unknown) =>
+            console.error("[chat] transcript save failed:", err),
+          );
+        }
         try {
           const usage = await result.totalUsage;
           await logUsage({
@@ -228,7 +234,13 @@ export async function POST(request: Request) {
         } catch {
           // telemetry never breaks the chat
         }
-      })();
+      };
+      try {
+        after(persist);
+      } catch {
+        // Outside a Next.js request scope (e.g. unit tests)
+        void persist();
+      }
     },
   });
 }
@@ -236,6 +248,7 @@ export async function POST(request: Request) {
 /** Clear-transcript action: wipes client-written rows; server rows (scheduler
  * reports, reminders) and legacy rows survive. */
 export async function DELETE() {
+  if (!(await requireSession())) return unauthorized();
   await clearChat();
   return Response.json({ ok: true });
 }
@@ -243,6 +256,7 @@ export async function DELETE() {
 /** Persist a transcript directly — the clear-undo re-saves its restored
  * messages so a reload doesn't resurrect the cleared state. */
 export async function PATCH(request: Request) {
+  if (!(await requireSession())) return unauthorized();
   const raw = (await request.json().catch(() => null)) as unknown;
   const parsed = saveBodySchema.safeParse(raw);
   if (!parsed.success) {

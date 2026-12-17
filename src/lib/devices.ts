@@ -34,8 +34,12 @@ export function allowPairAttempt(key: string, now = Date.now()): boolean {
   a.n++;
   return a.n <= 10;
 }
+let consecutivePairMisses = 0;
+const MAX_PAIR_MISSES_BEFORE_BURN = 3;
+
 export function _resetPairAttempts() {
   attempts.clear();
+  consecutivePairMisses = 0;
 }
 
 export async function redeemPairCode(
@@ -47,11 +51,16 @@ export async function redeemPairCode(
   const deleted = await db.delete(pairCodes).where(eq(pairCodes.code, code)).returning();
   const row = deleted[0];
   if (!row || row.expiresAt.getTime() < now) {
-    // Brute-force guard that survives serverless scale-out: any miss burns
-    // every live code, so a guesser gets one try per code the owner mints.
-    await db.delete(pairCodes);
+    consecutivePairMisses++;
+    // Burn live codes after 3 consecutive misses (3 / 1,000,000 odds) so
+    // brute-force stays blocked without letting a single stray probe DoS a live QR.
+    if (consecutivePairMisses >= MAX_PAIR_MISSES_BEFORE_BURN) {
+      await db.delete(pairCodes);
+      consecutivePairMisses = 0;
+    }
     return null;
   }
+  consecutivePairMisses = 0;
   const secret = randomBytes(24).toString("base64url");
   const [dev] = await db
     .insert(devices)

@@ -2,6 +2,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { sql } from "drizzle-orm";
 import type { UIMessage } from "ai";
 
+vi.mock("@/lib/route-auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/route-auth")>()),
+  requireSession: vi.fn(async () => true),
+  requireOwner: vi.fn(async () => true),
+}));
 process.env.DATABASE_URL = "pglite:";
 
 const DDL = [

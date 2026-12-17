@@ -44,7 +44,7 @@ next-env.d.ts
 /data/
 
 # QA evidence package (kept local; heavy screenshots)
-# /qa-evidence/
+/qa-evidence/
 .tmp-*
 dev-server.log
 

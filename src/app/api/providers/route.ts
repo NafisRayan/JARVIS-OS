@@ -1,3 +1,4 @@
+import { requireSession, unauthorized, requireOwner, ownerOnly } from "@/lib/route-auth";
 import { NextResponse, connection } from "next/server";
 import { z } from "zod";
 import {
@@ -19,6 +20,7 @@ const Id = z.number().int().positive();
  * chat header can re-sync its model label and image button. */
 export async function GET() {
   await connection();
+  if (!(await requireSession())) return unauthorized();
   const [all, active] = await Promise.all([listProviders(), getActiveProvider()]);
   return NextResponse.json({
     providers: all.map((p) => toPublicProvider(p, active.id)),
@@ -36,6 +38,8 @@ export async function GET() {
 /** POST { name, kind, baseUrl, ... } → creates a profile. Omitted fields take
  * the column defaults (tools on, vision off, 8192 context). */
 export async function POST(request: Request) {
+  if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   const parsed = ProviderInput.partial()
     .required({ name: true, kind: true })
     .safeParse(await request.json().catch(() => null));
@@ -55,6 +59,8 @@ export async function POST(request: Request) {
 
 /** PATCH { id, ...fields } → partial update; a blank apiKey keeps the stored key. */
 export async function PATCH(request: Request) {
+  if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   const parsed = ProviderInput.partial()
     .extend({ id: Id })
     .safeParse(await request.json().catch(() => null));
@@ -77,6 +83,8 @@ export async function PATCH(request: Request) {
 /** PUT { activeId } → switches the active profile; returns it so the composer
  * can update its model label and image button without a reload. */
 export async function PUT(request: Request) {
+  if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   const parsed = z.object({ activeId: Id }).safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "activeId is required" }, { status: 400 });
   try {
@@ -91,6 +99,8 @@ export async function PUT(request: Request) {
 /** DELETE { id } → removes a profile; deleting the active one falls back to
  * the first remaining profile (or the legacy settings). */
 export async function DELETE(request: Request) {
+  if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   const parsed = z.object({ id: Id }).safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "id is required" }, { status: 400 });
   if (!(await deleteProvider(parsed.data.id))) {
