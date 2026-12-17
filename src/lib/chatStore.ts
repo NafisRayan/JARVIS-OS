@@ -2,6 +2,7 @@ import { asc, desc, inArray } from "drizzle-orm";
 import type { UIMessage } from "ai";
 import { db } from "@/db";
 import { messages as messagesTable } from "@/db/schema";
+import { stampApprovalIssuedAt, toolApprovalSecret } from "@/lib/approvals";
 
 const HISTORY_LIMIT = 50;
 
@@ -59,7 +60,11 @@ function decodeParts(raw: unknown): UIMessage | null {
 }
 
 export async function saveChat(messages: UIMessage[], reconcileIds?: readonly string[]): Promise<void> {
-  const incoming = messages
+  // Server-stamp approval issuance times before persisting (S1): the HMAC
+  // proves to later requests when each approval request was issued, so
+  // client-supplied timestamps can never extend an approval's life.
+  const stamped = stampApprovalIssuedAt(messages, toolApprovalSecret());
+  const incoming = stamped
     .filter((m) => m.role === "user" || m.role === "assistant")
     // loadChat projects id-less server rows (scheduler reports, reminders) as
     // `legacy-{rowId}` for display; when the client echoes them back in a

@@ -155,10 +155,18 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
               return;
             }
             setUploadErr("");
+            // Single image slot: a multi-image drop keeps only the first —
+            // say so instead of silently discarding the rest.
+            if (files.filter((f) => f.type.startsWith("image/")).length > 1) {
+              setUploadErr(visionCapable ? "One image at a time — kept the first." : "Active model doesn't support images");
+            }
             const nextAttachments: Attachment[] = [];
+            let keptFirstImage = false;
             try {
               for (const f of files) {
                 if (f.type.startsWith("image/")) {
+                  if (keptFirstImage) continue;
+                  keptFirstImage = true;
                   if (visionCapable) {
                     const dataUrl = await readAsDataUrl(f);
                     chat.setImage(dataUrl);

@@ -27,6 +27,7 @@ import * as osKit from "@/components/os/settings/fields";
 import * as basicKit from "@/components/basic/settings/fields";
 import type {
   CodingApprovalMode,
+  CodingPendingApproval,
   CodingRuntime,
   CodingStreamEvent,
   CodingThinkingLevel,
@@ -39,11 +40,12 @@ type WorkspaceSummary = {
   sandboxId: string | null;
   snapshotId: string | null;
   runtime: string;
-  status: "idle" | "running" | "stopped" | "error";
+  status: "idle" | "running" | "stopped" | "error" | "waiting-approval";
   approvalMode: CodingApprovalMode;
   previewPort: number;
   previewUrl: string | null;
   lastError: string | null;
+  pendingApproval?: { approvalId: string; toolCallId: string; name: string; input: unknown }[] | null;
   updatedAt: string;
 };
 
@@ -108,6 +110,8 @@ export default function CodingStudio({
   const [approvalMode, setApprovalMode] = useState<CodingApprovalMode>("safe");
   const [thinkingLevel, setThinkingLevel] = useState<CodingThinkingLevel>("medium");
   const [streaming, setStreaming] = useState(false);
+  const streamingRef = useRef(false);
+  const [pendingApprovals, setPendingApprovals] = useState<CodingPendingApproval[]>([]);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
   const [liveReasoning, setLiveReasoning] = useState("");
   const [liveEvents, setLiveEvents] = useState<CodingStreamEvent[]>([]);
@@ -163,11 +167,16 @@ export default function CodingStudio({
   }, []);
 
   const loadWorkspaceDetail = useCallback(async (id: number) => {
+    // Never clobber an in-flight turn's optimistic messages (the selectedId
+    // effect fires right after handleSendPrompt auto-selects a fresh
+    // workspace); the detail is reloaded when the stream settles.
+    if (streamingRef.current) return;
     try {
       const res = await fetch(`/api/code/workspaces?id=${id}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { workspace: WorkspaceSummary; messages: MessageRow[] };
       setMessages(data.messages);
+      setPendingApprovals(data.workspace.status === "waiting-approval" ? (data.workspace.pendingApproval ?? []) : []);
       setApprovalMode(data.workspace.approvalMode);
       setPreviewPortInput(String(data.workspace.previewPort || 3000));
       setPreviewUrl(data.workspace.previewUrl);
@@ -353,6 +362,7 @@ export default function CodingStudio({
   };
 
   const handleStopSandbox = async () => {
+    if (streamingRef.current) return;
     const data = await runAction<{ stopped: boolean; snapshotId: string | null }>({ action: "stop" });
     if (data?.stopped) {
       setWorkspaces((prev) =>
@@ -391,6 +401,10 @@ export default function CodingStudio({
     setPrompt("");
     setError(null);
     setStreaming(true);
+    // Arm before selectWorkspace's [selectedId] effect can fire a detail
+    // load — the guard there must see this turn as in-flight or it clobbers
+    // the optimistic messages appended below.
+    streamingRef.current = true;
     setLiveStatus("Connecting to Pi coding agent...");
     setLiveReasoning("");
     setLiveEvents([]);
@@ -424,7 +438,27 @@ export default function CodingStudio({
         throw new Error(data.error ?? `Request failed (${res.status})`);
       }
 
-      const reader = res.body.getReader();
+      await consumeTurnStream(res.body, tempAssistantId);
+    } catch (err) {
+      if ((err as { name?: string })?.name !== "AbortError") {
+        setError(err instanceof Error ? err.message : "Coding stream interrupted.");
+      }
+    } finally {
+      setStreaming(false);
+      streamingRef.current = false;
+      setLiveStatus(null);
+      abortRef.current = null;
+      // Refresh the persisted transcript/logs once the turn settles. After a
+      // suspension this also restores the pending approval cards from the DB.
+      void loadWorkspaceDetail(targetId);
+    }
+  };
+
+  /** Reads one NDJSON turn stream body (POST /api/code or /api/code/approve)
+   * and folds its events into the live view. */
+  const consumeTurnStream = async (body: ReadableStream<Uint8Array>, tempAssistantId: string) => {
+    {
+      const reader = body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
 
@@ -469,6 +503,11 @@ export default function CodingStudio({
                 isError: ev.isError,
               },
             ]);
+          } else if (ev.type === "approval-request") {
+            setPendingApprovals((prev) => [
+              ...prev,
+              { approvalId: ev.id, toolCallId: ev.toolCallId, name: ev.name, input: ev.input },
+            ]);
           } else if (ev.type === "preview") {
             setPreviewUrl(ev.url);
           } else if (ev.type === "error") {
@@ -476,24 +515,22 @@ export default function CodingStudio({
           } else if (ev.type === "done") {
             setLiveStatus(null);
             if (ev.previewUrl) setPreviewUrl(ev.previewUrl);
+            setPendingApprovals(ev.pendingApproval ?? []);
             setWorkspaces((prev) =>
               prev.map((w) =>
                 w.id === ev.workspaceId
-                  ? { ...w, status: "running", sandboxId: ev.sandboxId ?? w.sandboxId, previewUrl: ev.previewUrl ?? w.previewUrl }
+                  ? {
+                      ...w,
+                      status: ev.pendingApproval?.length ? "waiting-approval" : "running",
+                      sandboxId: ev.sandboxId ?? w.sandboxId,
+                      previewUrl: ev.previewUrl ?? w.previewUrl,
+                    }
                   : w,
               ),
             );
           }
         }
       }
-    } catch (err) {
-      if ((err as { name?: string })?.name !== "AbortError") {
-        setError(err instanceof Error ? err.message : "Coding stream interrupted.");
-      }
-    } finally {
-      setStreaming(false);
-      setLiveStatus(null);
-      abortRef.current = null;
     }
   };
 
@@ -507,9 +544,56 @@ export default function CodingStudio({
 
   const statusColor = (st: WorkspaceSummary["status"]) => {
     if (st === "running") return "bg-emerald-400";
+    if (st === "waiting-approval") return "bg-sky-400";
     if (st === "error") return "bg-red-400";
     if (st === "stopped") return "bg-amber-400";
     return "bg-zinc-500";
+  };
+
+  /** Records a user decision on a suspended strict-mode approval and streams
+   * the resumed turn into the same live view. */
+  const respondToApproval = async (approvalId: string, approved: boolean) => {
+    if (!selectedId || streamingRef.current) return;
+    setError(null);
+    setPendingApprovals((prev) => prev.filter((p) => p.approvalId !== approvalId));
+    setStreaming(true);
+    streamingRef.current = true;
+    setLiveStatus("Recording approval and resuming the agent...");
+    setLiveReasoning("");
+    setLiveEvents([]);
+    const tempAssistantId = `live-${++msgSeqRef.current}`;
+    setMessages((prev) => [...prev, { id: tempAssistantId, role: "assistant", content: "" }]);
+    abortRef.current = new AbortController();
+    try {
+      const res = await fetch("/api/code/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspaceId: selectedId,
+          approvalId,
+          approved,
+          thinkingLevel,
+        }),
+        signal: abortRef.current.signal,
+      });
+      if (!res.ok || !res.body) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error ?? `Request failed (${res.status})`);
+      }
+      await consumeTurnStream(res.body, tempAssistantId);
+    } catch (err) {
+      if ((err as { name?: string })?.name !== "AbortError") {
+        setError(err instanceof Error ? err.message : "Approval resume failed.");
+      }
+    } finally {
+      setStreaming(false);
+      streamingRef.current = false;
+      setLiveStatus(null);
+      abortRef.current = null;
+      // Re-fetch the persisted detail: restores the approval card if the
+      // resume failed (it was removed optimistically) and refreshes logs.
+      if (selectedId) void loadWorkspaceDetail(selectedId);
+    }
   };
 
   const renderWorkspaceList = () => (
@@ -1124,6 +1208,44 @@ export default function CodingStudio({
                 )}
               </div>
             )}
+            {pendingApprovals.map((p) => (
+              <div
+                key={p.approvalId}
+                className={cn(
+                  "rounded-xl border p-3 text-xs space-y-2",
+                  isOs ? "border-os-hairline bg-os-field" : "border-border bg-surface/70",
+                )}
+              >
+                <div className="flex items-center gap-2 font-medium text-amber-400">
+                  <Shield className="h-3.5 w-3.5 shrink-0" />
+                  <span>Approval required: {p.name}</span>
+                </div>
+                <pre
+                  className={cn(
+                    "max-h-24 overflow-auto rounded-md p-2 font-mono text-[10px] whitespace-pre-wrap",
+                    isOs ? "bg-os-bg text-os-grey-2" : "bg-background text-muted",
+                  )}
+                >
+                  {typeof p.input === "string" ? p.input : JSON.stringify(p.input, null, 2).slice(0, 600)}
+                </pre>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void respondToApproval(p.approvalId, true)}
+                    className="rounded-full bg-emerald-500 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-emerald-600"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void respondToApproval(p.approvalId, false)}
+                    className="rounded-full border border-red-500/40 px-3 py-1.5 text-[11px] font-medium text-red-400 hover:bg-red-500/10"
+                  >
+                    Deny
+                  </button>
+                </div>
+              </div>
+            ))}
             <div ref={chatEndRef} />
           </div>
 

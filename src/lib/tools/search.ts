@@ -316,11 +316,19 @@ function xmlTag(xml: string, tag: string): string {
 }
 
 /** DuckDuckGo answers blocked bots with HTTP 202 — a 2xx status, so `res.ok`
- * passes — carrying an anti-bot "anomaly"/challenge page with zero result
- * anchors. Left unclassified it would parse as a legitimate empty result set,
- * so challenge pages are re-thrown as failures and the next provider runs. */
+ * passes — carrying an anti-bot challenge page with zero result anchors. Left
+ * unclassified it would parse as a legitimate empty result set, so challenge
+ * pages are re-thrown as failures and the next provider runs. The body check
+ * needs two corroborating markers: generic words like "captcha" also appear on
+ * genuine results pages (a search about anomaly detection), which must not be
+ * discarded as blocks. */
 function assertNotChallengePage(endpoint: string, status: number, body: string): void {
-  if (status === 202 || /anomaly|captcha|verifying your browser/i.test(body.slice(0, 4000))) {
+  const head = body.slice(0, 4000);
+  if (
+    status === 202 ||
+    (/anomaly/i.test(head) && /duckduckgo/i.test(head)) ||
+    /verifying your browser|are you a (robot|human)|unusual traffic/i.test(head)
+  ) {
     throw new EndpointStatusError(endpoint, status);
   }
 }

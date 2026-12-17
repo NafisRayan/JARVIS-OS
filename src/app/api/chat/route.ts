@@ -11,8 +11,8 @@ import { adviceFor, classifyProviderError } from "@/lib/advice";
 import { getChatModel } from "@/lib/ai";
 import { getSettings } from "@/lib/settings";
 import { replyLanguageInstruction } from "@/lib/i18n/reply-language";
-import { expireStaleApprovals } from "@/lib/approvals";
-import { clearChat, lastClearEpoch, saveChat } from "@/lib/chatStore";
+import { collectTrustedIssuances, expireStaleApprovals, hasApprovalRequests, toolApprovalSecret } from "@/lib/approvals";
+import { clearChat, lastClearEpoch, loadChat, saveChat } from "@/lib/chatStore";
 import { logUsage } from "@/lib/usage";
 
 // Tools like sync_email_history run inside this streaming request; a 200-email
@@ -85,8 +85,16 @@ export async function POST(request: Request) {
   // turn (the "image not supported" error loop). Strip for the model; keep
   // the originals for persistence so the user still sees their attachment.
   // Approvals older than 30 min are turned into denials server-side, so a
-  // stale card (reload, old tab) can never execute.
-  const fresh = expireStaleApprovals(messages);
+  // stale card (reload, old tab) can never execute — and a client-history
+  // replay with forged-fresh timestamps fails too: the TTL runs on the
+  // issuance time the server itself signed when it persisted the approval
+  // (S1), never on client-supplied metadata. Missing/unknown stamps
+  // (replayed or pre-stamping approvals) are denied as well.
+  const now = Date.now();
+  const trustedIssuedAt = hasApprovalRequests(messages)
+    ? collectTrustedIssuances(await loadChat().catch(() => []), toolApprovalSecret(), now)
+    : undefined;
+  const fresh = expireStaleApprovals(messages, { trustedIssuedAt, now });
   const stripped = provider.visionCapable ? fresh : stripImageParts(fresh);
   // Long chats on small-context models: summarise older turns before the
   // request instead of failing with the provider's context-length 400.

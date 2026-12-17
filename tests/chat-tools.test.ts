@@ -103,6 +103,28 @@ describe("jarvis tool registry", () => {
     expect(result.error).toContain("boom");
   });
 
+  it("run_code denies network imports (S2)", async () => {
+    const { updateSettings } = await import("@/lib/settings");
+    await updateSettings({ codeExecution: true });
+    const tools = await chatTools.createJarvisTools();
+    if (!tools.run_code) throw new Error("run_code tool missing");
+    const result = (await tools.run_code.execute!(
+      { code: "try { await import('node:http'); console.log('LEAK'); } catch (e) { console.log('DENIED: ' + e.message); }" },
+      {} as never,
+    )) as { output?: string };
+    expect(result.output).toContain("DENIED: Network access denied: node:http");
+  });
+
+  it("run_code denies process.getBuiltinModule escape (S2)", async () => {
+    const tools = await chatTools.createJarvisTools();
+    if (!tools.run_code) throw new Error("run_code tool missing");
+    const result = (await tools.run_code.execute!(
+      { code: "try { process.getBuiltinModule('node:https'); console.log('LEAK'); } catch (e) { console.log('DENIED'); }" },
+      {} as never,
+    )) as { output?: string };
+    expect(result.output).toBe("DENIED");
+  });
+
   it("flagging a disabled skill removes its tool on next build", async () => {
     installedSkills = [];
     expect(await toolNames()).not.toContain("skill_daily_briefing");

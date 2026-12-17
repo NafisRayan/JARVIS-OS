@@ -47,9 +47,62 @@ import { loadMcpTools } from "@/lib/mcp";
 import { after } from "next/server";
 import { generateText } from "ai";
 import { execFile } from "node:child_process";
+import { mkdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
+
+/* Local run_code network isolation (S2): a node:module register() resolve
+ * hook, preloaded via --import, denies network and child-process builtin
+ * imports plus http(s) URL specifiers (dynamic import() included). This
+ * closes the raw-socket escape (`import("node:http")`) that the prelude's
+ * fetch/WebSocket undefine never covered. */
+const HOOKS_SOURCE = `// Deny network and child-process access for sandboxed run_code.
+const denied = {
+  "node:http": 1, "node:https": 1, "node:net": 1, "node:tls": 1,
+  "node:dgram": 1, "node:http2": 1, "node:dns": 1, "node:undici": 1,
+  "node:child_process": 1,
+  // worker_threads: registered hooks don't apply inside user-spawned
+  // workers, so a Worker could otherwise re-open network imports.
+  "node:worker_threads": 1,
+};
+export function resolve(specifier, context, nextResolve) {
+  const s = specifier.toLowerCase();
+  // Exact match, case-insensitive; bare names ("http") normalize to
+  // "node:http" — both forms import the same builtin.
+  const bare = s.includes(":") ? undefined : denied["node:" + s];
+  if (Object.hasOwn(denied, s) || bare || /^https?:\\/\\//i.test(specifier)) {
+    throw new Error("Network access denied: " + specifier);
+  }
+  return nextResolve(specifier, context);
+}
+`;
+const REGISTER_SOURCE = `import { register } from "node:module";
+register("./hooks.mjs", import.meta.url);
+`;
+
+/** Write the deny-hook files into the OS temp dir (only when missing) and
+ * return the register path — or null when they cannot be prepared. Null must
+ * fail closed: the fallback is never run unsandboxed. */
+async function prepareNetworkDenyHooks(): Promise<string | null> {
+  try {
+    const dir = path.join(tmpdir(), "jarvis-code-deny");
+    await mkdir(dir, { recursive: true });
+    const writeOnce = (file: string, source: string) =>
+      writeFile(file, source, { flag: "wx" }).catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== "EEXIST") throw err;
+      });
+    await writeOnce(path.join(dir, "hooks.mjs"), HOOKS_SOURCE);
+    const registerPath = path.join(dir, "register.mjs");
+    await writeOnce(registerPath, REGISTER_SOURCE);
+    return registerPath;
+  } catch {
+    return null;
+  }
+}
 
 async function requireGmail() {
   if (!(await isConnected())) {
@@ -476,13 +529,34 @@ export async function createJarvisToolsWithMeta(ctx: ToolContext = {}) {
                   return remote.error ? { error: remote.error } : { output: remote.output ?? "(no output)" };
                 }
                 // Defense in depth (local fallback):
-                // 1) Node >= 22 --permission denies fs read/write, child_process, and worker_threads by default.
-                // 2) Prelude disables global network primitives (fetch/WebSocket) so code cannot exfiltrate or hit internal IPs.
-                // 3) Bare env keeps DB URLs, tokens, and OAuth secrets out of reach.
+                // 1) A node:module register() resolve hook (--import, files in
+                //    the OS temp dir) denies network (node:http/https/net/tls/
+                //    dgram/http2/dns/undici, http(s) URLs) and child-process
+                //    imports, dynamic import() included — the raw-socket
+                //    escape the prelude never covered.
+                // 2) Prelude undefines global fetch/WebSocket and neutralizes
+                //    the process.getBuiltinModule escape.
+                // 3) Node >= 22 --permission denies fs read/write and
+                //    child_process; --allow-worker is required for the hook
+                //    loader thread itself (worker imports stay hook-blocked)
+                //    and --allow-fs-read is scoped to the hook directory.
+                // 4) Bare env keeps DB URLs, tokens, and OAuth secrets out of reach.
                 const major = Number.parseInt(process.versions.node.split(".")[0] ?? "0", 10);
-                const prelude = "Object.defineProperties(globalThis,{fetch:{value:undefined},WebSocket:{value:undefined}});\n";
+                const prelude =
+                  "Object.defineProperties(globalThis,{fetch:{value:undefined},WebSocket:{value:undefined}});\n" +
+                  'Object.defineProperty(process,"getBuiltinModule",{value:undefined});\n';
+                // Fail closed: without the hooks this would be a bare Node
+                // process with full network access.
+                const registerPath = await prepareNetworkDenyHooks();
+                if (!registerPath) {
+                  return { error: "Local code execution is unavailable (could not prepare network isolation)." };
+                }
                 const args = [
-                  ...(major >= 22 ? ["--permission"] : []),
+                  "--import",
+                  pathToFileURL(registerPath).href,
+                  ...(major >= 22
+                    ? ["--permission", "--allow-worker", `--allow-fs-read=${path.dirname(registerPath)}`]
+                    : []),
                   "--input-type=module",
                   "-e",
                   prelude + code,
