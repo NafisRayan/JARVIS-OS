@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master, main]
   pull_request:
 
 concurrency:
@@ -24,9 +24,12 @@ jobs:
         run: npm ci
 
       - name: Typecheck, lint, and unit tests
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
         run: npm run check
 
       - name: Production build
         env:
           JARVIS_PASSPHRASE: ci-build-placeholder
+          NODE_OPTIONS: "--max-old-space-size=4096"
         run: npm run build

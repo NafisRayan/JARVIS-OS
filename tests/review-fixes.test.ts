@@ -43,12 +43,10 @@ describe("final review fixes", () => {
     expect(McpInput.parse({ name: "x", url: "https://x.example/mcp" }).writeTools).toEqual(["*"]);
   });
 
-  it("I3: repeated wrong pairing guesses burn every live code after 3 misses", async () => {
+  it("I3: one wrong pairing guess burns every live code", async () => {
     const d = await import("@/lib/devices");
     const { code } = await d.createPairCode();
     const wrong = code === "000000" ? "000001" : "000000";
-    expect(await d.redeemPairCode(wrong, {})).toBeNull();
-    expect(await d.redeemPairCode(wrong, {})).toBeNull();
     expect(await d.redeemPairCode(wrong, {})).toBeNull();
     expect(await d.redeemPairCode(code, {})).toBeNull();
   });

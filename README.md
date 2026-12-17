@@ -102,7 +102,7 @@ Code Studio runs Pi's agent loop in your Next.js server process while executing 
 - **On Vercel:** Authenticates automatically via Vercel OIDC — zero extra keys required.
 - **Local development:** Add `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, and `VERCEL_PROJECT_ID` to `.env.local`. Without these, the rest of JARVIS OS runs normally and Code Studio displays a clear configuration status banner.
 - **Persistent sessions:** Workspace metadata, sandbox names/snapshots, conversation history, and `HarnessAgent` checkpoints are persisted in Postgres (`coding_workspaces`, `coding_messages`).
-- **Safety tiers:** Choose **Safe** (blocks destructive commands like `rm -rf`, `sudo`, force-push), **Auto**, or **Strict** (requires approval for bash and file edits).
+- **Safety tiers:** Choose **Safe** (auto-approves edits and routine commands while denying destructive commands like `rm -rf`, `sudo`, force-push), **Auto** (unrestricted), or **Strict** (requires approval for bash and file edits).
 
 ---
 
