@@ -76,8 +76,11 @@ describe("Pi coding agent core helpers", () => {
 
     expect(cfg.modelId).toBe("jarvis/anthropic/claude-sonnet-4");
     expect(cfg.providers.jarvis.baseUrl).toBe("https://openrouter.ai/api/v1");
-    expect(cfg.providers.jarvis.apiKey).toBe("$JARVIS_CODING_API_KEY");
+    expect(cfg.providers.jarvis.apiKey).toBe("sk-test-secret");
     expect(cfg.env.JARVIS_CODING_API_KEY).toBe("sk-test-secret");
+    expect(cfg.env.OPENAI_API_KEY).toBe("sk-test-secret");
+    // auth.provider must be a builtin credential family on this harness.
+    expect(cfg.authProvider).toBe("openai");
     expect(cfg.providers.jarvis.api).toBe("openai-completions");
   });
 

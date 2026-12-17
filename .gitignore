@@ -51,4 +51,5 @@ dev-server.log
 # parity audit evidence artifacts (local only)
 parity-*.png
 /.tmp/
+/.coding-workspaces/
 qa-audit/

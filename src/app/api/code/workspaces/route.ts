@@ -14,6 +14,7 @@ const CreateBody = z.object({
   runtime: z.enum(["node24", "node22", "python3.13"]).optional(),
   approvalMode: z.enum(["safe", "auto", "strict"]).optional(),
   previewPort: z.number().int().min(1024).max(65535).optional(),
+  runtimeMode: z.enum(["sandbox", "host"]).optional(),
 });
 
 const PatchBody = z.object({
@@ -21,6 +22,7 @@ const PatchBody = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   approvalMode: z.enum(["safe", "auto", "strict"]).optional(),
   previewPort: z.number().int().min(1024).max(65535).optional(),
+  runtimeMode: z.enum(["sandbox", "host"]).optional(),
 });
 
 const DeleteBody = z.object({
