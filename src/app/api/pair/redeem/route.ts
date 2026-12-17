@@ -5,7 +5,7 @@ import { allowPairAttempt, redeemPairCode } from "@/lib/devices";
 /** Public (proxy-excluded): a new device trades a single-use code for its
  * own revocable session cookie. Rate limited per client IP. */
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const ip = request.headers.get("x-real-ip")?.trim() || request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   if (!allowPairAttempt(ip)) {
     return NextResponse.json({ error: "Too many attempts. Wait a minute." }, { status: 429 });
   }

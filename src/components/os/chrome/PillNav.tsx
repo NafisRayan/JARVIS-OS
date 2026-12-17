@@ -19,7 +19,7 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
   const { containerRef, indicatorRef } = useSlidingIndicator<HTMLElement, HTMLSpanElement>(view);
   const compactLg = view === "chat" && dockedLeft;
   // Data + Settings are long scrolling pages: the nav moves out of the way, top-right.
-  const compactMd = view === "settings" || view === "data";
+  const compactMd = view === "settings" || view === "data" || view === "code";
 
   return (
     <nav
@@ -27,7 +27,7 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
       aria-label="Views"
       inert={hidden}
       className={cn(
-        "fixed z-50 flex items-center rounded-full bg-os-pill p-1 backdrop-blur-[10px]",
+        "fixed z-50 flex max-w-[calc(100vw-20px)] items-center rounded-full bg-os-pill p-1 backdrop-blur-[10px]",
         "transition-[left,bottom,translate,opacity] duration-500 ease-os",
         "bottom-[calc(20px+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 sm:bottom-[calc(38px+env(safe-area-inset-bottom))]",
         compactLg && "lg:left-[18px] lg:translate-x-0",
@@ -49,10 +49,10 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
             data-active={active}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative z-10 rounded-full px-4 text-[15px] leading-[46px] font-medium transition-colors duration-300",
-              "sm:px-[33px] sm:text-[17px] sm:leading-[56px]",
-              compactLg && "lg:px-[22px] lg:text-[15px] lg:leading-[54px]",
-              compactMd && "md:px-[26px] md:text-[15px] md:leading-[52px]",
+              "relative z-10 rounded-full px-3 text-[13px] leading-[42px] font-medium transition-colors duration-300 min-[390px]:px-4 min-[390px]:text-[15px] min-[390px]:leading-[46px]",
+              "sm:px-[26px] sm:text-[16px] sm:leading-[52px]",
+              compactLg && "lg:px-[16px] lg:text-[14px] lg:leading-[50px]",
+              compactMd && "md:px-[18px] md:text-[14px] md:leading-[46px]",
               active ? "text-os-ink" : "text-os-bright",
             )}
           >

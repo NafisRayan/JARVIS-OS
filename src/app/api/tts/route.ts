@@ -1,6 +1,8 @@
+import { requireSession, unauthorized } from "@/lib/route-auth";
 import { synthesizeSpeech } from "@/lib/tts";
 
 export async function POST(request: Request) {
+  if (!(await requireSession())) return unauthorized();
   const body = (await request.json().catch(() => null)) as {
     text?: string;
     voice?: string;

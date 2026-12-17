@@ -1,8 +1,10 @@
+import { requireSession, unauthorized } from "@/lib/route-auth";
 import { getSettings } from "@/lib/settings";
 import { fetchFeeds } from "@/lib/tools/news";
 import { buildGreeting } from "@/lib/greeting";
 
 export async function GET(request: Request) {
+  if (!(await requireSession())) return unauthorized();
   const params = new URL(request.url).searchParams;
   const localTime = params.get("local");
   const headlines = params.get("headlines") !== "0";

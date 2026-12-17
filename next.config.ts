@@ -4,6 +4,14 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   devIndicators: false,
+  poweredByHeader: false,
+  compress: true,
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
+  experimental: {
+    optimizePackageImports: ["lucide-react"],
+  },
   serverExternalPackages: [
     "@electric-sql/pglite",
     // kokoro-js resolves its voice .bin files via __dirname — bundling breaks
@@ -11,6 +19,13 @@ const nextConfig: NextConfig = {
     "kokoro-js",
     "@huggingface/transformers",
     "onnxruntime-node",
+    // Pi coding agent & Vercel Sandbox run strictly on Node.js server routes.
+    "@ai-sdk/harness",
+    "@ai-sdk/harness-pi",
+    "@ai-sdk/sandbox-vercel",
+    "@vercel/sandbox",
+    "@earendil-works/pi-coding-agent",
+    "ws",
   ],
   // The TTS worker script is loaded from disk at runtime (not bundled), so it
   // must ship in standalone builds — Next can't trace a dynamic new Worker().
@@ -26,6 +41,19 @@ const nextConfig: NextConfig = {
       { source: "/phantom/settings", destination: "/os#/settings", permanent: true },
       { source: "/settings", destination: "/basic/settings", permanent: true },
       { source: "/data", destination: "/basic/data", permanent: true },
+      { source: "/code", destination: "/os#/code", permanent: false },
+    ];
+  },
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
     ];
   },
   turbopack: {

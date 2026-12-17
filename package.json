@@ -1,5 +1,5 @@
 {
-  "name": "jarvis",
+  "name": "jarvis-os",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -15,15 +15,19 @@
   },
   "dependencies": {
     "@ai-sdk/groq": "^4.0.74",
+    "@ai-sdk/harness": "2.0.2",
+    "@ai-sdk/harness-pi": "2.0.2",
     "@ai-sdk/mcp": "^2.0.88",
     "@ai-sdk/openai-compatible": "^3.0.82",
     "@ai-sdk/react": "^4.0.163",
+    "@ai-sdk/sandbox-vercel": "1.0.214",
     "@capacitor-community/speech-recognition": "^7.0.1",
     "@capacitor/android": "^8.6.0",
     "@capacitor/core": "^8.6.0",
     "@electric-sql/pglite": "^0.5.13",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.0",
+    "@vercel/sandbox": "^3.9.1",
     "ai": "^7.0.159",
     "drizzle-orm": "^0.45.4",
     "duck-duck-scrape": "^2.2.7",
@@ -40,6 +44,7 @@
     "remark-gfm": "^4.0.1",
     "unpdf": "^3.0.0",
     "web-push": "^3.6.7",
+    "ws": "8.21.0",
     "zod": "^4.6.7"
   },
   "optionalDependencies": {
@@ -53,6 +58,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
+    "@types/ws": "^8.18.2",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
     "eslint-config-next": "^16.4.6",
@@ -63,5 +69,6 @@
   "overrides": {},
   "engines": {
     "node": ">=22.12"
-  }
+  },
+  "description": "Self-hosted Personal AI OS & Autonomous Pi Coding Agent built with Next.js 16, Vercel AI SDK 7, and Vercel Sandbox."
 }

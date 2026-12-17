@@ -2,6 +2,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { eq, sql } from "drizzle-orm";
 import type * as modelsRoute from "@/app/api/models/route";
 
+vi.mock("@/lib/route-auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/route-auth")>()),
+  requireSession: vi.fn(async () => true),
+  requireOwner: vi.fn(async () => true),
+}));
 // Must run before the type-only imports pull the module graph (their runtime
 // load happens in beforeAll): @/db reads DATABASE_URL when it first loads.
 process.env.DATABASE_URL = "pglite:";

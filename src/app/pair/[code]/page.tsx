@@ -45,7 +45,7 @@ function PairForm() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-os-bg px-4 font-os-sans text-os-bright">
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-os-bg px-4 font-os-sans text-os-bright">
       <form onSubmit={pair} className="w-full max-w-[420px] py-10">
         <span className="mb-3.5 block font-os-mono text-[11px] tracking-widest text-os-grey">PAIR DEVICE</span>
         <h1 className="text-[clamp(32px,6vw,56px)] leading-[0.94] font-medium tracking-[-0.028em] uppercase">Jarvis</h1>

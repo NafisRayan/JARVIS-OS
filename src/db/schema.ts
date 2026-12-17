@@ -1,4 +1,4 @@
-import { pgTable, text, integer, boolean, serial, timestamp, jsonb, customType } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, boolean, serial, timestamp, jsonb, customType, index } from "drizzle-orm/pg-core";
 
 /** Postgres bytea. Prefer for large binary payloads: no base64 amplification,
  * range-servable, and normalized to a Buffer on read for every driver
@@ -99,7 +99,10 @@ export const messages = pgTable("messages", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
-});
+}, (t) => [
+  index("messages_conversation_idx").on(t.conversationId),
+  index("messages_created_at_idx").on(t.createdAt),
+]);
 
 export const notes = pgTable("notes", {
   id: serial("id").primaryKey(),
@@ -158,7 +161,9 @@ export const memories = pgTable("memories", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
-});
+}, (t) => [
+  index("memories_persona_idx").on(t.personaId),
+]);
 
 export const pushSubscriptions = pgTable("push_subscriptions", {
   id: serial("id").primaryKey(),
@@ -193,7 +198,9 @@ export const documentChunks = pgTable("document_chunks", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
-});
+}, (t) => [
+  index("document_chunks_doc_idx").on(t.documentId),
+]);
 
 export const usageLog = pgTable("usage_log", {
   id: serial("id").primaryKey(),
@@ -205,7 +212,9 @@ export const usageLog = pgTable("usage_log", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
-});
+}, (t) => [
+  index("usage_log_created_at_idx").on(t.createdAt),
+]);
 
 export const scheduledTasks = pgTable("scheduled_tasks", {
   id: serial("id").primaryKey(),
@@ -231,7 +240,9 @@ export const reminders = pgTable("reminders", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
-});
+}, (t) => [
+  index("reminders_due_idx").on(t.fired, t.dueAt),
+]);
 
 export const automationRules = pgTable("automation_rules", {
   id: serial("id").primaryKey(),
@@ -261,7 +272,9 @@ export const automationRuns = pgTable("automation_runs", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
-});
+}, (t) => [
+  index("automation_runs_rule_idx").on(t.ruleId),
+]);
 
 /** Per-chat conversation memory for the Telegram bridge: the last N turns are
  * threaded into the agent prompt so the bot keeps context across messages. */
@@ -281,7 +294,9 @@ export const hookEvents = pgTable("hook_events", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .$defaultFn(() => new Date()),
-});
+}, (t) => [
+  index("hook_events_source_created_idx").on(t.source, t.createdAt),
+]);
 
 export const generatedImages = pgTable("generated_images", {
   id: serial("id").primaryKey(),
@@ -442,3 +457,42 @@ export const authChallenges = pgTable("auth_challenges", {
   challenge: text("challenge").primaryKey(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
+
+export const codingWorkspaces = pgTable("coding_workspaces", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  sandboxName: text("sandbox_name").notNull().unique(),
+  sandboxId: text("sandbox_id"),
+  snapshotId: text("snapshot_id"),
+  runtime: text("runtime").notNull().default("node24"),
+  status: text("status", { enum: ["idle", "running", "stopped", "error"] }).notNull().default("idle"),
+  approvalMode: text("approval_mode", { enum: ["safe", "auto", "strict"] }).notNull().default("safe"),
+  previewPort: integer("preview_port").notNull().default(3000),
+  previewUrl: text("preview_url"),
+  sessionId: text("session_id"),
+  checkpoint: jsonb("checkpoint"),
+  lastError: text("last_error"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+}, (t) => [
+  index("coding_workspaces_updated_idx").on(t.updatedAt),
+]);
+
+export const codingMessages = pgTable("coding_messages", {
+  id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id")
+    .notNull()
+    .references(() => codingWorkspaces.id, { onDelete: "cascade" }),
+  role: text("role", { enum: ["user", "assistant", "system"] }).notNull(),
+  content: text("content").notNull().default(""),
+  events: jsonb("events"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+}, (t) => [
+  index("coding_messages_workspace_idx").on(t.workspaceId, t.createdAt),
+]);

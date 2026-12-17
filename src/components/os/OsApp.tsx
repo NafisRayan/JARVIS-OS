@@ -1,20 +1,22 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { ChatBootstrap } from "@/lib/bootstrap";
 import { readSoundPref, writeSoundPref } from "@/lib/sound-pref";
 import { cn } from "@/lib/cn";
 import { ChatView } from "./chat/ChatView";
-import { DataView } from "./data/DataView";
 import { PillNav } from "./chrome/PillNav";
 import { TopChrome } from "./chrome/TopChrome";
 import { ViewToggles } from "./chrome/ViewToggles";
 import { ToolGrid } from "./grid/ToolGrid";
 import { useOsChat } from "./hooks/useOsChat";
 import { useOsView, type OsView } from "./hooks/useOsView";
-import { SettingsView } from "./settings/SettingsView";
 import { toolSeed, type Tool } from "./tools/catalog";
-import { ToolsOverlay } from "./tools/ToolsOverlay";
+const CodingStudio = dynamic(() => import("@/components/code/CodingStudio"), { ssr: false });
+const DataView = dynamic(() => import("./data/DataView").then((m) => m.DataView), { ssr: false });
+const SettingsView = dynamic(() => import("./settings/SettingsView").then((m) => m.SettingsView), { ssr: false });
+const ToolsOverlay = dynamic(() => import("./tools/ToolsOverlay").then((m) => m.ToolsOverlay), { ssr: false });
 
 /** One full-screen view. All three stay mounted so chat state and the WebGL
  * grid survive view switches; inactive views fade out and become inert. */
@@ -33,7 +35,7 @@ function ViewPane({ id, active, children }: { id: OsView; active: boolean; child
               // `invisible` (visibility:hidden) drops inactive views — and their
               // headings — from the accessibility tree, unlike opacity alone (QA-14).
               "invisible pointer-events-none opacity-0",
-              id === "settings" || id === "data" ? "translate-x-[30px] -translate-y-6" : "translate-x-10 -translate-y-[30px]",
+              id === "settings" || id === "data" || id === "code" ? "translate-x-[30px] -translate-y-6" : "translate-x-10 -translate-y-[30px]",
             ),
       )}
     >
@@ -55,6 +57,17 @@ export function OsApp({ bootstrap }: { bootstrap: ChatBootstrap }) {
   }, []);
   const [toolsListOpen, setToolsListOpen] = useState(false);
   const [desktopSidebar, setDesktopSidebar] = useState(true);
+  const [visited, setVisited] = useState<{ code: boolean; data: boolean; settings: boolean }>({
+    code: view === "code",
+    data: view === "data",
+    settings: view === "settings",
+  });
+  useEffect(() => {
+    if (view === "code" || view === "data" || view === "settings") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- track lazy-mounted panes
+      setVisited((prev) => (prev[view] ? prev : { ...prev, [view]: true }));
+    }
+  }, [view]);
   const chat = useOsChat(bootstrap, soundOn);
 
   // The list overlay belongs to the Tools view: any navigation closes it.
@@ -112,11 +125,14 @@ export function OsApp({ bootstrap }: { bootstrap: ChatBootstrap }) {
             onDesktopSidebar={setDesktopSidebar}
           />
         </ViewPane>
+        <ViewPane id="code" active={view === "code"}>
+          {visited.code ? <CodingStudio theme="os" active={view === "code"} /> : null}
+        </ViewPane>
         <ViewPane id="data" active={view === "data"}>
-          <DataView active={view === "data"} />
+          {visited.data ? <DataView active={view === "data"} /> : null}
         </ViewPane>
         <ViewPane id="settings" active={view === "settings"}>
-          <SettingsView active={view === "settings"} />
+          {visited.settings ? <SettingsView active={view === "settings"} /> : null}
         </ViewPane>
       </main>
 

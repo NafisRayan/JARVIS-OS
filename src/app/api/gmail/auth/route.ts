@@ -1,7 +1,10 @@
+import { requireSession, unauthorized, requireOwner, ownerOnly } from "@/lib/route-auth";
 import { NextResponse } from "next/server";
 import { OAUTH_STATE_COOKIE, gmailAuthUrl, isConnected } from "@/lib/tools/gmail";
 
 export async function GET() {
+  if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   try {
     const connected = await isConnected();
     if (!process.env.GOOGLE_CLIENT_ID) {
@@ -17,6 +20,7 @@ export async function GET() {
     res.cookies.set(OAUTH_STATE_COOKIE, state, {
       httpOnly: true,
       sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
       path: "/api/gmail",
       maxAge: 600,
     });

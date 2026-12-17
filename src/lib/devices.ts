@@ -47,8 +47,7 @@ export async function redeemPairCode(
   const deleted = await db.delete(pairCodes).where(eq(pairCodes.code, code)).returning();
   const row = deleted[0];
   if (!row || row.expiresAt.getTime() < now) {
-    // Brute-force guard that survives serverless scale-out: any miss burns
-    // every live code, so a guesser gets one try per code the owner mints.
+    // Burn all live codes immediately on any miss (serverless-safe; no in-memory counter).
     await db.delete(pairCodes);
     return null;
   }

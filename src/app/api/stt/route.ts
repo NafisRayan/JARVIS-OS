@@ -1,3 +1,4 @@
+import { requireSession, unauthorized } from "@/lib/route-auth";
 import { transcribe } from "ai";
 import { createGroq } from "@ai-sdk/groq";
 import { getSettings } from "@/lib/settings";
@@ -6,6 +7,7 @@ import { getSettings } from "@/lib/settings";
  * using the AI SDK transcribe API. FAR faster than on-device Whisper
  * (~300ms vs ~10s) when the browser's native Web Speech API is unavailable. */
 export async function POST(request: Request) {
+  if (!(await requireSession())) return unauthorized();
   const settings = await getSettings();
   const key = settings.sttApiKey;
   if (!key) {

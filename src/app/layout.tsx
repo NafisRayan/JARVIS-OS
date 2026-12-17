@@ -7,8 +7,8 @@ import { jakarta, plexMono } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "JARVIS", template: "%s · JARVIS" },
-  description: "Personal voice assistant",
+  title: { default: "JARVIS OS", template: "%s · JARVIS OS" },
+  description: "Self-hosted Personal AI OS & Autonomous Coding Agent",
   manifest: "/manifest.json",
 };
 

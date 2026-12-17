@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { connection } from "next/server";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { ownerOnly, requireOwner, requireSession, unauthorized } from "@/lib/route-auth";
 import {
   clearHookEvents,
   deleteHookEvent,
@@ -11,10 +10,8 @@ import {
 
 export async function GET() {
   await connection(); // request-time: avoid prerender DB access
-  const sessionOk = await isValidSession((await cookies()).get(SESSION_COOKIE)?.value);
-  if (!sessionOk) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   const secret = await ensureHookSecret();
   const events = await recentHookEvents(20);
   return NextResponse.json({ secret, events });
@@ -22,10 +19,8 @@ export async function GET() {
 
 export async function DELETE(request: Request) {
   await connection();
-  const sessionOk = await isValidSession((await cookies()).get(SESSION_COOKIE)?.value);
-  if (!sessionOk) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   const url = new URL(request.url);
   if (url.searchParams.get("all") === "1") {
     await clearHookEvents();

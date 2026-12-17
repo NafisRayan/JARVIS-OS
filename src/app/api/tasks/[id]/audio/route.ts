@@ -1,3 +1,4 @@
+import { requireSession, unauthorized } from "@/lib/route-auth";
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import { eq } from "drizzle-orm";
@@ -10,9 +11,10 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   await connection();
+  if (!(await requireSession())) return unauthorized();
   const { id } = await params;
-  const taskId = Number.parseInt(id, 10);
-  if (!Number.isFinite(taskId)) {
+  const taskId = Number(id);
+  if (!Number.isInteger(taskId) || taskId <= 0) {
     return NextResponse.json({ error: "invalid id" }, { status: 400 });
   }
   const rows = await db

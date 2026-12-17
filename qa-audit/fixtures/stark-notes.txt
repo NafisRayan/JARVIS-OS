@@ -1,1 +1,0 @@
-JARVIS QA fixture document. The secret code word for the audit is BUMBLEBEE-42. This file tests RAG upload and retrieval.

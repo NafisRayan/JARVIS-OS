@@ -1,9 +1,11 @@
+import { requireSession, unauthorized } from "@/lib/route-auth";
 import { generateText } from "ai";
 import { getChatModel } from "@/lib/ai";
 
 /* Suggests 3 short follow-up questions for the assistant's latest reply,
  * mirroring the reference's suggested-replies feature. */
 export async function POST(request: Request) {
+  if (!(await requireSession())) return unauthorized();
   const body = (await request.json().catch(() => null)) as { reply?: string } | null;
   const reply = body?.reply?.trim();
   if (!reply) {

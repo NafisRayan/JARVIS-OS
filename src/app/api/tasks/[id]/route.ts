@@ -1,3 +1,4 @@
+import { requireSession, unauthorized } from "@/lib/route-auth";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -18,6 +19,7 @@ function notFound() {
 
 /** PATCH { enabled?, cron?, prompt?, name? } — partial update. */
 export async function PATCH(request: Request, params: Params) {
+  if (!(await requireSession())) return unauthorized();
   const id = await taskId(params);
   if (id === null) return NextResponse.json({ error: "invalid id" }, { status: 400 });
   const body = (await request.json().catch(() => null)) as {
@@ -48,6 +50,7 @@ export async function PATCH(request: Request, params: Params) {
 }
 
 export async function DELETE(request: Request, params: Params) {
+  if (!(await requireSession())) return unauthorized();
   const id = await taskId(params);
   if (id === null) return NextResponse.json({ error: "invalid id" }, { status: 400 });
   const [task] = await db.delete(scheduledTasks).where(eq(scheduledTasks.id, id)).returning();
@@ -57,6 +60,7 @@ export async function DELETE(request: Request, params: Params) {
 
 /** POST = run now (same path as a scheduled fire). */
 export async function POST(request: Request, params: Params) {
+  if (!(await requireSession())) return unauthorized();
   const id = await taskId(params);
   if (id === null) return NextResponse.json({ error: "invalid id" }, { status: 400 });
   const result = await runTask(id);

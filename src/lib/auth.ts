@@ -1,7 +1,10 @@
 export const SESSION_COOKIE = "jarvis_session";
 
 export function passphrase(): string {
-  return process.env.JARVIS_PASSPHRASE || "jarvis";
+  const configured = process.env.JARVIS_PASSPHRASE?.trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "production") return "";
+  return "jarvis";
 }
 
 function constantTimeEqualHex(a: string, b: string): boolean {
@@ -28,7 +31,9 @@ async function sha256Hex(input: string): Promise<string> {
 }
 
 export async function expectedSessionToken(): Promise<string> {
-  return sha256Hex(`jarvis:${passphrase()}`);
+  const secret = passphrase();
+  if (!secret) return "";
+  return sha256Hex(`jarvis:${secret}`);
 }
 
 export async function isValidSession(token: string | undefined): Promise<boolean> {
@@ -38,5 +43,7 @@ export async function isValidSession(token: string | undefined): Promise<boolean
     const { validateDeviceToken } = await import("@/lib/devices");
     return (await validateDeviceToken(token)) !== null;
   }
-  return constantTimeEqualHex(token, await expectedSessionToken());
+  const expected = await expectedSessionToken();
+  if (!expected) return false;
+  return constantTimeEqualHex(token, expected);
 }

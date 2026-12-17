@@ -1,8 +1,10 @@
+import { requireSession, unauthorized, requireOwner, ownerOnly } from "@/lib/route-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSettings, toPublicSettings, updateSettings, type Settings } from "@/lib/settings";
 
 export async function GET() {
+  if (!(await requireSession())) return unauthorized();
   const s = await getSettings();
   // Display-only: whether the Telegram bridge env vars are present (not persisted).
   const telegramConfigured = Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_WEBHOOK_SECRET);
@@ -43,6 +45,8 @@ const SettingsPatch = z
   .partial();
 
 export async function PUT(request: Request) {
+  if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   const parsed = SettingsPatch.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid body", issues: parsed.error.issues }, { status: 400 });

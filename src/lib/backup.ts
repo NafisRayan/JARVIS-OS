@@ -198,7 +198,7 @@ function assertShape(
   return items as Record<string, unknown>[];
 }
 
-const isNonEmptyString = (v: unknown) => typeof v === "string";
+const isNonEmptyString = (v: unknown) => typeof v === "string" && v.trim().length > 0;
 
 /** Validate every collection BEFORE touching the database, so a malformed
  * backup can never leave the user with data deleted and nothing restored. */
@@ -258,6 +258,15 @@ export async function importBackup(backup: Backup): Promise<{ counts: Record<str
   // Backups never carry provider keys: keep each stored key for the profile
   // with the same name + base URL, so a restore doesn't log the owner out.
   const storedKeys = new Map<string, string>();
+  // Guard generated_images restoration on table existence (pre-push deploys).
+  let restoreImages = Array.isArray(backup.images);
+  if (restoreImages) {
+    try {
+      await db.select({ id: generatedImages.id }).from(generatedImages).limit(1);
+    } catch {
+      restoreImages = false;
+    }
+  }
   // Restore profiles only when the backup carries them AND the table exists:
   // a pre-push deploy skips them instead of failing the whole restore.
   let restoreProviders = Array.isArray(backup.providers);
@@ -323,7 +332,7 @@ export async function importBackup(backup: Backup): Promise<{ counts: Record<str
     }
     // Only when the backup actually carries images — legacy backups (field
     // absent) must not wipe generated_images with nothing to restore.
-    if (Array.isArray(backup.images)) {
+    if (restoreImages) {
       await tx.delete(generatedImages);
       if (valid.images.length) {
         await tx.insert(generatedImages).values(

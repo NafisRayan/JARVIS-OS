@@ -1,3 +1,4 @@
+import { requireSession, unauthorized, requireOwner, ownerOnly } from "@/lib/route-auth";
 import { NextResponse } from "next/server";
 import { OAUTH_STATE_COOKIE, exchangeCodeForTokens } from "@/lib/tools/gmail";
 import { safeEqual } from "@/lib/auth";
@@ -10,6 +11,8 @@ function errorRedirect(origin: string) {
 }
 
 export async function GET(request: Request) {
+  if (!(await requireSession())) return unauthorized();
+  if (!(await requireOwner())) return ownerOnly();
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   if (!code) {
