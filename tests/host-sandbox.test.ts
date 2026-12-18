@@ -91,24 +91,50 @@ describe("LocalHostSandboxSession", () => {
     }
   });
 
-  it("rejects symlinks inside the workspace that point outside it", async () => {
-    const outside = path.join(root, "..", "outside-target.txt");
-    await fs.writeFile(outside, "escaped");
-    const link = path.join(root, "evil-link.txt");
+  it("rejects reads through a symlinked directory outside the root", async () => {
+    const outsideDir = path.join(root, "..", "outside-link-target");
+    await fs.mkdir(outsideDir, { recursive: true });
+    await fs.writeFile(path.join(outsideDir, "escaped.txt"), "escaped");
+    const link = path.join(root, "evil-link");
+    // Junctions are creatable without admin rights on Windows and realpath
+    // resolves them exactly like directory symlinks.
+    const type = process.platform === "win32" ? "junction" : "dir";
+    const created = await fs.symlink(outsideDir, link, type).then(
+      () => true,
+      () => false,
+    );
     try {
-      await fs.symlink(outside, link);
-    } catch {
-      // Windows without developer mode cannot create symlinks — skip.
-      return;
+      if (!created) return; // Symlink privileges unavailable — skip.
+      await expect(session.readFile({ path: "evil-link/escaped.txt" })).rejects.toThrow(
+        "Path escapes the workspace root",
+      );
+    } finally {
+      await fs.rm(link, { force: true }).catch(() => {});
+      await fs.rm(outsideDir, { recursive: true, force: true }).catch(() => {});
     }
-    expect.assertions(1);
+  });
+
+  it("rejects nested writes under a symlinked directory outside the root", async () => {
+    const outsideDir = path.join(root, "..", "outside-nested");
+    await fs.mkdir(outsideDir, { recursive: true });
+    const link = path.join(root, "evil-dir-link");
+    const type = process.platform === "win32" ? "junction" : "dir";
+    const created = await fs.symlink(outsideDir, link, type).then(
+      () => true,
+      () => false,
+    );
     try {
-      await session.readFile({ path: "evil-link.txt" });
-    } catch (err) {
-      expect(String(err)).toContain("Path escapes the workspace root");
+      if (!created) return;
+      // The intermediate directories do not exist yet, so a dirname-only
+      // check would miss this; the upward walk must catch it.
+      await expect(
+        session.writeTextFile({ path: "evil-dir-link/new-sub/pwned.txt", content: "x" }),
+      ).rejects.toThrow("Path escapes the workspace root");
+      await expect(fs.access(path.join(outsideDir, "new-sub"))).rejects.toThrow();
+    } finally {
+      await fs.rm(link, { force: true }).catch(() => {});
+      await fs.rm(outsideDir, { recursive: true, force: true }).catch(() => {});
     }
-    await fs.unlink(link).catch(() => {});
-    await fs.unlink(outside).catch(() => {});
   });
 
   it("runs commands with arguments and pipes through the session shell", async () => {

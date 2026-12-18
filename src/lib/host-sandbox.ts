@@ -49,6 +49,7 @@ export class LocalHostSandboxSession implements SandboxSession {
   readonly description: string;
   private readonly root: string;
   private readonly rootPosix: string;
+  private cachedRealRoot: string | undefined;
 
   /** Overload surface mirrors the harness SandboxSession contract so the
    * adapter's call sites type-check against either substrate. */
@@ -115,20 +116,46 @@ export class LocalHostSandboxSession implements SandboxSession {
   }
 
   /** Realpath-verified resolve: catches symlinks inside the workspace that
-   * point outside it, which the lexical clamp cannot see. For not-yet-existing
-   * paths, the deepest existing ancestor is verified instead (small TOCTOU
-   * window remains between check and open — accepted; the workspace is
-   * user-owned code execution anyway). */
+   * point outside it, which the lexical clamp cannot see. Walks UP to the
+   * deepest existing ancestor — a single dirname check misses nested writes
+   * like "evil-dir-link/new-sub/pwned.txt", whose intermediate directories
+   * do not exist yet but whose "evil-dir-link" symlink would be followed by
+   * the subsequent recursive mkdir. The small TOCTOU window between check
+   * and open remains (accepted; the workspace is user-owned code execution). */
   private async resolveReal(relPath: string): Promise<string> {
     const abs = this.resolve(relPath);
-    const real = await fs.realpath(abs).catch(() => undefined);
-    if (real) {
-      this.assertInside(real, relPath);
-      return real;
+    const realRoot = await this.realRootPath();
+    let probe = abs;
+    for (;;) {
+      const real = await fs.realpath(probe).catch(() => undefined);
+      if (real) {
+        this.assertInsideReal(real, realRoot, relPath);
+        return abs;
+      }
+      const parent = path.dirname(probe);
+      if (parent === probe) break;
+      probe = parent;
     }
-    const realParent = await fs.realpath(path.dirname(abs)).catch(() => undefined);
-    if (realParent) this.assertInside(realParent, relPath);
-    return abs;
+    // Reached the filesystem root without resolving anything: the lexical
+    // clamp already passed, so this can only happen if the workspace root
+    // vanished mid-flight. Fail closed.
+    throw new Error(`Path escapes the workspace root: ${relPath}`);
+  }
+
+  /** realpath of the workspace root, cached. macOS (/var → /private/var) and
+   * symlinked workspace directories make lexical root comparisons reject
+   * every legitimate operation, so realpath checks must compare real-to-real. */
+  private async realRootPath(): Promise<string> {
+    if (this.cachedRealRoot === undefined) {
+      this.cachedRealRoot = await fs.realpath(this.root).catch(() => this.root);
+    }
+    return this.cachedRealRoot;
+  }
+
+  private assertInsideReal(real: string, realRoot: string, relPath: string): void {
+    if (real !== realRoot && !real.startsWith(realRoot + path.sep)) {
+      throw new Error(`Path escapes the workspace root: ${relPath}`);
+    }
   }
 
   private async resolveWorkingDirectory(workingDirectory?: string): Promise<string> {
@@ -283,8 +310,10 @@ export class LocalHostSandboxSession implements SandboxSession {
     } else {
       // Agent commands arrive as shell strings ("npm test", "ls -la | wc").
       // shell:false would treat the whole string as an executable filename
-      // and ENOENT on every Linux/macOS command with arguments.
-      child = nodeSpawn("/bin/bash", ["-lc", options.command], { cwd, env });
+      // and ENOENT on every Linux/macOS command with arguments. Alpine and
+      // other minimal images ship sh without bash.
+      const shell = existsSync("/bin/bash") ? ["/bin/bash", "-lc"] : ["/bin/sh", "-c"];
+      child = nodeSpawn(shell[0], [shell[1], options.command], { cwd, env });
     }
 
     const abort = () => void child.kill();
