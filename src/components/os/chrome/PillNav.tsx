@@ -21,6 +21,10 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
   const compactLg = view === "chat" && dockedLeft;
   // Code has its own full-height shell, so the nav docks inside its top-right header.
   const compactMd = view === "code" || view === "browser";
+  // Docked states share space with host chrome (Code header reserve is
+  // md:pr-[330px]; the chat sidebar footer holds LOG OUT) — the pill shrinks
+  // there instead of floating its full fluid size over controls.
+  const compact = compactLg || compactMd;
 
   const isDataOrSettings = view === "data" || view === "settings";
   const hideNav = hidden || isDataOrSettings;
@@ -41,10 +45,11 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
         // viewport (clamp), so the capsule fits every width from 320px phones
         // to ultra-wide without stepped jumps. whitespace-nowrap keeps the
         // single-row pill shape; max-w guards pathological locales.
-        "fixed z-50 flex max-w-[calc(100vw-16px)] items-center whitespace-nowrap rounded-full bg-os-pill p-[clamp(3px,0.5vw,6px)] backdrop-blur-[10px]",
+        "fixed z-50 flex max-w-[calc(100vw-16px)] items-center whitespace-nowrap rounded-full bg-os-pill backdrop-blur-[10px]",
+        compact ? "p-1" : "p-[clamp(3px,0.5vw,6px)]",
         "transition-[left,bottom,translate,opacity] duration-500 ease-os",
         "bottom-[calc(16px+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 sm:bottom-[calc(38px+env(safe-area-inset-bottom))]",
-        compactLg && "lg:left-[18px] lg:translate-x-0",
+        compactLg && "lg:left-[18px] lg:bottom-[74px] lg:translate-x-0",
         compactMd && "md:bottom-[calc(100%-10px)] md:left-[calc(100%-16px)] md:-translate-x-full md:translate-y-full",
         hideNav && "pointer-events-none opacity-0",
       )}
@@ -63,7 +68,9 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
             data-active={active}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative z-10 rounded-full px-[clamp(10px,2vw,26px)] text-[clamp(12px,1.4vw,16px)] leading-[clamp(34px,3.6vw,52px)] font-medium transition-colors duration-300",
+              compact
+                ? "relative z-10 rounded-full px-[14px] text-[12px] leading-[34px] font-medium transition-colors duration-300"
+                : "relative z-10 rounded-full px-[clamp(10px,2vw,26px)] text-[clamp(12px,1.4vw,16px)] leading-[clamp(34px,3.6vw,52px)] font-medium transition-colors duration-300",
               active ? "text-os-ink" : "text-os-bright",
             )}
           >
