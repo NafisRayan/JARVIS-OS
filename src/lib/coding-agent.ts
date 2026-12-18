@@ -1,5 +1,9 @@
 import { randomBytes } from "node:crypto";
+import { promises as fs } from "node:fs";
+import path from "node:path";
 import { desc, eq } from "drizzle-orm";
+import { LocalHostSandboxSession } from "./host-sandbox";
+import type { Experimental_SandboxSession } from "@ai-sdk/provider-utils";
 import type { BuiltinToolApprovalPolicy, HarnessAgentNonDurableCheckpoint } from "@ai-sdk/harness/agent";
 import type { HarnessV2Reasoning } from "@ai-sdk/harness";
 import type { PiHarnessSettings } from "@ai-sdk/harness-pi";
@@ -11,6 +15,7 @@ import { logUsage } from "@/lib/usage";
 
 export type CodingApprovalMode = "safe" | "auto" | "strict";
 export type CodingRuntime = "node24" | "node22" | "python3.13";
+export type CodingRuntimeMode = "sandbox" | "host";
 export type CodingThinkingLevel = "low" | "medium" | "high";
 
 export type CodingWorkspace = typeof codingWorkspaces.$inferSelect;
@@ -95,6 +100,7 @@ export function normalizeUserPartsForPi<T extends { type: string }>(parts: reado
 export function buildPiProviderConfig(provider: Provider): {
   providerId: string;
   modelId: string;
+  authProvider: "anthropic" | "openai";
   providers: NonNullable<PiHarnessSettings["providers"]>;
   env: Record<string, string>;
 } {
@@ -102,15 +108,25 @@ export function buildPiProviderConfig(provider: Provider): {
   const baseUrl = provider.baseUrl.replace(/\/+$/, "");
   const api = /anthropic\.com/i.test(baseUrl) ? "anthropic-messages" : "openai-completions";
   const envKey = "JARVIS_CODING_API_KEY";
+  // HarnessAgent auth.provider must be a builtin credential family
+  // (anthropic, openai, …) — the custom model provider id is rejected there.
+  // The gateway baseUrl and key still come from the custom provider config;
+  // this only selects which credential decoder resolves the key.
+  const authProvider = api === "anthropic-messages" ? "anthropic" : "openai";
+  const authEnvKey = api === "anthropic-messages" ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY";
 
   return {
     providerId,
+    authProvider,
     modelId: `${providerId}/${provider.model}`,
     providers: {
       [providerId]: {
         name: provider.name || "JARVIS Provider",
         baseUrl,
-        apiKey: `$${envKey}`,
+        // Inline the key: the auth env map gates credential resolution, but
+        // provider-config `$VAR` refs expand from process.env, which never
+        // sees that map — the literal is the reliable path.
+        apiKey: provider.apiKey || "ollama",
         api,
         authHeader: api === "openai-completions",
         models: [
@@ -128,6 +144,7 @@ export function buildPiProviderConfig(provider: Provider): {
     },
     env: {
       [envKey]: provider.apiKey || "ollama",
+      [authEnvKey]: provider.apiKey || "ollama",
     },
   };
 }
@@ -204,6 +221,7 @@ export async function createWorkspace(input: {
   runtime?: CodingRuntime;
   approvalMode?: CodingApprovalMode;
   previewPort?: number;
+  runtimeMode?: CodingRuntimeMode;
 }): Promise<CodingWorkspace> {
   const name = input.name.trim().slice(0, 80) || "Untitled Workspace";
   const sandboxName = slugSandboxName(name);
@@ -215,6 +233,7 @@ export async function createWorkspace(input: {
       runtime: input.runtime ?? "node24",
       approvalMode: input.approvalMode ?? "safe",
       previewPort: input.previewPort ?? 3000,
+      runtimeMode: input.runtimeMode ?? "sandbox",
       status: "idle",
       updatedAt: new Date(),
     })
@@ -227,7 +246,7 @@ export async function updateWorkspace(
   patch: Partial<
     Pick<
       CodingWorkspace,
-      "name" | "approvalMode" | "previewPort" | "previewUrl" | "sandboxId" | "snapshotId" | "status" | "sessionId" | "checkpoint" | "pendingApproval" | "lastError"
+      "name" | "approvalMode" | "previewPort" | "previewUrl" | "runtimeMode" | "sandboxId" | "snapshotId" | "status" | "sessionId" | "checkpoint" | "pendingApproval" | "lastError"
     >
   >,
 ): Promise<CodingWorkspace | null> {
@@ -242,6 +261,10 @@ export async function updateWorkspace(
 export async function deleteWorkspace(id: number): Promise<boolean> {
   const existing = await getWorkspace(id);
   if (!existing) return false;
+  if (isHostWorkspace(existing)) {
+    // Best-effort removal of the host workspace directory.
+    await fs.rm(await hostWorkspaceDir(existing), { recursive: true, force: true }).catch(() => {});
+  }
   if (existing.sandboxId && isSandboxConfigured()) {
     try {
       const { Sandbox } = await import("@vercel/sandbox");
@@ -295,6 +318,66 @@ export async function clearWorkspaceMessages(workspaceId: number): Promise<void>
   await updateWorkspace(workspaceId, { sessionId: null, checkpoint: null, lastError: null });
 }
 
+/** The execution substrate behind one workspace: a Vercel Sandbox VM session
+ * or a LocalHostSandboxSession on the machine hosting the app. */
+export type WorkspaceExecution = {
+  kind: "sandbox" | "host";
+  session: Experimental_SandboxSession;
+  sandboxName: string | undefined;
+  previewUrl: string | null;
+};
+
+/** True when this workspace executes on the machine hosting the app instead
+ * of a Vercel Sandbox VM. */
+export function isHostWorkspace(workspace: CodingWorkspace): boolean {
+  return workspace.runtimeMode === "host";
+}
+
+/** Root directory for host-mode workspace files. Overridable for VPS layouts
+ * that keep projects outside the app tree. */
+export function hostWorkspacesRoot(): string {
+  return process.env.CODING_HOST_WORKSPACES_DIR || path.join(process.cwd(), ".coding-workspaces");
+}
+
+/** Deterministic per-workspace directory on the host; created on first use.
+ * Keyed by id alone — slugSandboxName embeds random bytes, so a name-derived
+ * path would change between calls and scatter one workspace across dirs. */
+export async function hostWorkspaceDir(workspace: CodingWorkspace): Promise<string> {
+  const dir = path.join(hostWorkspacesRoot(), `ws-${workspace.id}`);
+  await fs.mkdir(dir, { recursive: true });
+  return dir;
+}
+
+/** Opens the execution substrate for a turn: a Vercel Sandbox VM in sandbox
+ * mode, or the LocalHostSandboxSession (fs + child_process on this machine)
+ * in host mode. Pi's builtin tools run against either transparently. */
+export async function openWorkspaceExecution(workspace: CodingWorkspace): Promise<WorkspaceExecution> {
+  if (isHostWorkspace(workspace)) {
+    const session = new LocalHostSandboxSession(await hostWorkspaceDir(workspace), `ws-${workspace.id}`);
+    await session.ensureRoot();
+    return {
+      kind: "host",
+      session,
+      sandboxName: undefined,
+      previewUrl: `http://localhost:${workspace.previewPort}`,
+    };
+  }
+  const sandbox = await openWorkspaceSandbox(workspace);
+  const { createVercelNetworkSandboxSessionFromNativeSandbox } = await import("@ai-sdk/sandbox-vercel");
+  let previewUrl: string | null = null;
+  try {
+    previewUrl = sandbox.domain(workspace.previewPort);
+  } catch {
+    // Port may not be mapped yet; leave null.
+  }
+  return {
+    kind: "sandbox",
+    session: createVercelNetworkSandboxSessionFromNativeSandbox(sandbox),
+    sandboxName: sandbox.name,
+    previewUrl,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Vercel Sandbox Lifecycle & Inspection Helpers
 // ---------------------------------------------------------------------------
@@ -344,7 +427,8 @@ export async function openWorkspaceSandbox(workspace: CodingWorkspace): Promise<
 }
 
 export async function stopWorkspaceSandbox(workspace: CodingWorkspace): Promise<{ snapshotId: string | null }> {
-  if (!isSandboxConfigured() || !workspace.sandboxId) {
+  if (isHostWorkspace(workspace) || !isSandboxConfigured() || !workspace.sandboxId) {
+    // Host mode has no VM to stop; the workspace simply parks.
     await updateWorkspace(workspace.id, { status: "stopped" });
     return { snapshotId: workspace.snapshotId };
   }
@@ -357,7 +441,41 @@ export async function stopWorkspaceSandbox(workspace: CodingWorkspace): Promise<
   return { snapshotId };
 }
 
+const SKIP_HOST_DIRS: Record<string, true> = { node_modules: true, ".git": true, ".next": true };
+
+/** Recursively lists host workspace files (depth ≤ 4, skipping dependency and
+ * build directories) — the portable replacement for the sandbox find command,
+ * which does not exist on Windows hosts without bash. */
+async function listHostWorkspaceFiles(root: string): Promise<string[]> {
+  const out: string[] = [];
+  const walk = async (rel: string, depth: number): Promise<void> => {
+    if (depth > 4 || out.length >= 300) return;
+    let entries;
+    try {
+      entries = await fs.readdir(path.join(root, rel), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (out.length >= 300) return;
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (SKIP_HOST_DIRS[entry.name]) continue;
+        out.push(`${childRel}/`);
+        await walk(childRel, depth + 1);
+      } else {
+        out.push(childRel);
+      }
+    }
+  };
+  await walk("", 1);
+  return out.sort().slice(0, 300);
+}
+
 export async function listWorkspaceFiles(workspace: CodingWorkspace): Promise<string[]> {
+  if (isHostWorkspace(workspace)) {
+    return listHostWorkspaceFiles(await hostWorkspaceDir(workspace));
+  }
   const sandbox = await openWorkspaceSandbox(workspace);
   const res = await sandbox.runCommand({
     cmd: "bash",
@@ -375,6 +493,12 @@ export async function listWorkspaceFiles(workspace: CodingWorkspace): Promise<st
 
 export async function readWorkspaceFile(workspace: CodingWorkspace, relPath: string): Promise<{ path: string; content: string }> {
   const clean = sanitizeRelativePath(relPath);
+  if (isHostWorkspace(workspace)) {
+    const session = new LocalHostSandboxSession(await hostWorkspaceDir(workspace), `ws-${workspace.id}`);
+    const text = await session.readTextFile({ path: clean, encoding: "utf-8" });
+    if (text === null) throw new Error(`File not found: ${clean}`);
+    return { path: clean, content: text.slice(0, 128 * 1024) };
+  }
   const sandbox = await openWorkspaceSandbox(workspace);
   const buf = await sandbox.readFileToBuffer({ path: clean });
   if (!buf) throw new Error(`File not found: ${clean}`);
@@ -383,6 +507,15 @@ export async function readWorkspaceFile(workspace: CodingWorkspace, relPath: str
 }
 
 export async function getWorkspaceDiff(workspace: CodingWorkspace): Promise<{ diff: string; status: string }> {
+  if (isHostWorkspace(workspace)) {
+    const session = new LocalHostSandboxSession(await hostWorkspaceDir(workspace), `ws-${workspace.id}`);
+    const res = await session.run({
+      command:
+        "if [ -d .git ]; then git status --short; echo '---DIFF---'; git diff --no-color | head -c 65536; else echo 'Not a git repository yet.'; fi",
+    });
+    const [statusPart, diffPart] = res.stdout.split("---DIFF---");
+    return { status: (statusPart ?? "").trim(), diff: (diffPart ?? "").trim() };
+  }
   const sandbox = await openWorkspaceSandbox(workspace);
   const cmd = await sandbox.runCommand({
     cmd: "bash",
@@ -405,6 +538,15 @@ export async function runWorkspaceCommand(
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   const trimmed = command.trim();
   if (!trimmed || trimmed.length > 4000) throw new Error("Command is empty or too long.");
+  if (isHostWorkspace(workspace)) {
+    const session = new LocalHostSandboxSession(await hostWorkspaceDir(workspace), `ws-${workspace.id}`);
+    const res = await session.run({ command: trimmed });
+    return {
+      stdout: res.stdout.slice(0, 64 * 1024),
+      stderr: res.stderr.slice(0, 32 * 1024),
+      exitCode: res.exitCode,
+    };
+  }
   const sandbox = await openWorkspaceSandbox(workspace);
   const res = await sandbox.runCommand({
     cmd: "bash",
@@ -420,6 +562,12 @@ export async function runWorkspaceCommand(
 
 export async function getWorkspacePreview(workspace: CodingWorkspace, port?: number): Promise<{ url: string; port: number }> {
   const targetPort = port ?? workspace.previewPort;
+  if (isHostWorkspace(workspace)) {
+    // Host mode serves previews from the app machine itself.
+    const url = `http://localhost:${targetPort}`;
+    await updateWorkspace(workspace.id, { previewPort: targetPort, previewUrl: url });
+    return { url, port: targetPort };
+  }
   const sandbox = await openWorkspaceSandbox(workspace);
   const url = sandbox.domain(targetPort);
   await updateWorkspace(workspace.id, { previewPort: targetPort, previewUrl: url });
@@ -515,8 +663,11 @@ export async function* streamApprovalTurn(
   yield* runTurnDrive(options);
 }
 
+/** Workspaces with a turn currently streaming in this server process. DB
+ * status ("running") outlives the turn — it must not gate new prompts. */
+const activeTurns = new Set<number>();
+
 async function* runTurnDrive(options: TurnDrive): AsyncGenerator<CodingStreamEvent> {
-  const startedAt = Date.now();
   const workspace = await getWorkspace(options.workspaceId);
   if (!workspace) {
     yield { type: "error", message: "Workspace not found." };
@@ -524,10 +675,34 @@ async function* runTurnDrive(options: TurnDrive): AsyncGenerator<CodingStreamEve
   }
 
   const resume = Boolean(options.approval);
-  if (!resume && (workspace.status === "running" || workspace.status === "waiting-approval")) {
-    yield { type: "error", message: "A turn is already active in this workspace. Wait for it to finish or stop the sandbox first." };
+  // Unconditional: covers resume drives too, so a double-clicked approve
+  // (or two tabs) cannot interleave sendToolApprovalResponses / checkpoint
+  // exports / status writes for the same workspace.
+  if (activeTurns.has(workspace.id)) {
+    yield { type: "error", message: "A turn is already streaming in this workspace. Wait for it to finish first." };
     return;
   }
+  // A suspended strict-mode turn owns the session: a new prompt would queue
+  // behind unresolved gates and never run. The UI keeps the decision cards
+  // until the user resolves them, then prompts flow again.
+  if (!resume && workspace.status === "waiting-approval") {
+    yield { type: "error", message: "This workspace has pending approvals. Approve or deny the cards above before sending a new prompt." };
+    return;
+  }
+  activeTurns.add(workspace.id);
+  try {
+    yield* runTurnDriveInner(options, workspace);
+  } finally {
+    activeTurns.delete(workspace.id);
+  }
+}
+
+async function* runTurnDriveInner(
+  options: TurnDrive,
+  workspace: CodingWorkspace,
+): AsyncGenerator<CodingStreamEvent> {
+  const startedAt = Date.now();
+  const resume = Boolean(options.approval);
   if (resume && workspace.status !== "waiting-approval") {
     yield { type: "error", message: "No approval is pending for this workspace." };
     return;
@@ -539,8 +714,8 @@ async function* runTurnDrive(options: TurnDrive): AsyncGenerator<CodingStreamEve
     return;
   }
 
-  if (!isSandboxConfigured()) {
-    yield { type: "error", message: SANDBOX_NOT_CONFIGURED };
+  if (!isHostWorkspace(workspace) && !isSandboxConfigured()) {
+    yield { type: "error", message: "Vercel Sandbox is not configured. Switch this workspace to Host mode to run without it." };
     return;
   }
 
@@ -555,38 +730,35 @@ async function* runTurnDrive(options: TurnDrive): AsyncGenerator<CodingStreamEve
     });
   }
 
-  yield { type: "status", status: "Starting Vercel Sandbox..." };
+  const hostMode = isHostWorkspace(workspace);
+  yield {
+    type: "status",
+    status: hostMode ? "Preparing host workspace..." : "Starting Vercel Sandbox...",
+  };
 
-  let sandbox: Sandbox;
+  let execution: WorkspaceExecution;
   try {
-    sandbox = await openWorkspaceSandbox(workspace);
+    execution = await openWorkspaceExecution(workspace);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to open sandbox.";
+    const message = err instanceof Error ? err.message : "Failed to open the execution environment.";
     await updateWorkspace(workspace.id, { status: "error", lastError: message });
     yield { type: "error", message };
     return;
   }
 
-  let previewUrl: string | null = workspace.previewUrl;
-  try {
-    previewUrl = sandbox.domain(workspace.previewPort);
-  } catch {
-    // ignore
-  }
+  const previewUrl: string | null = execution.previewUrl ?? workspace.previewUrl;
 
   yield {
     type: "status",
-    status: "Sandbox ready. Running Pi agent...",
-    sandboxId: sandbox.name,
+    status: hostMode ? "Host ready. Running Pi agent..." : "Sandbox ready. Running Pi agent...",
+    sandboxId: execution.sandboxName,
     previewUrl,
   };
 
-  const [{ HarnessAgent }, { createPi }, { createVercelNetworkSandboxSessionFromNativeSandbox }] =
-    await Promise.all([
-      import("@ai-sdk/harness/agent"),
-      import("@ai-sdk/harness-pi"),
-      import("@ai-sdk/sandbox-vercel"),
-    ]);
+  const [{ HarnessAgent }, { createPi }] = await Promise.all([
+    import("@ai-sdk/harness/agent"),
+    import("@ai-sdk/harness-pi"),
+  ]);
 
   const piProvider = buildPiProviderConfig(provider);
   const agent = new HarnessAgent({
@@ -596,13 +768,17 @@ async function* runTurnDrive(options: TurnDrive): AsyncGenerator<CodingStreamEve
     instructions: `${CODING_SYSTEM_INSTRUCTIONS}\nWorkspace preview port: ${workspace.previewPort}.`,
     auth: {
       mode: "direct",
-      provider: piProvider.providerId,
+      provider: piProvider.authProvider,
       env: piProvider.env,
     },
     builtinToolApprovalPolicy: buildApprovalPolicy(approvalMode),
+    // HarnessV2 sessions resolve their sandbox through this hook. The Vercel
+    // network session self-provides one; the bare LocalHostSandboxSession
+    // does not, so the resolver returns the already-open execution session.
+    getSandboxSession: async () => execution.session,
   });
 
-  const sandboxSession = createVercelNetworkSandboxSessionFromNativeSandbox(sandbox);
+  const sandboxSession = execution.session;
   const priorCheckpoint =
     workspace.checkpoint &&
     typeof workspace.checkpoint === "object" &&
@@ -617,6 +793,12 @@ async function* runTurnDrive(options: TurnDrive): AsyncGenerator<CodingStreamEve
     resumeFrom: priorCheckpoint,
     abortSignal: options.abortSignal,
   });
+  const harnessSession = session;
+
+  // Tool execution resolves the sandbox through the SESSION's resolver. A
+  // checkpoint-restored session has no resolver bound — bind it to the open
+  // execution session or restored builtin tools silently no-op.
+  harnessSession.setSandboxSessionResolver?.(async () => execution.session);
 
   if (options.approval) {
     await agent.sendToolApprovalResponses({
@@ -751,9 +933,12 @@ async function* runTurnDrive(options: TurnDrive): AsyncGenerator<CodingStreamEve
       }).catch(() => {});
     }
 
+    // HarnessV2 checkpoints export from the agent, not the session handle.
     let checkpoint: HarnessAgentNonDurableCheckpoint | undefined;
-    if ("exportCheckpoint" in session && typeof session.exportCheckpoint === "function") {
-      checkpoint = await session.exportCheckpoint().catch(() => undefined);
+    try {
+      checkpoint = await agent.exportCheckpoint({ session });
+    } catch {
+      // Export can refuse for non-durable sessions; keep the previous one.
     }
 
     if (pendingApprovals.size) {
@@ -778,7 +963,7 @@ async function* runTurnDrive(options: TurnDrive): AsyncGenerator<CodingStreamEve
         type: "done",
         text: fullText.trim(),
         workspaceId: workspace.id,
-        sandboxId: sandbox.name,
+        sandboxId: execution.sandboxName,
         previewUrl,
         pendingApproval: pending,
       };
@@ -809,12 +994,27 @@ async function* runTurnDrive(options: TurnDrive): AsyncGenerator<CodingStreamEve
       type: "done",
       text: fullText.trim(),
       workspaceId: workspace.id,
-      sandboxId: sandbox.name,
+      sandboxId: execution.sandboxName,
       previewUrl,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Coding agent failed.";
-    await updateWorkspace(workspace.id, { status: "error", lastError: message, pendingApproval: null });
+    // An abort or stream error mid-turn must NOT destroy persisted approval
+    // cards: the harness session is still suspended behind them, and wiping
+    // them makes every later resume hit "No approval is pending" while the
+    // workspace stays gated. Preserve whatever is on disk.
+    const current = await getWorkspace(workspace.id).catch(() => null);
+    // Cards newly emitted during the errored turn live only in this map
+    // until the stream-end save; prefer them over the stale DB snapshot.
+    const pendingApproval =
+      pendingApprovals.size > 0
+        ? [...pendingApprovals.values()]
+        : (current?.pendingApproval ?? null);
+    await updateWorkspace(workspace.id, {
+      status: pendingApproval ? "waiting-approval" : "error",
+      lastError: message,
+      pendingApproval,
+    });
     yield { type: "error", message };
   } finally {
     if (options.autoStop) {

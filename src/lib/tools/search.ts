@@ -203,7 +203,7 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
         break variantLoop;
       }
       try {
-        const results = await scrapeHtmlResults(source(encoded), limit);
+        const results = await scrapeHtmlResults(source(encoded), limit, chainDeadline);
         if (results.length) {
           cacheSet(cacheKey, results);
           return results;
@@ -214,6 +214,17 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
         await backoffAfterFailure(err);
       }
     }
+  }
+
+  // Budget exhaustion must surface as a provider failure, not as silent "no
+  // results": an early empty-200 (exactly what a DDG challenge page gives)
+  // would otherwise mask every source that never got its turn.
+  if (Date.now() >= chainDeadline) {
+    throw new Error(
+      `Web search is temporarily unavailable (the chain budget ran out): ${
+        lastError instanceof Error ? lastError.message : "no provider responded in time"
+      }`,
+    );
   }
 
   if (sawEmptyPage) return [];
@@ -265,18 +276,22 @@ const ENGINE_HOST_RE =
 
 /** Scrapes one search-results HTML page through the rendering proxy. The
  * whole request+read is raced against a timer: the request signal aborts the
- * connection, but a hung response body would otherwise evade it. */
-async function scrapeHtmlResults(sourceUrl: string, limit: number): Promise<SearchResult[]> {
+ * connection, but a hung response body would otherwise evade it. The race
+ * bound is the smaller of the render timeout and the chain's remaining
+ * budget, so a source started just before the deadline can't run past it. */
+async function scrapeHtmlResults(sourceUrl: string, limit: number, deadlineMs: number): Promise<SearchResult[]> {
+  const remaining = deadlineMs - Date.now();
+  const bound = Math.min(JINA_TIMEOUT_MS, Math.max(remaining, 1));
   const text = await withTimeout(
     (async () => {
       const res = await fetch(`https://r.jina.ai/${sourceUrl}`, {
         headers: DDG_HEADERS,
-        signal: AbortSignal.timeout(JINA_TIMEOUT_MS),
+        signal: AbortSignal.timeout(bound),
       });
       if (!res.ok) throw new EndpointStatusError("html-scrape", res.status);
       return res.text();
     })(),
-    JINA_TIMEOUT_MS,
+    bound,
     "html-scrape",
   );
   return parseMarkdownResults(text, limit);

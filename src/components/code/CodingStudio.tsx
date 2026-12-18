@@ -42,6 +42,7 @@ type WorkspaceSummary = {
   runtime: string;
   status: "idle" | "running" | "stopped" | "error" | "waiting-approval";
   approvalMode: CodingApprovalMode;
+  runtimeMode: "sandbox" | "host";
   previewPort: number;
   previewUrl: string | null;
   lastError: string | null;
@@ -108,6 +109,7 @@ export default function CodingStudio({
 
   const [prompt, setPrompt] = useState("");
   const [approvalMode, setApprovalMode] = useState<CodingApprovalMode>("safe");
+  const [runtimeMode, setRuntimeMode] = useState<"sandbox" | "host">("sandbox");
   const [thinkingLevel, setThinkingLevel] = useState<CodingThinkingLevel>("medium");
   const [streaming, setStreaming] = useState(false);
   const streamingRef = useRef(false);
@@ -178,6 +180,7 @@ export default function CodingStudio({
       setMessages(data.messages);
       setPendingApprovals(data.workspace.status === "waiting-approval" ? (data.workspace.pendingApproval ?? []) : []);
       setApprovalMode(data.workspace.approvalMode);
+      setRuntimeMode(data.workspace.runtimeMode);
       setPreviewPortInput(String(data.workspace.previewPort || 3000));
       setPreviewUrl(data.workspace.previewUrl);
       const logs: TerminalEntry[] = [];
@@ -212,6 +215,9 @@ export default function CodingStudio({
       setMessages([]);
       setTerminalLogs([]);
       setPreviewUrl(null);
+      // Stale "host" here would silently route the next created workspace
+      // onto this machine (fs + child_process) without an explicit choice.
+      setRuntimeMode("sandbox");
     }
   }, []);
 
@@ -254,6 +260,7 @@ export default function CodingStudio({
         runtime: newRuntime,
         approvalMode,
         previewPort: newPort,
+        runtimeMode,
       }),
     });
     if (!res.ok) {
@@ -452,6 +459,24 @@ export default function CodingStudio({
       // suspension this also restores the pending approval cards from the DB.
       void loadWorkspaceDetail(targetId);
     }
+  };
+
+  /** Switches the workspace execution substrate (Sandbox ⇄ Host) server-side
+   * and locally. Blocked mid-stream. */
+  const setWorkspaceRuntimeMode = async (mode: "sandbox" | "host") => {
+    if (!selectedId || streamingRef.current || selectedWorkspace?.runtimeMode === mode) return;
+    const res = await fetch("/api/code/workspaces", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: selectedId, runtimeMode: mode }),
+    });
+    if (!res.ok) {
+      setError("Failed to switch runtime mode.");
+      return;
+    }
+    const { workspace } = (await res.json()) as { workspace: WorkspaceSummary };
+    setWorkspaces((prev) => prev.map((w) => (w.id === workspace.id ? { ...w, runtimeMode: workspace.runtimeMode } : w)));
+    setRuntimeMode(workspace.runtimeMode);
   };
 
   /** Reads one NDJSON turn stream body (POST /api/code or /api/code/approve)
@@ -978,12 +1003,37 @@ export default function CodingStudio({
               )}
             </div>
             <p className={cn("truncate text-[11px]", mutedText)}>
-              Pi Coding Agent · Vercel Sandbox
+              Pi Coding Agent · {runtimeMode === "host" ? "Host machine" : "Vercel Sandbox"}
             </p>
           </div>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2">
+          {selectedWorkspace && (
+            <div
+              className="flex items-center overflow-hidden rounded-full border"
+              title="Sandbox: agent runs in an isolated Vercel Sandbox VM · Host: agent runs directly on this machine (PC, VPS, or phone hosting the app)"
+            >
+              {(["sandbox", "host"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  disabled={streaming}
+                  onClick={() => void setWorkspaceRuntimeMode(mode)}
+                  className={cn(
+                    "min-h-9 px-3 py-1.5 text-xs capitalize transition-colors",
+                    runtimeMode === mode
+                      ? isOs
+                        ? "bg-os-field font-medium text-os-soft"
+                        : "bg-surface font-medium text-foreground"
+                      : mutedText,
+                  )}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="flex items-center gap-1.5" title="Safe: auto-approves edits & routine commands, denies destructive commands · Auto: allow all · Strict: approve edits & bash">
             <Shield className={cn("hidden h-3.5 w-3.5 shrink-0 sm:block", mutedText)} />
             <kit.Select
@@ -1007,7 +1057,7 @@ export default function CodingStudio({
             <option value="medium">Medium</option>
             <option value="high">High</option>
           </kit.Select>
-          {selectedWorkspace && (
+          {selectedWorkspace && runtimeMode === "sandbox" && (
             <kit.Pill
               variant="secondary"
               onClick={handleStopSandbox}

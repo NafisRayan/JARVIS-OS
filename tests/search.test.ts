@@ -109,6 +109,25 @@ describe("keyed API path", () => {
 });
 
 describe("URL-based search system", () => {
+  it("throws instead of returning silent no-results when the chain budget is exhausted", async () => {
+    // Every source would return an empty 200 (the DDG-challenge shape), but
+    // the clock jumps past the chain deadline the moment the first source
+    // actually runs — anchored to the fetch event, not to Date.now call
+    // counts, so internal clock-read refactors cannot break the test.
+    const emptyPage = page("Title: x\n\nMarkdown Content:\n[](https://html.duckduckgo.com/html?q=q)");
+    const realNow = Date.now();
+    let fetchStarted = false;
+    fetchMock.mockImplementation(async () => {
+      fetchStarted = true;
+      return emptyPage;
+    });
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => (fetchStarted ? realNow + 50_000 : realNow));
+    try {
+      await expect(webSearch("budget exhaustion probe", 5)).rejects.toThrow(/chain budget ran out/);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
   it("scrapes the DDG html results page through the renderer, parsing uddg targets", async () => {
     fetchMock.mockResolvedValueOnce(page(renderedUddgPage()));
 

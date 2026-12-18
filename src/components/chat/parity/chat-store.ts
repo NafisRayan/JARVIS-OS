@@ -58,9 +58,25 @@ export function useChatContext(): ChatContext {
  * (delete) from "this client is viewing a different session" (spare). Module
  * state like ChatContext — never persisted to localStorage. */
 let knownMessageIds: string[] = [];
+let claimsChatKey: string | null = null;
 
-export function setChatKnownIds(ids: string[]) {
-  knownMessageIds = ids;
+/** Accumulating claims: ids stay claimed for the lifetime of the current
+ * chat even after they scroll out of the rendered window, so window-overflow
+ * rows keep getting pruned on save. A changed chat key (session switch)
+ * resets the claim set — claims never leak across sessions. */
+export function setChatKnownIds(ids: string[], chatKey: string | null = null) {
+  if (chatKey !== claimsChatKey) {
+    claimsChatKey = chatKey;
+    knownMessageIds = [];
+  }
+  const seen = new Set(knownMessageIds);
+  for (const id of ids) {
+    if (!seen.has(id)) {
+      seen.add(id);
+      knownMessageIds.push(id);
+    }
+  }
+  if (knownMessageIds.length > 5000) knownMessageIds = knownMessageIds.slice(-5000);
 }
 
 export function clientDevice() {

@@ -467,6 +467,10 @@ export const codingWorkspaces = pgTable("coding_workspaces", {
   runtime: text("runtime").notNull().default("node24"),
   status: text("status", { enum: ["idle", "running", "stopped", "error", "waiting-approval"] }).notNull().default("idle"),
   approvalMode: text("approval_mode", { enum: ["safe", "auto", "strict"] }).notNull().default("safe"),
+  /** Execution substrate for the agent + workspace ops: "sandbox" runs in a
+   * Vercel Sandbox VM; "host" runs on the machine hosting the app (local PC,
+   * VPS, phone). */
+  runtimeMode: text("runtime_mode", { enum: ["sandbox", "host"] }).notNull().default("sandbox"),
   previewPort: integer("preview_port").notNull().default(3000),
   previewUrl: text("preview_url"),
   sessionId: text("session_id"),

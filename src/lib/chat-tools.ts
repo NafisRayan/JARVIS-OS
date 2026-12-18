@@ -47,7 +47,7 @@ import { loadMcpTools } from "@/lib/mcp";
 import { after } from "next/server";
 import { generateText } from "ai";
 import { execFile } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -84,20 +84,17 @@ const REGISTER_SOURCE = `import { register } from "node:module";
 register("./hooks.mjs", import.meta.url);
 `;
 
-/** Write the deny-hook files into the OS temp dir (only when missing) and
- * return the register path — or null when they cannot be prepared. Null must
- * fail closed: the fallback is never run unsandboxed. */
+/** Write the deny-hook files into a fresh private temp dir per run and return
+ * the register path — or null when they cannot be prepared. Null must fail
+ * closed: the fallback is never run unsandboxed. A fixed shared path would
+ * let a pre-planted (or stale) hooks.mjs be executed via --import unverified
+ * on multi-user hosts; mkdtemp gives a wx-once dir only this run can write. */
 async function prepareNetworkDenyHooks(): Promise<string | null> {
   try {
-    const dir = path.join(tmpdir(), "jarvis-code-deny");
-    await mkdir(dir, { recursive: true });
-    const writeOnce = (file: string, source: string) =>
-      writeFile(file, source, { flag: "wx" }).catch((err: NodeJS.ErrnoException) => {
-        if (err.code !== "EEXIST") throw err;
-      });
-    await writeOnce(path.join(dir, "hooks.mjs"), HOOKS_SOURCE);
+    const dir = await mkdtemp(path.join(tmpdir(), "jarvis-code-deny-"));
+    await writeFile(path.join(dir, "hooks.mjs"), HOOKS_SOURCE);
     const registerPath = path.join(dir, "register.mjs");
-    await writeOnce(registerPath, REGISTER_SOURCE);
+    await writeFile(registerPath, REGISTER_SOURCE);
     return registerPath;
   } catch {
     return null;
@@ -561,13 +558,19 @@ export async function createJarvisToolsWithMeta(ctx: ToolContext = {}) {
                   "-e",
                   prelude + code,
                 ];
-                const { stdout } = await execFileAsync(process.execPath, args, {
-                  timeout: 10_000,
-                  maxBuffer: 1024 * 1024,
-                  env: { PATH: process.env.PATH ?? "", NODE_ENV: "production" },
-                  windowsHide: true,
-                });
-                return { output: stdout.trim() || "(no output)" };
+                try {
+                  const { stdout } = await execFileAsync(process.execPath, args, {
+                    timeout: 10_000,
+                    maxBuffer: 1024 * 1024,
+                    env: { PATH: process.env.PATH ?? "", NODE_ENV: "production" },
+                    windowsHide: true,
+                  });
+                  return { output: stdout.trim() || "(no output)" };
+                } finally {
+                  // The child has exited by the time execFile settles; drop
+                  // this run's private hook dir so tmp does not grow forever.
+                  await rm(path.dirname(registerPath), { recursive: true, force: true }).catch(() => {});
+                }
               } catch (err) {
                 const e = err as { stdout?: string; stderr?: string; message?: string; killed?: boolean };
                 if (e.killed) return { error: "Execution timed out after 10 seconds." };
