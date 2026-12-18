@@ -146,8 +146,14 @@ export class LocalHostSandboxSession implements SandboxSession {
    * symlinked workspace directories make lexical root comparisons reject
    * every legitimate operation, so realpath checks must compare real-to-real. */
   private async realRootPath(): Promise<string> {
+    // Cache only a successful resolution: if the root does not exist yet
+    // (early op before ensureRoot), caching the lexical fallback would stick
+    // even after the root appears under a symlinked path, silently breaking
+    // real-to-real comparison for the session's lifetime.
     if (this.cachedRealRoot === undefined) {
-      this.cachedRealRoot = await fs.realpath(this.root).catch(() => this.root);
+      const real = await fs.realpath(this.root).catch(() => undefined);
+      if (real === undefined) return this.root;
+      this.cachedRealRoot = real;
     }
     return this.cachedRealRoot;
   }
