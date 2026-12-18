@@ -20,7 +20,7 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
   const { containerRef, indicatorRef } = useSlidingIndicator<HTMLElement, HTMLSpanElement>(view);
   const compactLg = view === "chat" && dockedLeft;
   // Code has its own full-height shell, so the nav docks inside its top-right header.
-  const compactMd = view === "code";
+  const compactMd = view === "code" || view === "browser";
 
   const isDataOrSettings = view === "data" || view === "settings";
   const hideNav = hidden || isDataOrSettings;
