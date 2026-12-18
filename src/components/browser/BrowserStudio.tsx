@@ -362,13 +362,52 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
     void runManual({ action: "clickAt", x, y });
   };
 
+  // Design-system tokens per skin. The os branch uses the OS terminal tokens
+  // (theme-aware: --color-os-* flip under light preference) exactly like
+  // CodingStudio; the basic branch keeps its soft-surface language.
   const shellCls = isOs
-    ? "bg-os-bg text-os-bright"
+    ? "bg-os-bg text-os-bright font-os-sans"
     : "bg-background text-foreground";
   const panelCls = isOs
-    ? "border-white/10 bg-white/[0.04]"
+    ? "border-os-hairline bg-os-panel"
     : "border-border bg-surface";
-  const mutedCls = isOs ? "text-white/60" : "text-muted-foreground";
+  const mutedCls = isOs ? "text-os-grey-2" : "text-muted-foreground";
+  const hairlineCls = isOs ? "border-os-hairline" : "border-border";
+  const inputCls = isOs
+    ? "border-os-hairline bg-transparent font-os-mono outline-none placeholder:text-os-grey focus:border-os-bright"
+    : "border-border bg-transparent outline-none focus:border-emerald-400";
+  const activePillCls = isOs
+    ? "bg-os-bright/10 font-medium text-os-bright ring-1 ring-os-hairline"
+    : "bg-emerald-500/25 text-emerald-300";
+  const groupCls = isOs ? "border-os-hairline" : "border-white/15";
+  const primaryBtnCls = isOs
+    ? "bg-os-bright font-medium text-os-ink hover:opacity-90"
+    : "bg-emerald-500 font-medium text-black hover:bg-emerald-400";
+  const softBtnCls = isOs
+    ? "text-os-soft hover:text-os-bright"
+    : "text-emerald-300 hover:bg-emerald-500/30";
+  const dangerBtnCls = isOs
+    ? "border border-os-hairline text-red-500 hover:bg-red-500/10"
+    : "border border-red-400/40 text-red-300 hover:bg-red-500/15";
+  const iconBtnCls = isOs ? "text-os-soft hover:text-os-bright" : "hover:bg-white/10";
+  const bubbleUserCls = isOs
+    ? "bg-os-bright/10 text-os-bright"
+    : "bg-emerald-500/15 text-emerald-100";
+  const bubbleAgentCls = isOs
+    ? "border border-os-hairline bg-os-panel"
+    : "border border-white/10 bg-white/[0.03]";
+  const monoLogCls = isOs
+    ? "border-os-hairline bg-os-panel font-os-mono text-os-grey-2"
+    : "border-white/10 bg-black/25 font-mono text-white/70";
+  const warnCardCls = isOs
+    ? "border-os-hairline bg-os-panel"
+    : "border-amber-400/40 bg-amber-500/10";
+  const warnTitleCls = isOs ? "text-os-bright" : "text-amber-200";
+  const warnIconCls = isOs ? "text-os-soft" : "text-amber-400";
+  const brandIconCls = isOs ? "text-os-soft" : "text-emerald-400";
+  const dangerBannerCls = isOs
+    ? "bg-red-500/10 text-red-500"
+    : "bg-red-500/15 text-red-300";
 
   return (
     <div className={`flex h-dvh w-full flex-col overflow-hidden ${shellCls}`}>
@@ -379,13 +418,13 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
             <Link
               href={backHref}
               aria-label="Back to chat"
-              className="rounded-full p-1.5 hover:bg-white/10"
+              className="rounded-full p-1.5 text-os-soft hover:text-os-bright"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
           )}
-          <Globe className="h-4 w-4 text-emerald-400" />
-          <div className="text-sm font-semibold">Agent Browser</div>
+          <Globe className={`h-4 w-4 ${brandIconCls}`} />
+          <div className={`text-sm font-semibold ${isOs ? "font-os-mono tracking-[0.06em]" : ""}`}>Agent Browser</div>
           {status && (
             <span className={`hidden text-xs sm:inline ${mutedCls}`}>
               · {status.model || "No model"}
@@ -396,7 +435,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
         <div className="flex flex-wrap items-center gap-2">
           {selected && (
             <>
-              <div className="inline-flex rounded-full border border-white/15 p-0.5 text-xs" role="group" aria-label="Browser runtime mode">
+              <div className={`inline-flex rounded-full border p-0.5 text-xs ${groupCls}`} role="group" aria-label="Browser runtime mode">
                 {(["host", "cloud"] as const).map((mode) => (
                   <button
                     key={mode}
@@ -404,7 +443,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                     disabled={streaming}
                     onClick={() => void patchSession({ runtimeMode: mode })}
                     className={`rounded-full px-2.5 py-0.5 capitalize transition ${
-                      selected.runtimeMode === mode ? "bg-emerald-500/25 text-emerald-300" : mutedCls
+                      selected.runtimeMode === mode ? activePillCls : mutedCls
                     }`}
                   >
                     {mode}
@@ -412,8 +451,8 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 ))}
               </div>
 
-              <div className="inline-flex items-center rounded-full border border-white/15 p-0.5 text-xs" role="group" aria-label="Approval policy">
-                <Shield className="ml-1.5 mr-1 h-3 w-3 text-amber-400" />
+              <div className={`inline-flex items-center rounded-full border p-0.5 text-xs ${groupCls}`} role="group" aria-label="Approval policy">
+                <Shield className={`ml-1.5 mr-1 h-3 w-3 ${warnIconCls}`} />
                 {(["safe", "auto", "strict"] as const).map((tier) => (
                   <button
                     key={tier}
@@ -421,7 +460,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                     disabled={streaming}
                     onClick={() => void patchSession({ approvalMode: tier })}
                     className={`rounded-full px-2 py-0.5 capitalize transition ${
-                      selected.approvalMode === tier ? "bg-amber-500/25 text-amber-200" : mutedCls
+                      selected.approvalMode === tier ? activePillCls : mutedCls
                     }`}
                   >
                     {tier}
@@ -432,18 +471,18 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
           )}
 
           {/* Mobile pane switcher */}
-          <div className="inline-flex rounded-full border border-white/15 p-0.5 text-xs lg:hidden">
+          <div className={`inline-flex rounded-full border p-0.5 text-xs lg:hidden ${groupCls}`}>
             <button
               type="button"
               onClick={() => setMobilePane("agent")}
-              className={`rounded-full px-2.5 py-0.5 ${mobilePane === "agent" ? "bg-white/15 font-medium" : mutedCls}`}
+              className={`rounded-full px-2.5 py-0.5 ${mobilePane === "agent" ? activePillCls : mutedCls}`}
             >
               Agent
             </button>
             <button
               type="button"
               onClick={() => setMobilePane("viewport")}
-              className={`rounded-full px-2.5 py-0.5 ${mobilePane === "viewport" ? "bg-white/15 font-medium" : mutedCls}`}
+              className={`rounded-full px-2.5 py-0.5 ${mobilePane === "viewport" ? activePillCls : mutedCls}`}
             >
               Viewport
             </button>
@@ -452,7 +491,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
       </header>
 
       {error && (
-        <div role="alert" className="flex items-center justify-between bg-red-500/15 px-4 py-2 text-xs text-red-300">
+        <div role="alert" className={`flex items-center justify-between px-4 py-2 text-xs ${dangerBannerCls}`}>
           <span>{error}</span>
           <button type="button" aria-label="Dismiss error" onClick={() => setError(null)}>
             <X className="h-3.5 w-3.5" />
@@ -470,7 +509,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
           } min-h-0 w-full flex-col border-r lg:flex lg:w-[400px] lg:shrink-0 ${panelCls}`}
         >
           {/* Session bar */}
-          <div className="border-b border-white/10 p-3">
+          <div className={`border-b p-3 ${hairlineCls}`}>
             <div className="flex gap-1.5">
               <input
                 type="text"
@@ -478,14 +517,14 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="New browser session…"
                 aria-label="New browser session name"
-                className="min-w-0 flex-1 rounded-lg border border-white/15 bg-transparent px-2.5 py-1.5 text-xs outline-none focus:border-emerald-400"
+                className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 text-xs ${inputCls}`}
               />
               <button
                 type="button"
                 disabled={creating}
                 onClick={() => void handleCreateSession()}
                 aria-label="Create browser session"
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-50"
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium disabled:opacity-50 ${softBtnCls}`}
               >
                 <Plus className="h-3.5 w-3.5" /> New
               </button>
@@ -497,8 +536,10 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                     key={s.id}
                     className={`flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${
                       s.id === selectedId
-                        ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
-                        : "border-white/10 hover:bg-white/5"
+                        ? activePillCls
+                        : isOs
+                          ? "border-transparent hover:bg-os-bright/[0.05] text-os-soft"
+                          : "border-white/10 hover:bg-white/5"
                     }`}
                   >
                     <button type="button" onClick={() => selectSession(s.id)} className="max-w-[120px] truncate">
@@ -534,8 +575,8 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                   key={m.id}
                   className={`rounded-xl px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
                     m.role === "user"
-                      ? "ml-6 bg-emerald-500/15 text-emerald-100"
-                      : "mr-4 border border-white/10 bg-white/[0.03]"
+                      ? bubbleUserCls
+                      : bubbleAgentCls
                   }`}
                 >
                   {m.content}
@@ -544,7 +585,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
             )}
 
             {activityLog.length > 0 && (
-              <div className="rounded-lg border border-white/10 bg-black/25 p-2 font-mono text-[11px] text-white/70">
+              <div className={`rounded-lg border p-2 text-[11px] ${monoLogCls}`}>
                 {activityLog.slice(-6).map((line, i) => (
                   <div key={i} className="truncate">
                     → {line}
@@ -555,8 +596,8 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
 
             {/* Approval / Human takeover card */}
             {selected?.pendingAction && (
-              <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-xs">
-                <div className="flex items-center gap-1.5 font-semibold text-amber-200">
+              <div className={`rounded-xl border p-3 text-xs ${warnCardCls}`}>
+                <div className={`flex items-center gap-1.5 font-semibold ${warnTitleCls}`}>
                   {selected.pendingAction.kind === "human" ? (
                     <>
                       <Hand className="h-3.5 w-3.5" /> Manual takeover needed
@@ -567,14 +608,14 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                     </>
                   )}
                 </div>
-                <p className="mt-1 text-white/80">{selected.pendingAction.reason}</p>
+                <p className={`mt-1 ${isOs ? "text-os-soft" : "text-white/80"}`}>{selected.pendingAction.reason}</p>
                 <div className="mt-2.5 flex gap-2">
                   {selected.pendingAction.kind === "human" ? (
                     <button
                       type="button"
                       disabled={streaming}
                       onClick={() => void streamTurn({ resumeHuman: true })}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 font-medium text-black hover:bg-emerald-400 disabled:opacity-50"
+                      className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 disabled:opacity-50 ${primaryBtnCls}`}
                     >
                       <Play className="h-3.5 w-3.5" /> I&apos;ve completed it — Resume
                     </button>
@@ -588,7 +629,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                             approvalDecision: { actionId: selected.pendingAction!.actionId, approved: true },
                           })
                         }
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 font-medium text-black hover:bg-emerald-400 disabled:opacity-50"
+                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 disabled:opacity-50 ${primaryBtnCls}`}
                       >
                         <Check className="h-3.5 w-3.5" /> Approve
                       </button>
@@ -600,7 +641,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                             approvalDecision: { actionId: selected.pendingAction!.actionId, approved: false },
                           })
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-400/40 px-3 py-1.5 text-red-300 hover:bg-red-500/15 disabled:opacity-50"
+                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 disabled:opacity-50 ${dangerBtnCls}`}
                       >
                         <X className="h-3.5 w-3.5" /> Deny
                       </button>
@@ -612,8 +653,9 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Prompt composer */}
-          <form onSubmit={handleSend} className="border-t border-white/10 p-3">
+          {/* Prompt composer — below md the OS pill nav floats bottom-center
+              over this pane, so pad clear of it; md+ docks the pill top-right. */}
+          <form onSubmit={handleSend} className={`border-t p-3 pb-[calc(52px+env(safe-area-inset-bottom))] md:pb-3 ${hairlineCls}`}>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -622,14 +664,14 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 disabled={!selected || streaming}
                 placeholder={selected ? "Tell the browser agent what to do…" : "Create a session first"}
                 aria-label="Browser agent instruction"
-                className="min-w-0 flex-1 rounded-xl border border-white/15 bg-transparent px-3 py-2 text-xs outline-none focus:border-emerald-400 disabled:opacity-50"
+                className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs disabled:opacity-50 ${inputCls}`}
               />
               {streaming ? (
                 <button
                   type="button"
                   aria-label="Abort browser turn"
                   onClick={() => abortRef.current?.abort()}
-                  className="inline-flex items-center gap-1 rounded-xl bg-red-500/20 px-3 py-2 text-xs text-red-300 hover:bg-red-500/30"
+                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs ${dangerBtnCls}`}
                 >
                   <Square className="h-3.5 w-3.5" /> Stop
                 </button>
@@ -638,7 +680,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                   type="submit"
                   disabled={!selected || !prompt.trim()}
                   aria-label="Run browser instruction"
-                  className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-medium text-black hover:bg-emerald-400 disabled:opacity-40"
+                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs disabled:opacity-40 ${primaryBtnCls}`}
                 >
                   <Send className="h-3.5 w-3.5" /> Run
                 </button>
@@ -659,7 +701,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
               aria-label="Back"
               disabled={!selected || busyAction || streaming}
               onClick={() => void runManual({ action: "back" })}
-              className="rounded-lg p-1.5 hover:bg-white/10 disabled:opacity-40"
+              className={`rounded-lg p-1.5 disabled:opacity-40 ${iconBtnCls}`}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
             </button>
@@ -668,7 +710,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
               aria-label="Reload page"
               disabled={!selected || busyAction || streaming}
               onClick={() => void runManual({ action: "reload" })}
-              className="rounded-lg p-1.5 hover:bg-white/10 disabled:opacity-40"
+              className={`rounded-lg p-1.5 disabled:opacity-40 ${iconBtnCls}`}
             >
               <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? "animate-spin" : ""}`} />
             </button>
@@ -686,12 +728,12 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 disabled={!selected || busyAction || streaming}
                 placeholder="https://example.com"
                 aria-label="Browser URL"
-                className="min-w-0 flex-1 rounded-lg border border-white/15 bg-transparent px-2.5 py-1 text-xs outline-none focus:border-emerald-400"
+                className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1 text-xs ${inputCls}`}
               />
               <button
                 type="submit"
                 disabled={!selected || !urlInput.trim() || busyAction || streaming}
-                className="rounded-lg bg-white/10 px-2.5 py-1 text-xs hover:bg-white/20 disabled:opacity-40"
+                className={`rounded-lg px-2.5 py-1 text-xs disabled:opacity-40 ${activePillCls}`}
               >
                 Go
               </button>
@@ -701,7 +743,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
               aria-label="Refresh screenshot"
               disabled={!selected || busyAction || streaming}
               onClick={() => void runManual({ action: "screenshot" })}
-              className="rounded-lg p-1.5 hover:bg-white/10 disabled:opacity-40"
+              className={`rounded-lg p-1.5 disabled:opacity-40 ${iconBtnCls}`}
               title="Refresh viewport"
             >
               <Camera className="h-3.5 w-3.5" />
@@ -711,7 +753,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
               aria-label="Stop browser process"
               disabled={!selected || busyAction || streaming}
               onClick={() => void runManual({ action: "stop" })}
-              className="rounded-lg p-1.5 text-amber-300 hover:bg-white/10 disabled:opacity-40"
+              className={`rounded-lg p-1.5 disabled:opacity-40 ${isOs ? "text-os-soft hover:text-os-bright" : "text-amber-300 hover:bg-white/10"}`}
               title="Close browser process"
             >
               <Square className="h-3.5 w-3.5" />
@@ -721,7 +763,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
               aria-label="Clear session messages"
               disabled={!selected || busyAction || streaming}
               onClick={() => void runManual({ action: "clear" })}
-              className="rounded-lg p-1.5 hover:bg-white/10 disabled:opacity-40"
+              className={`rounded-lg p-1.5 disabled:opacity-40 ${iconBtnCls}`}
               title="Clear history"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -735,7 +777,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 type="button"
                 onClick={handleViewportClick}
                 aria-label="Interactive browser viewport — click to send pointer event"
-                className="group relative max-h-full max-w-full cursor-crosshair overflow-hidden rounded-xl border border-white/15 shadow-2xl focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                className={`group relative max-h-full max-w-full cursor-crosshair overflow-hidden rounded-xl border shadow-2xl focus:outline-none ${isOs ? "border-os-hairline focus:ring-1 focus:ring-os-hairline" : "border-white/15 focus:ring-2 focus:ring-emerald-400"}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -745,7 +787,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                   className="block max-h-[calc(100dvh-180px)] w-auto object-contain"
                 />
                 {(streaming || busyAction) && (
-                  <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-[11px] text-emerald-300">
+                  <span className={`absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] ${isOs ? "bg-os-ink/75 text-os-bright" : "bg-black/75 text-emerald-300"}`}>
                     <Loader2 className="h-3 w-3 animate-spin" /> Working…
                   </span>
                 )}
@@ -755,7 +797,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 <Globe className="mx-auto mb-2 h-8 w-8 opacity-40" />
                 <p>No active page yet. Enter a URL above or send an instruction to launch Chromium.</p>
                 {status && !status.cloudConfigured && !status.hostChromeDetected && (
-                  <p className="mt-2 text-amber-300/90">
+                  <p className={`mt-2 ${isOs ? "text-os-grey-2" : "text-amber-300/90"}`}>
                     Install <code>playwright-core</code> locally for Host mode, or set <code>BROWSER_WS_URL</code> for Cloud mode.
                   </p>
                 )}
@@ -783,12 +825,12 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 disabled={busyAction || streaming}
                 placeholder="Click a field in the viewport above, then type here & press Enter…"
                 aria-label="Manual keyboard input for browser viewport"
-                className="min-w-0 flex-1 rounded-lg border border-white/15 bg-transparent px-2.5 py-1 text-xs outline-none focus:border-emerald-400"
+                className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1 text-xs ${inputCls}`}
               />
               <button
                 type="submit"
                 disabled={!typeInput || busyAction || streaming}
-                className="rounded-lg bg-white/10 px-2.5 py-1 hover:bg-white/20 disabled:opacity-40"
+                className={`rounded-lg px-2.5 py-1 disabled:opacity-40 ${activePillCls}`}
               >
                 Send Keys
               </button>
