@@ -216,6 +216,17 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
     }
   }
 
+  // Budget exhaustion must surface as a provider failure, not as silent "no
+  // results": an early empty-200 (exactly what a DDG challenge page gives)
+  // would otherwise mask every source that never got its turn.
+  if (Date.now() >= chainDeadline) {
+    throw new Error(
+      `Web search is temporarily unavailable (the chain budget ran out): ${
+        lastError instanceof Error ? lastError.message : "no provider responded in time"
+      }`,
+    );
+  }
+
   if (sawEmptyPage) return [];
 
   throw new Error(

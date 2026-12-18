@@ -47,7 +47,7 @@ import { loadMcpTools } from "@/lib/mcp";
 import { after } from "next/server";
 import { generateText } from "ai";
 import { execFile } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -84,20 +84,17 @@ const REGISTER_SOURCE = `import { register } from "node:module";
 register("./hooks.mjs", import.meta.url);
 `;
 
-/** Write the deny-hook files into the OS temp dir (only when missing) and
- * return the register path — or null when they cannot be prepared. Null must
- * fail closed: the fallback is never run unsandboxed. */
+/** Write the deny-hook files into a fresh private temp dir per run and return
+ * the register path — or null when they cannot be prepared. Null must fail
+ * closed: the fallback is never run unsandboxed. A fixed shared path would
+ * let a pre-planted (or stale) hooks.mjs be executed via --import unverified
+ * on multi-user hosts; mkdtemp gives a wx-once dir only this run can write. */
 async function prepareNetworkDenyHooks(): Promise<string | null> {
   try {
-    const dir = path.join(tmpdir(), "jarvis-code-deny");
-    await mkdir(dir, { recursive: true });
-    const writeOnce = (file: string, source: string) =>
-      writeFile(file, source, { flag: "wx" }).catch((err: NodeJS.ErrnoException) => {
-        if (err.code !== "EEXIST") throw err;
-      });
-    await writeOnce(path.join(dir, "hooks.mjs"), HOOKS_SOURCE);
+    const dir = await mkdtemp(path.join(tmpdir(), "jarvis-code-deny-"));
+    await writeFile(path.join(dir, "hooks.mjs"), HOOKS_SOURCE);
     const registerPath = path.join(dir, "register.mjs");
-    await writeOnce(registerPath, REGISTER_SOURCE);
+    await writeFile(registerPath, REGISTER_SOURCE);
     return registerPath;
   } catch {
     return null;

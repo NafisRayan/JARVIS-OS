@@ -675,7 +675,10 @@ async function* runTurnDrive(options: TurnDrive): AsyncGenerator<CodingStreamEve
   }
 
   const resume = Boolean(options.approval);
-  if (!resume && activeTurns.has(workspace.id)) {
+  // Unconditional: covers resume drives too, so a double-clicked approve
+  // (or two tabs) cannot interleave sendToolApprovalResponses / checkpoint
+  // exports / status writes for the same workspace.
+  if (activeTurns.has(workspace.id)) {
     yield { type: "error", message: "A turn is already streaming in this workspace. Wait for it to finish first." };
     return;
   }
@@ -996,7 +999,17 @@ async function* runTurnDriveInner(
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Coding agent failed.";
-    await updateWorkspace(workspace.id, { status: "error", lastError: message, pendingApproval: null });
+    // An abort or stream error mid-turn must NOT destroy persisted approval
+    // cards: the harness session is still suspended behind them, and wiping
+    // them makes every later resume hit "No approval is pending" while the
+    // workspace stays gated. Preserve whatever is on disk.
+    const current = await getWorkspace(workspace.id).catch(() => null);
+    const pendingApproval = current?.pendingApproval ?? null;
+    await updateWorkspace(workspace.id, {
+      status: pendingApproval ? "waiting-approval" : "error",
+      lastError: message,
+      pendingApproval,
+    });
     yield { type: "error", message };
   } finally {
     if (options.autoStop) {

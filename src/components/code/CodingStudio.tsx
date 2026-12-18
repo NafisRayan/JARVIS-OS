@@ -215,6 +215,9 @@ export default function CodingStudio({
       setMessages([]);
       setTerminalLogs([]);
       setPreviewUrl(null);
+      // Stale "host" here would silently route the next created workspace
+      // onto this machine (fs + child_process) without an explicit choice.
+      setRuntimeMode("sandbox");
     }
   }, []);
 

@@ -39,8 +39,11 @@ async function resolveWindowsBash(): Promise<string | null> {
     "C:\\Program Files (x86)\\Git\\bin\\bash.exe",
     "C:\\Program Files\\Git\\usr\\bin\\bash.exe",
   ];
-  cachedWinBashPath = candidates.find((p) => existsSync(p)) ?? null;
-  return cachedWinBashPath;
+  // Cache only hits: a miss (Git Bash not installed yet, or a bad override)
+  // stays re-probeable, and existsSync on three fixed paths is cheap.
+  const found = candidates.find((p) => existsSync(p)) ?? null;
+  if (found) cachedWinBashPath = found;
+  return found;
 }
 
 export class LocalHostSandboxSession implements SandboxSession {
@@ -328,16 +331,20 @@ export class LocalHostSandboxSession implements SandboxSession {
     const stdout = child.stdout ? readableToWeb(child.stdout) : webEmptyStream();
     const stderr = child.stderr ? readableToWeb(child.stderr) : webEmptyStream();
 
-    const wait = () =>
-      new Promise<{ exitCode: number }>((resolve, reject) => {
-        child.once("error", (err) => reject(err));
-        child.once("close", (code) => {
-          options.abortSignal?.removeEventListener("abort", abort);
-          // code === null means the process was killed by a signal — never a
-          // clean exit; report 130 (128+SIGTERM convention).
-          resolve({ exitCode: code ?? 130 });
-        });
+    const wait = () => {
+      const { promise, resolve, reject } = Promise.withResolvers<{ exitCode: number }>();
+      child.once("error", (err) => {
+        options.abortSignal?.removeEventListener("abort", abort);
+        reject(err);
       });
+      child.once("close", (code) => {
+        options.abortSignal?.removeEventListener("abort", abort);
+        // code === null means the process was killed by a signal — never a
+        // clean exit; report 130 (128+SIGTERM convention).
+        resolve({ exitCode: code ?? 130 });
+      });
+      return promise;
+    };
 
     if (options.stdin) {
       if (!child.stdin) throw new Error(`Command does not expose a writable stdin: ${options.command}`);
@@ -469,15 +476,19 @@ async function streamToText(stream: ReadableStream<Uint8Array>, maxBytes: number
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
+  let truncated = false;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     if (total < maxBytes) {
       chunks.push(value);
       total += value.byteLength;
+    } else if (!truncated) {
+      truncated = true;
     }
   }
-  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf8");
+  const text = Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf8");
+  return truncated ? `${text}\n[output truncated at ${maxBytes} bytes]` : text;
 }
 
 /** True when the platform can host workspaces (always true — this is the

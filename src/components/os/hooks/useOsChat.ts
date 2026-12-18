@@ -259,7 +259,10 @@ export function useOsChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   // Keep the server's save reconcile scoped to ids this view holds, so a save
   // from one open session can never delete rows belonging to other sessions.
   useEffect(() => {
-    setChatKnownIds([...new Set(messages.map((m) => m.id))].slice(-5000));
+    // First user message id = the session identity (same notion the sidebar
+    // grouping uses), so claims reset exactly when the view switches session.
+    const chatKey = messages.find((m) => m.role === "user")?.id ?? null;
+    setChatKnownIds([...new Set(messages.map((m) => m.id))], chatKey);
   }, [messages]);
 
   const sessions = useMemo(() => groupSessions(mergeHistory(history, messages)), [history, messages]);

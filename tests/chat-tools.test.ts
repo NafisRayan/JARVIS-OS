@@ -116,6 +116,10 @@ describe("jarvis tool registry", () => {
   });
 
   it("run_code denies process.getBuiltinModule escape (S2)", async () => {
+    // Self-sufficient: must not depend on a preceding test flipping the
+    // persistent codeExecution setting.
+    const { updateSettings } = await import("@/lib/settings");
+    await updateSettings({ codeExecution: true });
     const tools = await chatTools.createJarvisTools();
     if (!tools.run_code) throw new Error("run_code tool missing");
     const result = (await tools.run_code.execute!(
