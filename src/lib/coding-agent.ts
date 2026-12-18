@@ -1004,7 +1004,12 @@ async function* runTurnDriveInner(
     // them makes every later resume hit "No approval is pending" while the
     // workspace stays gated. Preserve whatever is on disk.
     const current = await getWorkspace(workspace.id).catch(() => null);
-    const pendingApproval = current?.pendingApproval ?? null;
+    // Cards newly emitted during the errored turn live only in this map
+    // until the stream-end save; prefer them over the stale DB snapshot.
+    const pendingApproval =
+      pendingApprovals.size > 0
+        ? [...pendingApprovals.values()]
+        : (current?.pendingApproval ?? null);
     await updateWorkspace(workspace.id, {
       status: pendingApproval ? "waiting-approval" : "error",
       lastError: message,

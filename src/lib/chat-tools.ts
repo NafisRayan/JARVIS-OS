@@ -47,7 +47,7 @@ import { loadMcpTools } from "@/lib/mcp";
 import { after } from "next/server";
 import { generateText } from "ai";
 import { execFile } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -558,13 +558,19 @@ export async function createJarvisToolsWithMeta(ctx: ToolContext = {}) {
                   "-e",
                   prelude + code,
                 ];
-                const { stdout } = await execFileAsync(process.execPath, args, {
-                  timeout: 10_000,
-                  maxBuffer: 1024 * 1024,
-                  env: { PATH: process.env.PATH ?? "", NODE_ENV: "production" },
-                  windowsHide: true,
-                });
-                return { output: stdout.trim() || "(no output)" };
+                try {
+                  const { stdout } = await execFileAsync(process.execPath, args, {
+                    timeout: 10_000,
+                    maxBuffer: 1024 * 1024,
+                    env: { PATH: process.env.PATH ?? "", NODE_ENV: "production" },
+                    windowsHide: true,
+                  });
+                  return { output: stdout.trim() || "(no output)" };
+                } finally {
+                  // The child has exited by the time execFile settles; drop
+                  // this run's private hook dir so tmp does not grow forever.
+                  await rm(path.dirname(registerPath), { recursive: true, force: true }).catch(() => {});
+                }
               } catch (err) {
                 const e = err as { stdout?: string; stderr?: string; message?: string; killed?: boolean };
                 if (e.killed) return { error: "Execution timed out after 10 seconds." };

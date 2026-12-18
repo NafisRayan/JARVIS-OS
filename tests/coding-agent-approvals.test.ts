@@ -79,6 +79,7 @@ vi.mock("@ai-sdk/harness/agent", () => ({
       return { outcome: "completed" };
     }
     async readStream() {
+      if (failRead) throw new Error("harness exploded mid-stream");
       return partsToStream(readQueue.shift() ?? []);
     }
     async stream() {
@@ -98,6 +99,7 @@ beforeEach(async () => {
   streamQueue.length = 0;
   readQueue.length = 0;
   approvalResponses.length = 0;
+  failRead = false;
   const { db } = await import("@/db");
   const { codingMessages, codingWorkspaces } = await import("@/db/schema");
   await db.delete(codingMessages);
@@ -113,6 +115,8 @@ async function workspaceById(id: number) {
   const { getWorkspace } = await import("@/lib/coding-agent");
   return getWorkspace(id);
 }
+
+let failRead = false;
 
 describe("strict-mode approval flow", () => {
   it("a strict turn that hits a gated call suspends into waiting-approval instead of faking success", async () => {
@@ -208,6 +212,37 @@ describe("strict-mode approval flow", () => {
       approval: { approvalId: "apX", approved: true },
     })) approvalEvents.push(ev);
     expect(approvalEvents[0]).toMatchObject({ type: "error", message: expect.stringContaining("No approval is pending") });
+  });
+
+  it("preserves persisted approvals when a resumed turn errors mid-stream", async () => {
+    const ws = await seedWorkspace();
+    const { updateWorkspace, streamApprovalTurn } = await import("@/lib/coding-agent");
+    const card = { approvalId: "apE", toolCallId: "tcE", name: "bash", input: { command: "ls" } };
+    await updateWorkspace(ws.id, { status: "waiting-approval", pendingApproval: [card] });
+    failRead = true;
+
+    const events: CodingStreamEvent[] = [];
+    for await (const ev of streamApprovalTurn({
+      workspaceId: ws.id,
+      approval: { approvalId: "apE", approved: true },
+    })) events.push(ev);
+
+    expect(events.some((e) => e.type === "error")).toBe(true);
+    const after = await workspaceById(ws.id);
+    expect(after?.status).toBe("waiting-approval");
+    expect(after?.pendingApproval).toEqual([card]);
+  });
+
+  it("rejects a concurrent approval drive while another turn is streaming", async () => {
+    const ws = await seedWorkspace();
+    const { updateWorkspace, streamApprovalTurn } = await import("@/lib/coding-agent");
+    await updateWorkspace(ws.id, { status: "waiting-approval", pendingApproval: [{ approvalId: "apD", toolCallId: "tcD", name: "bash", input: {} }] });
+
+    const first = streamApprovalTurn({ workspaceId: ws.id, approval: { approvalId: "apD", approved: true } });
+    const second = streamApprovalTurn({ workspaceId: ws.id, approval: { approvalId: "apD", approved: true } });
+    const outcomes = await Promise.all([first.next(), second.next()]);
+    const errors = outcomes.map((outcome) => outcome.value as CodingStreamEvent);
+    expect(errors.some((e) => e.type === "error" && /already streaming/.test(e.message))).toBe(true);
   });
 
   it("allows follow-up prompts after a completed turn (status running does not block)", async () => {
