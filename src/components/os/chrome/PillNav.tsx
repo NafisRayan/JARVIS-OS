@@ -49,8 +49,8 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
         compact ? "p-1" : "p-[clamp(3px,0.5vw,6px)]",
         "transition-[left,bottom,translate,opacity] duration-500 ease-os",
         "bottom-[calc(16px+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 sm:bottom-[calc(38px+env(safe-area-inset-bottom))]",
-        compactLg && "lg:left-[18px] lg:bottom-[74px] lg:translate-x-0",
-        compactMd && "md:bottom-[calc(100%-10px)] md:left-[calc(100%-16px)] md:-translate-x-full md:translate-y-full",
+        compactLg && "lg:left-[18px] lg:bottom-[calc(16px+env(safe-area-inset-bottom))] lg:translate-x-0",
+        compactMd && "md:bottom-[calc(100%-19px-env(safe-area-inset-top))] md:left-[calc(100%-16px)] md:-translate-x-full md:translate-y-full",
         hideNav && "pointer-events-none opacity-0",
       )}
     >

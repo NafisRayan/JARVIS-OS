@@ -5,6 +5,12 @@ import { SelectMenu } from "@/components/chat/parity/ui";
 const control =
   "w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none transition-colors duration-250 ease-os focus:border-os-bright disabled:opacity-40 sm:text-[15px]";
 
+/** Select trigger variant: bright border only for keyboard focus — a mouse
+ * click-select returns focus to the closed trigger and must not leave the
+ * focus:border-os-bright ring stuck on it. */
+const selectControl =
+  "w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none transition-colors duration-250 ease-os focus-visible:border-os-bright disabled:opacity-40 sm:text-[15px]";
+
 export function Card({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
     <section className={cn("min-w-0 rounded-2xl border border-os-hairline bg-os-panel p-5 sm:p-[34px]", className)}>
@@ -37,7 +43,7 @@ export function Select({ className, children, ...props }: ComponentProps<"select
       disabled={disabled}
       aria-label={id}
       onChange={(v) => onChange?.({ target: { value: v } } as unknown as React.ChangeEvent<HTMLSelectElement>)}
-      className={cn(control, "flex items-center gap-2 text-left", className)}
+      className={cn(selectControl, "flex items-center gap-2 text-left", className)}
       menuClassName="min-w-[200px] rounded-[12px] border border-os-hairline bg-os-panel py-1.5 text-[15px] text-os-bright shadow-2xl shadow-black/50 [&_[data-highlighted]]:bg-os-bright/10"
     >
       {children}

@@ -410,9 +410,9 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
     : "bg-red-500/15 text-red-300";
 
   return (
-    <div className={`flex h-dvh w-full flex-col overflow-hidden ${shellCls}`}>
+    <div className={`flex h-dvh w-full flex-col overflow-hidden pt-[env(safe-area-inset-top)] ${shellCls}`}>
       {/* Header */}
-      <header className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 ${panelCls}`}>
+      <header className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 ${isOs ? "md:min-h-[80px] md:pr-[330px]" : ""} ${panelCls}`}>
         <div className="flex items-center gap-2.5">
           {backHref && (
             <Link

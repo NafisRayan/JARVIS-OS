@@ -50,7 +50,7 @@ export function ChatSidebar(p: Props) {
           // middle section). Scrolling the whole column dragged the chrome
           // and the fixed dock out of view on phones.
           "flex w-[300px] max-w-[85vw] shrink-0 flex-col gap-1.5 overflow-hidden border-r border-os-hairline bg-os-bg px-3.5 lg:w-[324px]",
-          "pt-[max(24px,env(safe-area-inset-top))] pb-[calc(24px+env(safe-area-inset-bottom))] lg:pt-10 lg:pb-[calc(120px+env(safe-area-inset-bottom))]",
+          "pt-[max(24px,env(safe-area-inset-top))] pb-[calc(24px+env(safe-area-inset-bottom))] lg:pt-10 lg:pb-[calc(76px+env(safe-area-inset-bottom))]",
           // < lg: off-canvas drawer
           "fixed inset-y-0 left-0 z-50 transition-[translate,margin,opacity] duration-450 ease-os",
           p.drawerOpen ? "translate-x-0" : "-translate-x-full",
