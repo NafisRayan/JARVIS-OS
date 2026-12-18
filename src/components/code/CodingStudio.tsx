@@ -1011,7 +1011,7 @@ export default function CodingStudio({
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2">
           {selectedWorkspace && (
             <div
-              className="flex items-center overflow-hidden rounded-full border"
+              className={cn("flex items-center rounded-full border p-0.5", isOs ? "border-os-hairline" : "border-border")}
               title="Sandbox: agent runs in an isolated Vercel Sandbox VM · Host: agent runs directly on this machine (PC, VPS, or phone hosting the app)"
             >
               {(["sandbox", "host"] as const).map((mode) => (
@@ -1021,7 +1021,7 @@ export default function CodingStudio({
                   disabled={streaming}
                   onClick={() => void setWorkspaceRuntimeMode(mode)}
                   className={cn(
-                    "min-h-9 px-3 py-1.5 text-xs capitalize transition-colors",
+                    "min-h-8 rounded-full px-3 py-1 text-xs capitalize transition-colors",
                     runtimeMode === mode
                       ? isOs
                         ? "bg-os-field font-medium text-os-soft"

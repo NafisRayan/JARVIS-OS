@@ -2,12 +2,13 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-export type OsView = "tools" | "chat" | "code" | "data" | "settings";
+export type OsView = "tools" | "chat" | "code" | "browser" | "data" | "settings";
 
 export const OS_VIEWS: ReadonlyArray<{ id: OsView; label: string }> = [
   { id: "tools", label: "Tools" },
   { id: "chat", label: "Chat" },
   { id: "code", label: "Code" },
+  { id: "browser", label: "Browser" },
   // Data and Settings are reachable from the tools-view header links, not the pill.
 ];
 
@@ -16,7 +17,7 @@ const ALIASES: Record<string, OsView> = { work: "tools", about: "chat" };
 
 export function parseView(hash: string): OsView {
   const name = hash.replace(/^#\/?/, "").split("?")[0];
-  if (name === "tools" || name === "chat" || name === "code" || name === "data" || name === "settings") return name;
+  if (name === "tools" || name === "chat" || name === "code" || name === "browser" || name === "data" || name === "settings") return name;
   return ALIASES[name] ?? "tools";
 }
 

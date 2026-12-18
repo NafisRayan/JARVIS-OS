@@ -15,6 +15,7 @@ import { useOsChat } from "./hooks/useOsChat";
 import { useOsView, type OsView } from "./hooks/useOsView";
 import { toolSeed, type Tool } from "./tools/catalog";
 const CodingStudio = dynamic(() => import("@/components/code/CodingStudio"), { ssr: false });
+const BrowserStudio = dynamic(() => import("@/components/browser/BrowserStudio"), { ssr: false });
 const DataView = dynamic(() => import("./data/DataView").then((m) => m.DataView), { ssr: false });
 const SettingsView = dynamic(() => import("./settings/SettingsView").then((m) => m.SettingsView), { ssr: false });
 const ToolsOverlay = dynamic(() => import("./tools/ToolsOverlay").then((m) => m.ToolsOverlay), { ssr: false });
@@ -36,7 +37,7 @@ function ViewPane({ id, active, children }: { id: OsView; active: boolean; child
               // `invisible` (visibility:hidden) drops inactive views — and their
               // headings — from the accessibility tree, unlike opacity alone (QA-14).
               "invisible pointer-events-none opacity-0",
-              id === "settings" || id === "data" || id === "code" ? "translate-x-[30px] -translate-y-6" : "translate-x-10 -translate-y-[30px]",
+              id === "settings" || id === "data" || id === "code" || id === "browser" ? "translate-x-[30px] -translate-y-6" : "translate-x-10 -translate-y-[30px]",
             ),
       )}
     >
@@ -58,13 +59,14 @@ export function OsApp({ bootstrap }: { bootstrap: ChatBootstrap }) {
   }, []);
   const [toolsListOpen, setToolsListOpen] = useState(false);
   const [desktopSidebar, setDesktopSidebar] = useState(true);
-  const [visited, setVisited] = useState<{ code: boolean; data: boolean; settings: boolean }>({
+  const [visited, setVisited] = useState<{ code: boolean; browser: boolean; data: boolean; settings: boolean }>({
     code: view === "code",
+    browser: view === "browser",
     data: view === "data",
     settings: view === "settings",
   });
   useEffect(() => {
-    if (view === "code" || view === "data" || view === "settings") {
+    if (view === "code" || view === "browser" || view === "data" || view === "settings") {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- track lazy-mounted panes
       setVisited((prev) => (prev[view] ? prev : { ...prev, [view]: true }));
     }
@@ -132,6 +134,9 @@ export function OsApp({ bootstrap }: { bootstrap: ChatBootstrap }) {
         </ViewPane>
         <ViewPane id="code" active={view === "code"}>
           {visited.code ? <CodingStudio theme="os" active={view === "code"} /> : null}
+        </ViewPane>
+        <ViewPane id="browser" active={view === "browser"}>
+          {visited.browser ? <BrowserStudio theme="os" active={view === "browser"} /> : null}
         </ViewPane>
         <ViewPane id="data" active={view === "data"}>
           {visited.data ? <DataView active={view === "data"} /> : null}

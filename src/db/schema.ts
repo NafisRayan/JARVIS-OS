@@ -505,3 +505,52 @@ export const codingMessages = pgTable("coding_messages", {
 }, (t) => [
   index("coding_messages_workspace_idx").on(t.workspaceId, t.createdAt),
 ]);
+
+export type BrowserPendingAction = {
+  actionId: string;
+  kind: "approval" | "human";
+  tool: string;
+  reason: string;
+  input: Record<string, unknown>;
+  createdAt: string;
+};
+
+export const browserSessions = pgTable("browser_sessions", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  runtimeMode: text("runtime_mode", { enum: ["host", "cloud"] }).notNull().default("host"),
+  approvalMode: text("approval_mode", { enum: ["safe", "auto", "strict"] }).notNull().default("safe"),
+  status: text("status", {
+    enum: ["idle", "running", "waiting-approval", "waiting-human", "stopped", "error"],
+  })
+    .notNull()
+    .default("idle"),
+  currentUrl: text("current_url"),
+  pageTitle: text("page_title"),
+  lastScreenshot: text("last_screenshot"),
+  pendingAction: jsonb("pending_action").$type<BrowserPendingAction | null>(),
+  lastError: text("last_error"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+}, (t) => [
+  index("browser_sessions_updated_idx").on(t.updatedAt),
+]);
+
+export const browserMessages = pgTable("browser_messages", {
+  id: serial("id").primaryKey(),
+  sessionId: integer("session_id")
+    .notNull()
+    .references(() => browserSessions.id, { onDelete: "cascade" }),
+  role: text("role", { enum: ["user", "assistant", "system"] }).notNull(),
+  content: text("content").notNull().default(""),
+  events: jsonb("events"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .$defaultFn(() => new Date()),
+}, (t) => [
+  index("browser_messages_session_idx").on(t.sessionId, t.createdAt),
+]);

@@ -1,0 +1,643 @@
+import { randomUUID } from "node:crypto";
+import { asc, desc, eq } from "drizzle-orm";
+import { generateText, stepCountIs, tool } from "ai";
+import { z } from "zod";
+import { db } from "@/db";
+import {
+  browserMessages,
+  browserSessions,
+  type BrowserPendingAction,
+} from "@/db/schema";
+import { getChatModel } from "@/lib/ai";
+import {
+  capturePageSnapshot,
+  captureViewportScreenshot,
+  clampViewportPoint,
+  clickElementRef,
+  closeBrowserSession,
+  formatSnapshotForLlm,
+  getOrOpenBrowserPage,
+  openPageUrl,
+  scrollPage,
+  selectElementRef,
+  typeElementRef,
+  type BrowserPageSnapshot,
+  type BrowserRuntimeMode,
+} from "@/lib/browser-runtime";
+import { getActiveProvider } from "@/lib/providers";
+import { logUsage } from "@/lib/usage";
+
+export type BrowserApprovalMode = "safe" | "auto" | "strict";
+export type BrowserSessionRecord = typeof browserSessions.$inferSelect;
+export type BrowserMessageRecord = typeof browserMessages.$inferSelect;
+
+export type BrowserStreamEvent =
+  | { type: "status"; status: BrowserSessionRecord["status"]; message?: string }
+  | { type: "tool"; tool: string; input: Record<string, unknown>; summary?: string }
+  | { type: "tool-result"; tool: string; output: string; ok: boolean }
+  | { type: "viewport"; url: string; title: string; screenshot: string }
+  | { type: "approval-required"; action: BrowserPendingAction }
+  | { type: "human-required"; action: BrowserPendingAction }
+  | { type: "text"; text: string }
+  | { type: "done"; session: BrowserSessionRecord }
+  | { type: "error"; message: string };
+
+const RISKY_LABEL_RE =
+  /\b(buy|purchase|checkout|pay|place order|confirm order|delete|remove|cancel subscription|unsubscribe|transfer|send money|submit|sign up|create account|publish|post|send|authorize|grant)\b/i;
+
+const SENSITIVE_FIELD_RE =
+  /\b(password|passcode|pin|cvv|cvc|card number|credit card|ssn|social security|otp|2fa|verification code|secret|token)\b/i;
+
+/**
+ * Determines whether a browser tool action requires explicit user approval
+ * before execution under the active approval tier.
+ *
+ * - "auto": allows all non-SSRF actions (still pauses on explicit `browser_wait_for_human`).
+ * - "safe": allows read/navigate/scroll; pauses on sensitive/destructive clicks
+ *   (checkout, buy, delete, submit, send) or typing into sensitive/password fields.
+ * - "strict": pauses before every mutating or navigation action (`click`, `type`,
+ *   `select`, `press`, `open`).
+ */
+export function classifyBrowserActionRisk(
+  mode: BrowserApprovalMode,
+  toolName: string,
+  input: Record<string, unknown>,
+  snapshot?: BrowserPageSnapshot | null,
+): { requiresApproval: boolean; reason?: string } {
+  if (mode === "auto") return { requiresApproval: false };
+
+  const readOnlyTools = new Set(["browser_snapshot", "browser_scroll", "browser_back"]);
+  if (readOnlyTools.has(toolName)) return { requiresApproval: false };
+
+  if (mode === "strict") {
+    return {
+      requiresApproval: true,
+      reason: `Strict mode requires approval before running ${toolName}.`,
+    };
+  }
+
+  // "safe" mode: look up the target element from the latest snapshot.
+  const ref = typeof input.ref === "string" ? input.ref.replace(/^\[|\]$/g, "").trim() : null;
+  const target = ref ? snapshot?.elements.find((e) => e.ref === ref) : undefined;
+  const targetLabel = `${target?.name ?? ""} ${target?.type ?? ""} ${target?.role ?? ""}`.trim();
+
+  if (toolName === "browser_click") {
+    if (target?.type === "submit" || RISKY_LABEL_RE.test(targetLabel)) {
+      return {
+        requiresApproval: true,
+        reason: `Clicking "${target?.name || ref}" may submit a form or perform a high-impact action.`,
+      };
+    }
+    return { requiresApproval: false };
+  }
+
+  if (toolName === "browser_type") {
+    if (target?.type === "password" || SENSITIVE_FIELD_RE.test(targetLabel)) {
+      return {
+        requiresApproval: true,
+        reason: `Typing into "${target?.name || ref}" involves a sensitive field — confirm or take over manually.`,
+      };
+    }
+    if (input.submit === true) {
+      return {
+        requiresApproval: true,
+        reason: `Submitting text into "${target?.name || ref}" will trigger a form submission.`,
+      };
+    }
+    return { requiresApproval: false };
+  }
+
+  if (toolName === "browser_select") {
+    return { requiresApproval: false };
+  }
+
+  return { requiresApproval: false };
+}
+
+const BROWSER_SYSTEM_PROMPT = [
+  "You are JARVIS Browser, an autonomous web browsing agent operating a real Chromium browser.",
+  "Always call `browser_snapshot` after opening or changing a page so you act on real `[eN]` element refs.",
+  "Never ask the user for passwords, 2FA codes, or payment details in chat — call `browser_wait_for_human` whenever login, CAPTCHA, 2FA, or checkout is required.",
+  "Work efficiently: avoid redundant snapshots, scroll when content is below the fold, and give a concise, grounded summary of what you found or completed.",
+].join(" ");
+
+/** In-memory concurrency guard preventing two simultaneous agent turns in the
+ * same browser session (e.g. double-clicked Run or Approve). */
+const activeBrowserTurns = new Set<number>();
+
+export async function listBrowserSessions(): Promise<BrowserSessionRecord[]> {
+  return db.select().from(browserSessions).orderBy(desc(browserSessions.updatedAt));
+}
+
+export async function getBrowserSession(id: number): Promise<BrowserSessionRecord | null> {
+  const [row] = await db.select().from(browserSessions).where(eq(browserSessions.id, id)).limit(1);
+  return row ?? null;
+}
+
+export async function getBrowserSessionMessages(sessionId: number): Promise<BrowserMessageRecord[]> {
+  return db
+    .select()
+    .from(browserMessages)
+    .where(eq(browserMessages.sessionId, sessionId))
+    .orderBy(asc(browserMessages.createdAt));
+}
+
+export async function createBrowserSession(input: {
+  name: string;
+  runtimeMode?: BrowserRuntimeMode;
+  approvalMode?: BrowserApprovalMode;
+}): Promise<BrowserSessionRecord> {
+  const [row] = await db
+    .insert(browserSessions)
+    .values({
+      name: input.name.trim(),
+      runtimeMode: input.runtimeMode ?? "host",
+      approvalMode: input.approvalMode ?? "safe",
+      status: "idle",
+    })
+    .returning();
+  return row;
+}
+
+export async function updateBrowserSession(
+  id: number,
+  patch: Partial<
+    Pick<
+      BrowserSessionRecord,
+      | "name"
+      | "runtimeMode"
+      | "approvalMode"
+      | "status"
+      | "currentUrl"
+      | "pageTitle"
+      | "lastScreenshot"
+      | "pendingAction"
+      | "lastError"
+    >
+  >,
+): Promise<BrowserSessionRecord | null> {
+  const [row] = await db
+    .update(browserSessions)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(eq(browserSessions.id, id))
+    .returning();
+  return row ?? null;
+}
+
+export async function deleteBrowserSession(id: number): Promise<boolean> {
+  await closeBrowserSession(id);
+  const deleted = await db.delete(browserSessions).where(eq(browserSessions.id, id)).returning({ id: browserSessions.id });
+  return deleted.length > 0;
+}
+
+export async function clearBrowserSessionMessages(sessionId: number): Promise<void> {
+  await db.delete(browserMessages).where(eq(browserMessages.sessionId, sessionId));
+}
+
+/** Executes one concrete browser tool action and returns updated snapshot + screenshot. */
+async function executeBrowserToolAction(
+  sessionId: number,
+  mode: BrowserRuntimeMode,
+  toolName: string,
+  input: Record<string, unknown>,
+): Promise<{ output: string; snapshot: BrowserPageSnapshot; screenshot: string }> {
+  const pooled = await getOrOpenBrowserPage(sessionId, mode);
+  const { page } = pooled;
+
+  switch (toolName) {
+    case "browser_open": {
+      await openPageUrl(page, String(input.url ?? ""));
+      break;
+    }
+    case "browser_click": {
+      await clickElementRef(page, String(input.ref ?? ""));
+      await new Promise((r) => setTimeout(r, 350));
+      break;
+    }
+    case "browser_type": {
+      await typeElementRef(page, String(input.ref ?? ""), String(input.text ?? ""), Boolean(input.submit));
+      await new Promise((r) => setTimeout(r, 250));
+      break;
+    }
+    case "browser_select": {
+      await selectElementRef(page, String(input.ref ?? ""), String(input.value ?? ""));
+      break;
+    }
+    case "browser_press": {
+      await page.keyboard.press(String(input.key ?? "Enter"));
+      await new Promise((r) => setTimeout(r, 200));
+      break;
+    }
+    case "browser_scroll": {
+      const dir = (input.direction as "down" | "up" | "top" | "bottom") || "down";
+      await scrollPage(page, dir, typeof input.amount === "number" ? input.amount : 540);
+      break;
+    }
+    case "browser_back": {
+      await page.goBack({ waitUntil: "domcontentloaded", timeout: 15_000 }).catch(() => {});
+      break;
+    }
+    case "browser_snapshot":
+    default:
+      break;
+  }
+
+  const snapshot = await capturePageSnapshot(page);
+  const shot = await captureViewportScreenshot(page);
+  return {
+    output: formatSnapshotForLlm(snapshot),
+    snapshot,
+    screenshot: shot.dataUrl,
+  };
+}
+
+/** Direct manual browser operations from the UI chrome (URL bar, back, reload, click takeover). */
+export async function runManualBrowserAction(
+  session: BrowserSessionRecord,
+  action:
+    | { action: "navigate"; url: string }
+    | { action: "screenshot" }
+    | { action: "clickAt"; x: number; y: number }
+    | { action: "typeText"; text: string; submit?: boolean }
+    | { action: "back" }
+    | { action: "reload" }
+    | { action: "stop" }
+    | { action: "clear" },
+): Promise<{ session: BrowserSessionRecord; screenshot?: string }> {
+  if (action.action === "stop") {
+    await closeBrowserSession(session.id);
+    const updated =
+      (await updateBrowserSession(session.id, {
+        status: "stopped",
+        pendingAction: null,
+      })) ?? session;
+    return { session: updated };
+  }
+
+  if (action.action === "clear") {
+    await clearBrowserSessionMessages(session.id);
+    const updated =
+      (await updateBrowserSession(session.id, {
+        pendingAction: null,
+        lastError: null,
+        status: "idle",
+      })) ?? session;
+    return { session: updated };
+  }
+
+  const pooled = await getOrOpenBrowserPage(session.id, session.runtimeMode);
+  const { page } = pooled;
+
+  if (action.action === "navigate") {
+    await openPageUrl(page, action.url);
+  } else if (action.action === "clickAt") {
+    const pt = clampViewportPoint(action.x, action.y);
+    await page.mouse.click(pt.x, pt.y);
+    await new Promise((r) => setTimeout(r, 300));
+  } else if (action.action === "typeText") {
+    await page.keyboard.type(action.text);
+    if (action.submit) await page.keyboard.press("Enter");
+    await new Promise((r) => setTimeout(r, 250));
+  } else if (action.action === "back") {
+    await page.goBack({ waitUntil: "domcontentloaded", timeout: 15_000 }).catch(() => {});
+  } else if (action.action === "reload") {
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 20_000 }).catch(() => {});
+  }
+
+  const shot = await captureViewportScreenshot(page);
+  const title = await page.title().catch(() => "");
+  const updated =
+    (await updateBrowserSession(session.id, {
+      currentUrl: page.url(),
+      pageTitle: title,
+      lastScreenshot: shot.dataUrl,
+      lastError: null,
+    })) ?? session;
+
+  return { session: updated, screenshot: shot.dataUrl };
+}
+
+/**
+ * Runs an autonomous agent browser turn, streaming structured NDJSON events
+ * (tool calls, live JPEG viewport frames, approval/human-takeover cards, and
+ * final assistant text).
+ */
+export async function* streamBrowserTurn(options: {
+  sessionId: number;
+  prompt?: string;
+  approvalMode?: BrowserApprovalMode;
+  maxSteps?: number;
+  approvalDecision?: { actionId: string; approved: boolean };
+  resumeHuman?: boolean;
+  abortSignal?: AbortSignal;
+}): AsyncGenerator<BrowserStreamEvent> {
+  const session = await getBrowserSession(options.sessionId);
+  if (!session) {
+    yield { type: "error", message: "Browser session not found." };
+    return;
+  }
+
+  if (activeBrowserTurns.has(session.id)) {
+    yield {
+      type: "error",
+      message: "A browser turn is already running in this session. Wait for it to finish first.",
+    };
+    return;
+  }
+
+  activeBrowserTurns.add(session.id);
+  const startedAt = Date.now();
+  const recordedEvents: BrowserStreamEvent[] = [];
+  const emit = (ev: BrowserStreamEvent) => {
+    recordedEvents.push(ev);
+    return ev;
+  };
+
+  try {
+    const approvalMode = options.approvalMode ?? session.approvalMode;
+    let effectivePrompt = options.prompt?.trim() ?? "";
+
+    // Handle resuming from a pending approval card
+    if (options.approvalDecision) {
+      const pending = session.pendingAction;
+      if (!pending || pending.actionId !== options.approvalDecision.actionId) {
+        yield { type: "error", message: "No matching approval is pending for this session." };
+        return;
+      }
+
+      if (!options.approvalDecision.approved) {
+        await updateBrowserSession(session.id, {
+          status: "idle",
+          pendingAction: null,
+        });
+        effectivePrompt = `The user DENIED the proposed action ${pending.tool} (${pending.reason}). Acknowledge this and either find an alternative safe approach or ask how to proceed.`;
+      } else {
+        yield emit({ type: "status", status: "running", message: `Executing approved ${pending.tool}…` });
+        const executed = await executeBrowserToolAction(
+          session.id,
+          session.runtimeMode,
+          pending.tool,
+          pending.input,
+        );
+        await updateBrowserSession(session.id, {
+          status: "running",
+          pendingAction: null,
+          currentUrl: executed.snapshot.url,
+          pageTitle: executed.snapshot.title,
+          lastScreenshot: executed.screenshot,
+        });
+        yield emit({
+          type: "viewport",
+          url: executed.snapshot.url,
+          title: executed.snapshot.title,
+          screenshot: executed.screenshot,
+        });
+        yield emit({ type: "tool-result", tool: pending.tool, output: executed.output, ok: true });
+        effectivePrompt = `The user APPROVED and we executed ${pending.tool}. Continue completing the user's task based on this updated page snapshot:\n\n${executed.output}`;
+      }
+    } else if (options.resumeHuman) {
+      if (!session.pendingAction || session.pendingAction.kind !== "human") {
+        yield { type: "error", message: "Session is not waiting for human takeover." };
+        return;
+      }
+      const pooled = await getOrOpenBrowserPage(session.id, session.runtimeMode);
+      const snap = await capturePageSnapshot(pooled.page);
+      const shot = await captureViewportScreenshot(pooled.page);
+      await updateBrowserSession(session.id, {
+        status: "running",
+        pendingAction: null,
+        currentUrl: snap.url,
+        pageTitle: snap.title,
+        lastScreenshot: shot.dataUrl,
+      });
+      yield emit({ type: "viewport", url: snap.url, title: snap.title, screenshot: shot.dataUrl });
+      effectivePrompt = `The user completed the manual browser step (${session.pendingAction.reason}). Continue completing the task from this updated page snapshot:\n\n${formatSnapshotForLlm(snap)}`;
+    } else {
+      if (!effectivePrompt) {
+        yield { type: "error", message: "Prompt cannot be empty." };
+        return;
+      }
+      if (session.pendingAction) {
+        yield {
+          type: "error",
+          message: "Resolve the pending approval or human-takeover card before sending a new prompt.",
+        };
+        return;
+      }
+      await db.insert(browserMessages).values({
+        sessionId: session.id,
+        role: "user",
+        content: effectivePrompt,
+      });
+    }
+
+    await updateBrowserSession(session.id, {
+      status: "running",
+      approvalMode,
+      lastError: null,
+    });
+    yield emit({ type: "status", status: "running", message: "Agent browsing…" });
+
+    const provider = await getActiveProvider();
+    const model = await getChatModel(provider);
+
+    // Load recent conversation history for multi-turn context (capped to last 12 messages)
+    const history = await getBrowserSessionMessages(session.id);
+    const recentHistory = history
+      .slice(-12)
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .map((m) => ({
+        role: m.role as "user" | "assistant",
+        content: m.content,
+      }));
+
+    // Track latest snapshot and suspension state across tool invocations
+    let latestSnapshot: BrowserPageSnapshot | null = null;
+    let latestScreenshot: string | null = session.lastScreenshot ?? null;
+    let suspendedAction: BrowserPendingAction | null = null;
+    const stepQueue: BrowserStreamEvent[] = [];
+
+    const runOrSuspend = async (toolName: string, input: Record<string, unknown>) => {
+      if (suspendedAction) {
+        return "Execution paused pending user action. Stop calling tools and summarize what is awaiting the user.";
+      }
+      const risk = classifyBrowserActionRisk(approvalMode, toolName, input, latestSnapshot);
+      if (risk.requiresApproval) {
+        suspendedAction = {
+          actionId: randomUUID(),
+          kind: "approval",
+          tool: toolName,
+          reason: risk.reason ?? `Approve ${toolName}`,
+          input,
+          createdAt: new Date().toISOString(),
+        };
+        stepQueue.push(emit({ type: "approval-required", action: suspendedAction }));
+        return `APPROVAL_REQUIRED: ${suspendedAction.reason}. Stop calling tools now and explain to the user what you are asking to approve.`;
+      }
+
+      stepQueue.push(emit({ type: "tool", tool: toolName, input }));
+      const res = await executeBrowserToolAction(session.id, session.runtimeMode, toolName, input);
+      latestSnapshot = res.snapshot;
+      latestScreenshot = res.screenshot;
+      stepQueue.push(
+        emit({
+          type: "viewport",
+          url: res.snapshot.url,
+          title: res.snapshot.title,
+          screenshot: res.screenshot,
+        }),
+      );
+      stepQueue.push(emit({ type: "tool-result", tool: toolName, output: res.output.slice(0, 800), ok: true }));
+      return res.output;
+    };
+
+    const browserTools = {
+      browser_open: tool({
+        description: "Navigate the browser to a public http(s) URL and return a compact interactive snapshot.",
+        inputSchema: z.object({ url: z.string().min(1).max(2048) }),
+        execute: async ({ url }) => runOrSuspend("browser_open", { url }),
+      }),
+      browser_snapshot: tool({
+        description: "Capture the current page's interactive elements ([e1], [e2], ...) and visible text.",
+        inputSchema: z.object({}),
+        execute: async () => runOrSuspend("browser_snapshot", {}),
+      }),
+      browser_click: tool({
+        description: "Click an interactive element by its snapshot ref (e.g. 'e12').",
+        inputSchema: z.object({ ref: z.string().min(2).max(16) }),
+        execute: async ({ ref }) => runOrSuspend("browser_click", { ref }),
+      }),
+      browser_type: tool({
+        description: "Fill text into an input or textarea by its snapshot ref (e.g. 'e4'). Set submit=true to press Enter.",
+        inputSchema: z.object({
+          ref: z.string().min(2).max(16),
+          text: z.string().max(4000),
+          submit: z.boolean().optional(),
+        }),
+        execute: async ({ ref, text, submit }) => runOrSuspend("browser_type", { ref, text, submit }),
+      }),
+      browser_select: tool({
+        description: "Select an option value in a <select> element by its snapshot ref.",
+        inputSchema: z.object({
+          ref: z.string().min(2).max(16),
+          value: z.string().max(256),
+        }),
+        execute: async ({ ref, value }) => runOrSuspend("browser_select", { ref, value }),
+      }),
+      browser_press: tool({
+        description: "Press a keyboard key (e.g. 'Enter', 'Escape', 'Tab', 'ArrowDown').",
+        inputSchema: z.object({ key: z.string().min(1).max(32) }),
+        execute: async ({ key }) => runOrSuspend("browser_press", { key }),
+      }),
+      browser_scroll: tool({
+        description: "Scroll the current page up, down, to top, or to bottom.",
+        inputSchema: z.object({
+          direction: z.enum(["down", "up", "top", "bottom"]),
+          amount: z.number().int().min(100).max(2000).optional(),
+        }),
+        execute: async ({ direction, amount }) => runOrSuspend("browser_scroll", { direction, amount }),
+      }),
+      browser_back: tool({
+        description: "Navigate back to the previous page in browser history.",
+        inputSchema: z.object({}),
+        execute: async () => runOrSuspend("browser_back", {}),
+      }),
+      browser_wait_for_human: tool({
+        description:
+          "Pause execution and hand control of the browser to the user for login, 2FA, CAPTCHA, or payment. Never ask for passwords in chat.",
+        inputSchema: z.object({ reason: z.string().min(3).max(400) }),
+        execute: async ({ reason }) => {
+          suspendedAction = {
+            actionId: randomUUID(),
+            kind: "human",
+            tool: "browser_wait_for_human",
+            reason,
+            input: { reason },
+            createdAt: new Date().toISOString(),
+          };
+          stepQueue.push(emit({ type: "human-required", action: suspendedAction }));
+          return `HUMAN_TAKEOVER_REQUESTED: ${reason}. Stop calling tools and instruct the user to complete this step in the live viewport, then click Resume.`;
+        },
+      }),
+    };
+
+    const maxSteps = Math.max(2, Math.min(30, options.maxSteps ?? 18));
+    const messagesForModel =
+      options.approvalDecision || options.resumeHuman
+        ? [...recentHistory, { role: "user" as const, content: effectivePrompt }]
+        : recentHistory;
+
+    const result = await generateText({
+      model,
+      system: BROWSER_SYSTEM_PROMPT,
+      messages: messagesForModel,
+      tools: browserTools,
+      stopWhen: stepCountIs(maxSteps),
+      abortSignal: options.abortSignal,
+    });
+
+    // Flush queued tool/viewport/approval events to the client
+    for (const ev of stepQueue) {
+      yield ev;
+    }
+
+    // Both vars are assigned only inside the runOrSuspend closure, so TS
+    // narrows them to null here; re-read through explicit types.
+    const suspended: BrowserPendingAction | null = suspendedAction as BrowserPendingAction | null;
+    const snapshotAtEnd: BrowserPageSnapshot | null = latestSnapshot as BrowserPageSnapshot | null;
+
+    const finalText = result.text?.trim() || (suspended ? suspended.reason : "Done.");
+    yield emit({ type: "text", text: finalText });
+
+    await db.insert(browserMessages).values({
+      sessionId: session.id,
+      role: "assistant",
+      content: finalText,
+      events: recordedEvents,
+    });
+
+    const finalStatus: BrowserSessionRecord["status"] = suspended
+      ? suspended.kind === "human"
+        ? "waiting-human"
+        : "waiting-approval"
+      : "idle";
+
+    const updated =
+      (await updateBrowserSession(session.id, {
+        status: finalStatus,
+        pendingAction: suspended,
+        currentUrl: snapshotAtEnd?.url ?? session.currentUrl,
+        pageTitle: snapshotAtEnd?.title ?? session.pageTitle,
+        lastScreenshot: latestScreenshot,
+        lastError: null,
+      })) ?? session;
+
+    void logUsage({
+      route: "/api/browser",
+      model: provider.model,
+      promptTokens: result.usage?.inputTokens ?? 0,
+      completionTokens: result.usage?.outputTokens ?? 0,
+      durationMs: Date.now() - startedAt,
+    }).catch(() => {});
+
+    yield { type: "done", session: updated };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Browser agent failed.";
+    // Preserve any persisted pendingAction on mid-turn errors so the session
+    // never wedges behind a lost approval card.
+    const current = await getBrowserSession(session.id).catch(() => null);
+    const pendingAction = current?.pendingAction ?? null;
+    await updateBrowserSession(session.id, {
+      status: pendingAction
+        ? pendingAction.kind === "human"
+          ? "waiting-human"
+          : "waiting-approval"
+        : "error",
+      lastError: message,
+      pendingAction,
+    });
+    yield { type: "error", message };
+  } finally {
+    activeBrowserTurns.delete(session.id);
+  }
+}

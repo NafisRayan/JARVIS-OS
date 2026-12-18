@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
     "@vercel/sandbox",
     "@earendil-works/pi-coding-agent",
     "ws",
+    "playwright-core",
+    "playwright",
   ],
   // The TTS worker script is loaded from disk at runtime (not bundled), so it
   // must ship in standalone builds — Next can't trace a dynamic new Worker().
@@ -42,6 +44,7 @@ const nextConfig: NextConfig = {
       { source: "/settings", destination: "/basic/settings", permanent: true },
       { source: "/data", destination: "/basic/data", permanent: true },
       { source: "/code", destination: "/os#/code", permanent: false },
+      { source: "/browser", destination: "/os#/browser", permanent: false },
     ];
   },
   async headers() {

@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:push": "drizzle-kit push",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "lockfile:linux": "npm install --os=linux --cpu=x64 --package-lock-only"
   },
   "dependencies": {
     "@ai-sdk/groq": "^4.0.74",
@@ -35,6 +36,7 @@
     "kokoro-js": "^1.2.1",
     "lucide-react": "^1.85.0",
     "next": "^16.4.6",
+    "playwright-core": "^1.66.1",
     "postgres": "^4.0.0",
     "qrcode": "^1.5.4",
     "react": "19.3.0",

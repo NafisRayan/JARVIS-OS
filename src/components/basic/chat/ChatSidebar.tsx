@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ChatSession } from "@/lib/chat-sessions";
-import { Code2 } from "lucide-react";
+import { Code2, Globe } from "lucide-react";
 import { Icon } from "./icons";
 import { SessionRow } from "@/components/chat/parity/SessionActions";
 
@@ -88,6 +88,16 @@ export function ChatSidebar({ sessions, sidebarOpen, railCollapsed, onToggleRail
         >
           <Code2 className="h-5 w-5 shrink-0 text-accent" />
           {!railCollapsed && "Code Studio"}
+        </Link>
+        <Link
+          href="/basic/browser"
+          className={`flex items-center gap-3 rounded-full px-3 py-2.5 text-sm text-foreground hover:bg-surface-hover ${
+            railCollapsed ? "md:justify-center" : ""
+          }`}
+          onClick={onClose}
+        >
+          <Globe className="h-5 w-5 shrink-0 text-emerald-400" />
+          {!railCollapsed && "Agent Browser"}
         </Link>
         <Link
           href="/os"

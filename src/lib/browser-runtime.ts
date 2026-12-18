@@ -1,0 +1,523 @@
+import { existsSync } from "node:fs";
+import { assertPublicUrl } from "@/lib/safe-fetch";
+
+/**
+ * High-performance Playwright/CDP runtime for JARVIS Agent Browser.
+ *
+ * Supports two substrates:
+ *  - "host": launches local headless Chromium (auto-detects Chrome/Chromium or
+ *    JARVIS_CHROME_PATH; zero cloud dependency, ideal for PC / VPS).
+ *  - "cloud": connects over CDP via BROWSER_WS_URL / BROWSERBASE_WS_URL /
+ *    STEEL_WS_URL (ideal for Vercel serverless deployments).
+ *
+ * Performance & safety features:
+ *  - Dynamic runtime import of `playwright-core` so non-browser routes pay
+ *    zero cold-start cost.
+ *  - Session pool with LRU eviction (max 3 concurrent browsers) and 5-minute
+ *    idle TTL reaper so zombie Chromium processes never accumulate.
+ *  - SSRF protection via `assertPublicUrl()` on every navigation and request
+ *    route interception (blocks loopback, RFC1918, cloud metadata, file://).
+ *  - Compact interactive DOM/ARIA snapshot with `[e1]`..`[eN]` refs (~90%
+ *    smaller than raw HTML) and JPEG quality-65 screenshots for fast streaming.
+ */
+
+export type BrowserRuntimeMode = "host" | "cloud";
+
+export type BrowserSnapshotElement = {
+  ref: string;
+  role: string;
+  name: string;
+  tag: string;
+  type?: string;
+  value?: string;
+  href?: string;
+  disabled?: boolean;
+};
+
+export type BrowserPageSnapshot = {
+  url: string;
+  title: string;
+  textExcerpt: string;
+  elements: BrowserSnapshotElement[];
+};
+
+export type BrowserViewportShot = {
+  dataUrl: string;
+  width: number;
+  height: number;
+};
+
+export const VIEWPORT_WIDTH = 1280;
+export const VIEWPORT_HEIGHT = 720;
+const MAX_POOL_SIZE = 3;
+const IDLE_TTL_MS = 5 * 60_000;
+const NAV_TIMEOUT_MS = 20_000;
+const ACTION_TIMEOUT_MS = 10_000;
+const MAX_SNAPSHOT_ELEMENTS = 140;
+const MAX_TEXT_EXCERPT_CHARS = 3_500;
+
+/** Hostnames of common analytics/ad trackers blocked to speed up page loads. */
+const BLOCKED_TRACKER_HOSTS = [
+  "googletagmanager.com",
+  "google-analytics.com",
+  "doubleclick.net",
+  "facebook.net",
+  "hotjar.com",
+  "segment.io",
+  "mixpanel.com",
+];
+
+// Minimal structural types so `playwright-core` stays an optional runtime dep
+// without breaking TypeScript builds when not installed.
+interface PwRoute {
+  request(): { url(): string; resourceType(): string };
+  abort(errorCode?: string): Promise<void>;
+  continue(): Promise<void>;
+}
+interface PwLocator {
+  first(): PwLocator;
+  click(opts?: { timeout?: number }): Promise<void>;
+  fill(value: string, opts?: { timeout?: number }): Promise<void>;
+  selectOption(value: string, opts?: { timeout?: number }): Promise<unknown>;
+  scrollIntoViewIfNeeded(opts?: { timeout?: number }): Promise<void>;
+}
+interface PwPage {
+  goto(url: string, opts?: { waitUntil?: string; timeout?: number }): Promise<unknown>;
+  goBack(opts?: { waitUntil?: string; timeout?: number }): Promise<unknown>;
+  reload(opts?: { waitUntil?: string; timeout?: number }): Promise<unknown>;
+  url(): string;
+  title(): Promise<string>;
+  evaluate<T, A = void>(fn: (arg: A) => T, arg?: A): Promise<T>;
+  locator(selector: string): PwLocator;
+  keyboard: { press(key: string): Promise<void>; type(text: string): Promise<void> };
+  mouse: {
+    click(x: number, y: number): Promise<void>;
+    wheel(dx: number, dy: number): Promise<void>;
+  };
+  screenshot(opts?: { type?: "jpeg" | "png"; quality?: number; fullPage?: boolean }): Promise<Buffer>;
+  route(pattern: string, handler: (route: PwRoute) => Promise<void> | void): Promise<void>;
+  close(): Promise<void>;
+  isClosed(): boolean;
+}
+interface PwContext {
+  newPage(): Promise<PwPage>;
+  pages(): PwPage[];
+  close(): Promise<void>;
+}
+interface PwBrowser {
+  newContext(opts?: Record<string, unknown>): Promise<PwContext>;
+  contexts(): PwContext[];
+  close(): Promise<void>;
+  isConnected(): boolean;
+}
+interface PwChromium {
+  launch(opts?: Record<string, unknown>): Promise<PwBrowser>;
+  connectOverCDP(wsUrl: string, opts?: Record<string, unknown>): Promise<PwBrowser>;
+}
+interface PlaywrightLike {
+  chromium: PwChromium;
+}
+
+type PooledBrowser = {
+  sessionId: number;
+  mode: BrowserRuntimeMode;
+  browser: PwBrowser;
+  context: PwContext;
+  page: PwPage;
+  lastUsedAt: number;
+};
+
+const pool = new Map<number, PooledBrowser>();
+let reaperTimer: ReturnType<typeof setInterval> | null = null;
+
+function ensureReaper() {
+  if (reaperTimer) return;
+  reaperTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [id, entry] of pool.entries()) {
+      if (now - entry.lastUsedAt > IDLE_TTL_MS || !entry.browser.isConnected() || entry.page.isClosed()) {
+        pool.delete(id);
+        void closeEntry(entry);
+      }
+    }
+    if (pool.size === 0 && reaperTimer) {
+      clearInterval(reaperTimer);
+      reaperTimer = null;
+    }
+  }, 60_000);
+  reaperTimer.unref?.();
+}
+
+async function closeEntry(entry: PooledBrowser): Promise<void> {
+  try {
+    if (entry.mode === "host") {
+      await entry.browser.close();
+    } else {
+      await entry.page.close().catch(() => {});
+      await entry.context.close().catch(() => {});
+    }
+  } catch {
+    // Best-effort cleanup.
+  }
+}
+
+export function getCloudBrowserWsUrl(env: Partial<NodeJS.ProcessEnv> = process.env): string | null {
+  return (
+    env.BROWSER_WS_URL?.trim() ||
+    env.BROWSERBASE_WS_URL?.trim() ||
+    env.STEEL_WS_URL?.trim() ||
+    null
+  );
+}
+
+/** Detect an installed Chrome/Chromium binary on the host machine. */
+export function detectHostChromeExecutable(env: Partial<NodeJS.ProcessEnv> = process.env): string | null {
+  const override = env.JARVIS_CHROME_PATH?.trim() || env.CHROME_PATH?.trim();
+  const candidates =
+    process.platform === "win32"
+      ? [
+          ...(override ? [override] : []),
+          "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+          "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+          "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+        ]
+      : process.platform === "darwin"
+        ? [
+            ...(override ? [override] : []),
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium",
+          ]
+        : [
+            ...(override ? [override] : []),
+            "/usr/bin/google-chrome",
+            "/usr/bin/google-chrome-stable",
+            "/usr/bin/chromium",
+            "/usr/bin/chromium-browser",
+          ];
+  return candidates.find((p) => existsSync(p)) ?? null;
+}
+
+export function getBrowserRuntimeStatus(env: Partial<NodeJS.ProcessEnv> = process.env) {
+  const cloudWs = getCloudBrowserWsUrl(env);
+  const hostChrome = detectHostChromeExecutable(env);
+  return {
+    cloudConfigured: Boolean(cloudWs),
+    hostChromeDetected: Boolean(hostChrome),
+    recommendedMode: (cloudWs ? "cloud" : "host") as BrowserRuntimeMode,
+  };
+}
+
+/** Validates a browser navigation target against SSRF & dangerous schemes. */
+export async function validateBrowserUrl(raw: string): Promise<string> {
+  const trimmed = raw.trim();
+  if (!trimmed) throw new Error("URL cannot be empty.");
+  const withScheme = /^https?:\/\//i.test(trimmed) || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+  const parsed = await assertPublicUrl(withScheme);
+  return parsed.toString();
+}
+
+async function loadPlaywright(): Promise<PlaywrightLike> {
+  // Dynamic runtime specifier keeps Next/Turbopack from hard-failing builds
+  // when playwright-core is installed optionally on host or cloud environments.
+  const dynamicImport = new Function("specifier", "return import(specifier)") as (
+    s: string,
+  ) => Promise<PlaywrightLike>;
+  for (const pkg of ["playwright-core", "playwright"]) {
+    try {
+      const mod = await dynamicImport(pkg);
+      if (mod?.chromium) return mod;
+    } catch {
+      // Try next package name.
+    }
+  }
+  throw new Error(
+    "Playwright is not installed on this server. Run `npm install playwright-core` (and `npx playwright-core install chromium` for Host mode) or configure BROWSER_WS_URL for Cloud mode.",
+  );
+}
+
+/** Evicts the least-recently-used pooled session when at capacity. */
+async function evictLruIfNeeded(keepSessionId: number): Promise<void> {
+  if (pool.size < MAX_POOL_SIZE) return;
+  let oldestId: number | null = null;
+  let oldestTime = Infinity;
+  for (const [id, entry] of pool.entries()) {
+    if (id === keepSessionId) continue;
+    if (entry.lastUsedAt < oldestTime) {
+      oldestTime = entry.lastUsedAt;
+      oldestId = id;
+    }
+  }
+  if (oldestId !== null) {
+    const entry = pool.get(oldestId);
+    pool.delete(oldestId);
+    if (entry) await closeEntry(entry);
+  }
+}
+
+async function attachRequestGuards(page: PwPage): Promise<void> {
+  await page.route("**/*", async (route) => {
+    const req = route.request();
+    const url = req.url();
+    const resourceType = req.resourceType();
+
+    // Skip heavy media/fonts and known trackers for 2–4x faster browsing.
+    if (resourceType === "media" || resourceType === "font") {
+      await route.abort("blockedbyclient");
+      return;
+    }
+    try {
+      const parsed = new URL(url);
+      if (BLOCKED_TRACKER_HOSTS.some((h) => parsed.hostname === h || parsed.hostname.endsWith(`.${h}`))) {
+        await route.abort("blockedbyclient");
+        return;
+      }
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        await assertPublicUrl(parsed);
+      } else if (parsed.protocol !== "data:" && parsed.protocol !== "blob:" && parsed.protocol !== "about:") {
+        await route.abort("blockedbyclient");
+        return;
+      }
+      await route.continue();
+    } catch {
+      await route.abort("blockedbyclient");
+    }
+  });
+}
+
+export async function getOrOpenBrowserPage(
+  sessionId: number,
+  mode: BrowserRuntimeMode,
+): Promise<PooledBrowser> {
+  const existing = pool.get(sessionId);
+  if (existing && existing.mode === mode && existing.browser.isConnected() && !existing.page.isClosed()) {
+    existing.lastUsedAt = Date.now();
+    return existing;
+  }
+  if (existing) {
+    pool.delete(sessionId);
+    await closeEntry(existing);
+  }
+
+  await evictLruIfNeeded(sessionId);
+  const pw = await loadPlaywright();
+
+  let browser: PwBrowser;
+  if (mode === "cloud") {
+    const wsUrl = getCloudBrowserWsUrl();
+    if (!wsUrl) {
+      throw new Error("Cloud browser is not configured. Set BROWSER_WS_URL (Browserbase, Steel, or Browserless) or switch to Host mode.");
+    }
+    browser = await pw.chromium.connectOverCDP(wsUrl, { timeout: NAV_TIMEOUT_MS });
+  } else {
+    const executablePath = detectHostChromeExecutable();
+    browser = await pw.chromium.launch({
+      headless: true,
+      ...(executablePath ? { executablePath } : {}),
+      args: [
+        "--disable-dev-shm-usage",
+        "--disable-gpu",
+        "--disable-background-networking",
+        "--disable-default-apps",
+        "--no-first-run",
+        "--mute-audio",
+      ],
+    });
+  }
+
+  const context = await browser.newContext({
+    viewport: { width: VIEWPORT_WIDTH, height: VIEWPORT_HEIGHT },
+    ignoreHTTPSErrors: false,
+    userAgent:
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+  });
+  const page = await context.newPage();
+  await attachRequestGuards(page);
+
+  const entry: PooledBrowser = {
+    sessionId,
+    mode,
+    browser,
+    context,
+    page,
+    lastUsedAt: Date.now(),
+  };
+  pool.set(sessionId, entry);
+  ensureReaper();
+  return entry;
+}
+
+export async function closeBrowserSession(sessionId: number): Promise<void> {
+  const entry = pool.get(sessionId);
+  if (!entry) return;
+  pool.delete(sessionId);
+  await closeEntry(entry);
+}
+
+/** Captures a fast, compact JPEG screenshot suitable for NDJSON streaming. */
+export async function captureViewportScreenshot(page: PwPage): Promise<BrowserViewportShot> {
+  const buf = await page.screenshot({ type: "jpeg", quality: 65, fullPage: false });
+  return {
+    dataUrl: `data:image/jpeg;base64,${buf.toString("base64")}`,
+    width: VIEWPORT_WIDTH,
+    height: VIEWPORT_HEIGHT,
+  };
+}
+
+/**
+ * Extracts a compact interactive accessibility snapshot with stable `[eN]`
+ * data-jarvis-ref attributes injected onto visible interactive DOM nodes.
+ * ~90% fewer tokens than raw HTML while keeping exact click/type targeting.
+ */
+export async function capturePageSnapshot(page: PwPage): Promise<BrowserPageSnapshot> {
+  const url = page.url();
+  const title = await page.title().catch(() => "");
+
+  const { textExcerpt, elements } = await page.evaluate(
+    ({ maxEls, maxChars }) => {
+      // Clear previous refs
+      document.querySelectorAll("[data-jarvis-ref]").forEach((el) => el.removeAttribute("data-jarvis-ref"));
+
+      const selector = [
+        "a[href]",
+        "button",
+        "input:not([type='hidden'])",
+        "textarea",
+        "select",
+        "[role='button']",
+        "[role='link']",
+        "[role='textbox']",
+        "[role='combobox']",
+        "[role='checkbox']",
+        "[role='radio']",
+        "[role='tab']",
+        "[role='menuitem']",
+        "[contenteditable='true']",
+      ].join(",");
+
+      const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector));
+      const out: BrowserSnapshotElement[] = [];
+      let idx = 1;
+
+      for (const el of nodes) {
+        if (out.length >= maxEls) break;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 2 || rect.height < 2) continue;
+        const style = window.getComputedStyle(el);
+        if (style.visibility === "hidden" || style.display === "none" || style.opacity === "0") continue;
+
+        const ref = `e${idx++}`;
+        el.setAttribute("data-jarvis-ref", ref);
+
+        const tag = el.tagName.toLowerCase();
+        const role =
+          el.getAttribute("role") ||
+          (tag === "a"
+            ? "link"
+            : tag === "button"
+              ? "button"
+              : tag === "textarea"
+                ? "textbox"
+                : tag === "select"
+                  ? "combobox"
+                  : tag === "input"
+                    ? (el as HTMLInputElement).type || "textbox"
+                    : tag);
+
+        const ariaLabel = el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("title") || "";
+        const text = (ariaLabel || el.innerText || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 90);
+        const inputEl = el as HTMLInputElement;
+        const isPassword = tag === "input" && inputEl.type === "password";
+
+        out.push({
+          ref,
+          role,
+          name: text || `(unnamed ${role})`,
+          tag,
+          type: tag === "input" ? inputEl.type : undefined,
+          value:
+            !isPassword && (tag === "input" || tag === "textarea" || tag === "select") && inputEl.value
+              ? String(inputEl.value).slice(0, 60)
+              : undefined,
+          href: tag === "a" ? (el as HTMLAnchorElement).href?.slice(0, 140) : undefined,
+          disabled: Boolean((el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true") || undefined,
+        });
+      }
+
+      const rawText = (document.body?.innerText || "").replace(/\s+/g, " ").trim().slice(0, maxChars);
+      return { textExcerpt: rawText, elements: out };
+    },
+    { maxEls: MAX_SNAPSHOT_ELEMENTS, maxChars: MAX_TEXT_EXCERPT_CHARS },
+  );
+
+  return { url, title, textExcerpt, elements };
+}
+
+/** Formats a snapshot into a tight, token-efficient prompt block for the LLM. */
+export function formatSnapshotForLlm(snap: BrowserPageSnapshot): string {
+  const lines = [
+    `URL: ${snap.url}`,
+    `Title: ${snap.title || "(untitled)"}`,
+    `Interactive elements (${snap.elements.length}):`,
+  ];
+  for (const el of snap.elements) {
+    const extras: string[] = [];
+    if (el.type && el.type !== el.role) extras.push(`type=${el.type}`);
+    if (el.value) extras.push(`val="${el.value}"`);
+    if (el.href) extras.push(`href=${el.href}`);
+    if (el.disabled) extras.push("disabled");
+    lines.push(`[${el.ref}] ${el.role} "${el.name}"${extras.length ? ` (${extras.join(", ")})` : ""}`);
+  }
+  if (snap.textExcerpt) {
+    lines.push("", "Visible page text excerpt:", snap.textExcerpt.slice(0, 2_000));
+  }
+  return lines.join("\n");
+}
+
+export async function openPageUrl(page: PwPage, rawUrl: string): Promise<void> {
+  const safeUrl = await validateBrowserUrl(rawUrl);
+  await page.goto(safeUrl, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
+}
+
+export async function clickElementRef(page: PwPage, ref: string): Promise<void> {
+  const cleanRef = ref.replace(/^\[|\]$/g, "").trim();
+  if (!/^e\d+$/.test(cleanRef)) throw new Error(`Invalid element ref: ${ref}`);
+  const loc = page.locator(`[data-jarvis-ref="${cleanRef}"]`).first();
+  await loc.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS }).catch(() => {});
+  await loc.click({ timeout: ACTION_TIMEOUT_MS });
+}
+
+export async function typeElementRef(page: PwPage, ref: string, text: string, submit?: boolean): Promise<void> {
+  const cleanRef = ref.replace(/^\[|\]$/g, "").trim();
+  if (!/^e\d+$/.test(cleanRef)) throw new Error(`Invalid element ref: ${ref}`);
+  const loc = page.locator(`[data-jarvis-ref="${cleanRef}"]`).first();
+  await loc.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS }).catch(() => {});
+  await loc.fill(text, { timeout: ACTION_TIMEOUT_MS });
+  if (submit) await page.keyboard.press("Enter");
+}
+
+export async function selectElementRef(page: PwPage, ref: string, value: string): Promise<void> {
+  const cleanRef = ref.replace(/^\[|\]$/g, "").trim();
+  if (!/^e\d+$/.test(cleanRef)) throw new Error(`Invalid element ref: ${ref}`);
+  const loc = page.locator(`[data-jarvis-ref="${cleanRef}"]`).first();
+  await loc.selectOption(value, { timeout: ACTION_TIMEOUT_MS });
+}
+
+export async function scrollPage(page: PwPage, direction: "down" | "up" | "top" | "bottom", amount = 540): Promise<void> {
+  const clamped = Math.max(100, Math.min(2000, amount));
+  if (direction === "top") {
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  } else if (direction === "bottom") {
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+  } else {
+    await page.mouse.wheel(0, direction === "down" ? clamped : -clamped);
+  }
+}
+
+export function clampViewportPoint(x: number, y: number): { x: number; y: number } {
+  return {
+    x: Math.round(Math.max(0, Math.min(VIEWPORT_WIDTH - 1, x))),
+    y: Math.round(Math.max(0, Math.min(VIEWPORT_HEIGHT - 1, y))),
+  };
+}
