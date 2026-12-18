@@ -189,6 +189,11 @@ export function SelectMenuCore({
   // Keep the active option in view.
   useLayoutEffect(() => {
     if (!open) return;
+    // Keyboard contract: focus the listbox itself so ArrowDown/Up/Home/End/
+    // Enter land on its onKeyDown. Without this the trigger keeps focus, its
+    // handler early-returns while open, and a keyboard user can open menus
+    // but never change a value.
+    listRef.current?.focus();
     listRef.current?.querySelector(`[data-idx="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active, open]);
 
@@ -324,9 +329,12 @@ export function ConfirmProvider({
 }) {
   const [state, setState] = useState<{ opts: ConfirmOptions; resolve: (v: string | boolean | null) => void } | null>(null);
   const [inputValue, setInputValue] = useState("");
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  // Resolve outside the setState updater: updaters must be pure (StrictMode
+  // double-invokes them in dev, which would double-resolve the promise).
   const close = useCallback((v: string | boolean | null) => {
     setState((s) => {
-      s?.resolve(v);
+      if (s) queueMicrotask(() => s.resolve(v));
       return null;
     });
   }, []);
@@ -340,11 +348,34 @@ export function ConfirmProvider({
       {state && (
         createPortal(
           <>
-            <div className="fixed inset-0 z-[90] bg-black/55 backdrop-blur-[2px]" onPointerDown={() => close(false)} />
+            {/* Backdrop cancels with null, matching the Cancel button — one
+                consistent "cancelled" value for every dismiss path. */}
+            <div className="fixed inset-0 z-[90] bg-black/55 backdrop-blur-[2px]" onPointerDown={() => close(null)} />
             <div
+              ref={dialogRef}
               role="alertdialog"
               aria-modal="true"
               aria-label={state.opts.title}
+              onKeyDown={(e) => {
+                // Modal contract: Escape cancels; Tab stays inside the dialog
+                // (native confirm/prompt trapped all keyboard focus).
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  close(null);
+                } else if (e.key === "Tab") {
+                  const focusables = dialogRef.current?.querySelectorAll<HTMLElement>("button, input, [tabindex]:not([tabindex='-1'])");
+                  if (!focusables?.length) return;
+                  const first = focusables[0];
+                  const last = focusables[focusables.length - 1];
+                  if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                  } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                  }
+                }
+              }}
               className={`fixed left-1/2 top-1/2 z-[95] w-[min(92vw,420px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl p-5 ${panelClassName}`}
             >
               <h3 className="text-[15px] font-semibold">{state.opts.title}</h3>
