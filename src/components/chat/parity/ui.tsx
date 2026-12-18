@@ -201,6 +201,8 @@ export function SelectMenuCore({
 
   return (
     <>
+      {/* Flex row keeps the label and chevron on one line: as plain inline
+          content the svg could wrap under the label (header trigger bug). */}
       <button
         type="button"
         ref={triggerRef}
@@ -216,7 +218,7 @@ export function SelectMenuCore({
             openMenu();
           }
         }}
-        className={className}
+        className={`inline-flex max-w-full items-center gap-1.5 ${className ?? ""}`}
       >
         <span className="min-w-0 truncate">{selected ? renderLabel(selected.value) : options[0] ? renderLabel(options[0].value) : "—"}</span>
         <svg aria-hidden viewBox="0 0 16 16" className="ml-auto size-3.5 shrink-0 opacity-60">
