@@ -45,7 +45,11 @@ export function ChatSidebar(p: Props) {
         aria-label="Chat history"
         inert={!p.drawerOpen && !p.desktopOpen}
         className={cn(
-          "flex w-[300px] max-w-[85vw] shrink-0 flex-col gap-1.5 overflow-y-auto border-r border-os-hairline bg-os-bg px-3.5 lg:w-[324px] os-scrollbar",
+          // The aside itself never scrolls: header and the LOG OUT footer stay
+          // pinned; only the session list below scrolls (overflow on the
+          // middle section). Scrolling the whole column dragged the chrome
+          // and the fixed dock out of view on phones.
+          "flex w-[300px] max-w-[85vw] shrink-0 flex-col gap-1.5 overflow-hidden border-r border-os-hairline bg-os-bg px-3.5 lg:w-[324px]",
           "pt-[max(24px,env(safe-area-inset-top))] pb-[calc(24px+env(safe-area-inset-bottom))] lg:pt-10 lg:pb-[calc(120px+env(safe-area-inset-bottom))]",
           // < lg: off-canvas drawer
           "fixed inset-y-0 left-0 z-50 transition-[translate,margin,opacity] duration-450 ease-os",
@@ -77,11 +81,12 @@ export function ChatSidebar(p: Props) {
           </button>
         </div>
 
-        <h2 className="mt-4 px-1.5 pt-1.5 pb-0.5 font-os-mono text-[11px] tracking-widest text-os-grey-2">RECENT</h2>
-        {p.sessions.length === 0 && (
-          <p className="px-2.5 pb-2 font-os-mono text-[10px] tracking-[0.05em] text-os-grey">NO SESSIONS YET</p>
-        )}
-        <ul className="flex flex-col gap-0.5">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto os-scrollbar">
+          <h2 className="mt-4 shrink-0 px-1.5 pt-1.5 pb-0.5 font-os-mono text-[11px] tracking-widest text-os-grey-2">RECENT</h2>
+          {p.sessions.length === 0 && (
+            <p className="px-2.5 pb-2 font-os-mono text-[10px] tracking-[0.05em] text-os-grey">NO SESSIONS YET</p>
+          )}
+          <ul className="flex flex-col gap-0.5">
           {p.sessions.map((s, i) => {
             const active = s.messages[0]?.id === p.activeSessionId;
             return (
@@ -105,9 +110,10 @@ export function ChatSidebar(p: Props) {
               </li>
             );
           })}
-        </ul>
+          </ul>
+        </div>
 
-        <div className="mt-auto shrink-0 border-t border-os-hairline pt-2 lg:mb-2">
+        <div className="shrink-0 border-t border-os-hairline pt-2 lg:mb-2">
           <button
             type="button"
             onClick={() => {
