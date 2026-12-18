@@ -197,6 +197,20 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
   const chainDeadline = Date.now() + CHAIN_BUDGET_MS;
   variantLoop: for (const variant of variants) {
     const encoded = encodeURIComponent(variant).replace(/%20/g, "+");
+    // Bing RSS runs ahead of the renderer chain: keyless, served by a second
+    // independent provider, and immune to the anti-bot challenges that each
+    // engine serves to r.jina.ai's browser. When it answers, the whole
+    // renderer hop (and its ~20 RPM anonymous ceiling) is skipped.
+    try {
+      const results = await bingRssSearch(variant, limit);
+      if (results.length) {
+        cacheSet(cacheKey, results);
+        return results;
+      }
+    } catch (err) {
+      lastError = err;
+      await backoffAfterFailure(err);
+    }
     for (const source of HTML_SEARCH_SOURCES) {
       if (Date.now() >= chainDeadline) {
         lastError = new Error(`search chain budget (${CHAIN_BUDGET_MS}ms) exhausted`);
@@ -274,6 +288,56 @@ const HTML_SEARCH_SOURCES: Array<(encodedQuery: string) => string> = [
 const ENGINE_HOST_RE =
   /^(?:(?:www|html|lite|search)\.)?(?:duckduckgo|google|bing|brave|mojeek|ecosia|startpage|yandex)\.[a-z.]{2,}$/i;
 
+/** Bing's RSS mirror of web search: stable XML, no bot wall, no API key. */
+async function bingRssSearch(query: string, limit: number): Promise<SearchResult[]> {
+  const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}&format=rss&mkt=en-US`;
+  const res = await fetch(url, {
+    headers: { ...DDG_HEADERS, Accept: "application/rss+xml, application/xml, text/xml;q=0.9,*/*;q=0.8" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new EndpointStatusError("bing-rss", res.status);
+  const xml = await res.text();
+  const results: SearchResult[] = [];
+  const itemRe = /<item>([\s\S]*?)<\/item>/g;
+  let m: RegExpExecArray | null;
+  while ((m = itemRe.exec(xml)) && results.length < limit) {
+    const title = stripTags(xmlTag(m[1], "title"));
+    const link = xmlTag(m[1], "link").trim();
+    if (!link.startsWith("http") || !title) continue;
+    // Phrased queries leak search-portal homepages into the feed ("Google —
+    // search the world's information"). They are not web results; dropping
+    // them keeps an all-noise feed reading as empty so the fallbacks run.
+    try {
+      const parsed = new URL(link);
+      if (
+        /^(?:(?:www|m)\.)?(?:google|bing|duckduckgo|ecosia|yandex)\.[a-z.]{2,}$/i.test(parsed.host) &&
+        (parsed.pathname === "/" || parsed.pathname === "")
+      ) {
+        continue;
+      }
+    } catch {
+      continue;
+    }
+    results.push({ title, url: link, description: stripTags(xmlTag(m[1], "description")) });
+  }
+  return results;
+}
+
+/** Minimal RSS/XML child extraction, CDATA-tolerant. */
+function xmlTag(block: string, tag: string): string {
+  const m = new RegExp(`<${tag}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/${tag}>`).exec(block);
+  return (m?.[1] ?? "").trim();
+}
+
+/** A rendered page with these markers is an anti-bot challenge, not an empty
+ * results page — DDG now serves its "select all squares containing a duck"
+ * wall to r.jina.ai's browser too, with HTTP 200. Parsing it as zero results
+ * would mask the failure as a silent "no hits"; throwing sends the chain to
+ * the next source. Two corroborating markers keep a page that merely *talks
+ * about* challenges (e.g. anomaly-detection results) parsing normally. */
+const CHALLENGE_PAGE_RE =
+  /(?:challenge|captcha|anomaly)[\s\S]{0,400}(?:verify|human|complete the following|not a bot|select all)/i;
+
 /** Scrapes one search-results HTML page through the rendering proxy. The
  * whole request+read is raced against a timer: the request signal aborts the
  * connection, but a hung response body would otherwise evade it. The race
@@ -294,7 +358,11 @@ async function scrapeHtmlResults(sourceUrl: string, limit: number, deadlineMs: n
     bound,
     "html-scrape",
   );
-  return parseMarkdownResults(text, limit);
+  const results = parseMarkdownResults(text, limit);
+  if (!results.length && CHALLENGE_PAGE_RE.test(text)) {
+    throw new Error(`search results page was an anti-bot challenge: ${sourceUrl}`);
+  }
+  return results;
 }
 
 /** Parses a rendered search results page (markdown from the reader). Each
