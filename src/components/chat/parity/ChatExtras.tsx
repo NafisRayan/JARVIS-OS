@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Option, SelectMenu } from "./ui";
 import type { UIMessage } from "ai";
 import { Brain, Camera, ChevronLeft, ChevronRight, Copy, FileText, Pencil, RefreshCw, Share2, SlidersHorizontal, StickyNote, Trash2, Volume2, X } from "lucide-react";
 import { formatMeta, type GenMeta } from "@/lib/gen-meta";
@@ -15,8 +16,10 @@ type Meta = { gen?: GenMeta; personaName?: string | null; versions?: Array<{ par
 const metaOf = (m: UIMessage) => (m.metadata ?? {}) as Meta;
 
 const chip =
-  "inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] opacity-80 transition-opacity hover:opacity-100 disabled:opacity-30";
-const iconBtn = "inline-flex size-7 items-center justify-center rounded-full opacity-60 transition-opacity hover:opacity-100 disabled:opacity-25";
+  "inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1.5 text-[11px] opacity-80 transition-opacity hover:opacity-100 disabled:opacity-30";
+// 28px on pointer devices (dense desktop rows); 40px on touch where these
+// are the primary per-message controls.
+const iconBtn = "inline-flex size-10 items-center justify-center rounded-full opacity-60 transition-opacity hover:opacity-100 disabled:opacity-25 sm:size-7";
 
 /* ---------------- 2.3 Thinking ---------------- */
 export function ThinkingBlock({ message, streaming }: { message: UIMessage; streaming?: boolean }) {
@@ -43,7 +46,7 @@ export function GenerationMetaLine({ message }: { message: UIMessage }) {
   const m = metaOf(message);
   if (!m.gen) return null;
   return (
-    <p className="mt-1.5 font-mono text-[10.5px] tracking-wide opacity-45" title="Generation stats">
+    <p className="mt-1.5 font-mono text-[10.5px] tracking-wide opacity-45">
       {m.personaName ? `${m.personaName} · ` : ""}
       {formatMeta(m.gen)}
     </p>
@@ -255,21 +258,21 @@ export function MessageActions({
   return (
     <div className="mt-1 flex flex-wrap items-center gap-0.5 opacity-70">
       {onSelectVersion && <VersionSwitcher message={message} onSelect={onSelectVersion} />}
-      <button type="button" className={iconBtn} title={t("action.copy")} aria-label={t("action.copy")} onClick={() => void navigator.clipboard.writeText(text)}>
+      <button type="button" className={iconBtn} data-tip={t("action.copy")} aria-label={t("action.copy")} onClick={() => void navigator.clipboard.writeText(text)}>
         <Copy className="size-3.5" />
       </button>
       {isAssistant && onReadAloud && (
-        <button type="button" className={iconBtn} title={t("action.readAloud")} aria-label={t("action.readAloud")} onClick={onReadAloud}>
+        <button type="button" className={iconBtn} data-tip={t("action.readAloud")} aria-label={t("action.readAloud")} onClick={onReadAloud}>
           <Volume2 className="size-3.5" />
         </button>
       )}
       {isAssistant && onRegenerate && (
-        <button type="button" className={iconBtn} disabled={streaming} title={t("action.regenerate")} aria-label={t("action.regenerate")} onClick={onRegenerate}>
+        <button type="button" className={iconBtn} disabled={streaming} data-tip={t("action.regenerate")} aria-label={t("action.regenerate")} onClick={onRegenerate}>
           <RefreshCw className="size-3.5" />
         </button>
       )}
       {!isAssistant && onEdit && (
-        <button type="button" className={iconBtn} disabled={streaming} title={t("action.edit")} aria-label={t("action.edit")} onClick={onEdit}>
+        <button type="button" className={iconBtn} disabled={streaming} data-tip={t("action.edit")} aria-label={t("action.edit")} onClick={onEdit}>
           <Pencil className="size-3.5" />
         </button>
       )}
@@ -277,7 +280,7 @@ export function MessageActions({
         <button
           type="button"
           className={iconBtn}
-          title={t("action.share")}
+          data-tip={t("action.share")}
           aria-label={t("action.share")}
           onClick={() => void renderShareCard(question ?? "", text).then((b) => shareOrDownload(b, "jarvis-reply.png"))}
         >
@@ -285,12 +288,12 @@ export function MessageActions({
         </button>
       )}
       {isAssistant && text && (
-        <button type="button" className={iconBtn} title={t("action.saveNote")} aria-label={t("action.saveNote")} onClick={() => void saveNote()}>
+        <button type="button" className={iconBtn} data-tip={t("action.saveNote")} aria-label={t("action.saveNote")} onClick={() => void saveNote()}>
           <StickyNote className="size-3.5" />
         </button>
       )}
       {onDelete && (
-        <button type="button" className={iconBtn} disabled={streaming} title={t("action.delete")} aria-label={t("action.delete")} onClick={onDelete}>
+        <button type="button" className={iconBtn} disabled={streaming} data-tip={t("action.delete")} aria-label={t("action.delete")} onClick={onDelete}>
           <Trash2 className="size-3.5" />
         </button>
       )}
@@ -317,28 +320,42 @@ export function ContextPicker({ className }: { className?: string }) {
     return () => window.removeEventListener("focus", load);
   }, []);
   if (!projects.length && !personas.length) return null;
-  const sel = "max-w-[9.5rem] truncate rounded-full border border-current/20 bg-transparent px-2.5 py-1 text-[11px] outline-none [&_option]:bg-neutral-900";
+  const sel = "max-w-[9.5rem] truncate rounded-full border border-current/20 bg-transparent px-2.5 py-1 text-[11px] outline-none";
+  const selMenu =
+    "min-w-[190px] rounded-xl border border-white/15 bg-neutral-900 py-1.5 text-[11px] text-white shadow-xl [&_[data-highlighted]]:bg-white/10 [&_[aria-selected=true]]:font-semibold";
   return (
     <span className={`inline-flex items-center gap-1.5 ${className ?? ""}`}>
       {projects.length > 0 && (
-        <select aria-label={t("chat.project")} className={sel} value={ctx.projectId ?? ""} onChange={(e) => setChatContext({ projectId: e.target.value ? Number(e.target.value) : null })}>
-          <option value="">{t("chat.noProject")}</option>
+        <SelectMenu
+          aria-label={t("chat.project")}
+          className={sel}
+          menuClassName={selMenu}
+          value={ctx.projectId ? String(ctx.projectId) : ""}
+          onChange={(v) => setChatContext({ projectId: v ? Number(v) : null })}
+        >
+          <Option value="">{t("chat.noProject")}</Option>
           {projects.map((p) => (
-            <option key={p.id} value={p.id}>
+            <Option key={p.id} value={String(p.id)}>
               {p.name}
-            </option>
+            </Option>
           ))}
-        </select>
+        </SelectMenu>
       )}
       {personas.length > 0 && (
-        <select aria-label={t("chat.persona")} className={sel} value={ctx.personaId ?? ""} onChange={(e) => setChatContext({ personaId: e.target.value ? Number(e.target.value) : null })}>
-          <option value="">JARVIS</option>
+        <SelectMenu
+          aria-label={t("chat.persona")}
+          className={sel}
+          menuClassName={selMenu}
+          value={ctx.personaId ? String(ctx.personaId) : ""}
+          onChange={(v) => setChatContext({ personaId: v ? Number(v) : null })}
+        >
+          <Option value="">JARVIS</Option>
           {personas.map((p) => (
-            <option key={p.id} value={p.id}>
+            <Option key={p.id} value={String(p.id)}>
               {(p.avatar ? `${p.avatar} ` : "") + p.name}
-            </option>
+            </Option>
           ))}
-        </select>
+        </SelectMenu>
       )}
     </span>
   );
@@ -378,11 +395,14 @@ export function GenerationParamsButton() {
   );
   return (
     <span className="relative inline-flex">
-      <button type="button" className={iconBtn} aria-label="Generation settings" title="Generation settings" onClick={() => setOpen((o) => !o)}>
+      <button type="button" className={iconBtn} aria-label="Generation settings" data-tip="Generation settings" onClick={() => setOpen((o) => !o)}>
         <SlidersHorizontal className="size-4" />
       </button>
       {open && (
-        <div className="absolute right-0 bottom-9 z-40 w-64 rounded-xl border border-white/15 bg-neutral-900 p-3 text-white shadow-xl">
+        // Fixed-viewport clamp: the trigger can sit at the screen's left edge
+        // (basic composer tools slot), where right-0 anchoring pushed the
+        // panel off-screen.
+        <div className="fixed bottom-20 left-1/2 z-40 w-[min(20rem,calc(100vw-16px))] -translate-x-1/2 rounded-xl border border-white/15 bg-neutral-900 p-3 text-white shadow-xl">
           {active?.id ? (
             <div className="flex flex-col gap-3">
               {slider("Temperature", "temperature", 0, 2, 0.05, 0.7)}
@@ -428,12 +448,12 @@ export function AttachButtons({ onFile, onPhoto, disabled }: { onFile: (a: Attac
   }
   return (
     <span className="inline-flex items-center">
-      <label className={`${iconBtn} cursor-pointer`} title={t("attach.file")} aria-label={t("attach.file")}>
+      <label className={`${iconBtn} cursor-pointer`} data-tip={t("attach.file")} aria-label={t("attach.file")}>
         <FileText className="size-4" />
         <input type="file" accept={ACCEPT} className="hidden" disabled={disabled} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
       </label>
       {onPhoto && (
-        <label className={`${iconBtn} cursor-pointer`} title={t("attach.camera")} aria-label={t("attach.camera")}>
+        <label className={`${iconBtn} cursor-pointer`} data-tip={t("attach.camera")} aria-label={t("attach.camera")}>
           <Camera className="size-4" />
           <input type="file" accept="image/*" capture="environment" className="hidden" disabled={disabled} onChange={(e) => e.target.files?.[0] && photo(e.target.files[0])} />
         </label>

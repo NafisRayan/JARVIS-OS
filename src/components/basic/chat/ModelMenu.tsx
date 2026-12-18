@@ -54,7 +54,7 @@ export function ModelMenu({
   return (
     <div
       ref={rootRef}
-      className={`menu-elevated absolute z-30 w-72 rounded-2xl border border-border bg-surface p-2 ${
+      className={`menu-elevated absolute z-30 w-72 max-w-[calc(100vw-24px)] rounded-2xl border border-border bg-surface p-2 ${
         align === "right" ? "bottom-full right-0 mb-2" : "left-0 top-full mt-2"
       }`}
     >

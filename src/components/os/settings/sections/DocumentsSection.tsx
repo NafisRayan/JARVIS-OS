@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Trash2, Upload } from "lucide-react";
+import { useConfirm } from "@/components/chat/parity/ui";
 import { Card, Hint, IconPill, List, Status } from "../fields";
 import { errorText, isAbort, readJson } from "./api";
 
@@ -21,6 +22,7 @@ async function fetchDocs(signal?: AbortSignal): Promise<Doc[]> {
 
 /** Text documents indexed for RAG (search_documents tool): upload + delete. */
 export function DocumentsSection() {
+  const confirm = useConfirm();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -64,7 +66,7 @@ export function DocumentsSection() {
   }
 
   async function remove(d: Doc) {
-    if (!window.confirm(`Delete document “${d.name}”?`)) return;
+    if (!(await confirm({ title: "Delete document?", body: `“${d.name}” will be permanently removed.`, confirmLabel: "Delete", danger: true }))) return;
     setBusyId(d.id);
     try {
       const res = await fetch(`/api/documents?id=${d.id}`, { method: "DELETE" });

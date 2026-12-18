@@ -2,7 +2,7 @@
 
 import { VOICE_OPTIONS, DEFAULT_VOICE } from "@/lib/voices";
 import type { SettingsShape } from "./api";
-import { inputCls, labelCls } from "../fields";
+import { inputCls, labelCls, Select } from "../fields";
 
 type Props = {
   s: SettingsShape;
@@ -16,13 +16,13 @@ export function VoiceSection({ s, patch }: Props) {
       <h2 className="text-sm font-medium text-foreground">Voice</h2>
       <label className={labelCls}>
         TTS voice (Kokoro neural voices, free)
-        <select value={VOICE_OPTIONS.some((v) => v.value === s.ttsVoice) ? s.ttsVoice : DEFAULT_VOICE} onChange={(e) => patch({ ttsVoice: e.target.value })} className={inputCls}>
+        <Select value={VOICE_OPTIONS.some((v) => v.value === s.ttsVoice) ? s.ttsVoice : DEFAULT_VOICE} onChange={(e) => patch({ ttsVoice: e.target.value })}>
           {VOICE_OPTIONS.map((v) => (
             <option key={v.value} value={v.value}>
               {`${v.name} (${v.desc})`}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className={labelCls}>
         Speech-to-text API key (Groq — free at console.groq.com; enables instant

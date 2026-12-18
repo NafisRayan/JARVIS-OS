@@ -5,6 +5,7 @@ import { Download, MoreHorizontal, Trash2 } from "lucide-react";
 import type { ChatSession } from "@/lib/chat-sessions";
 import { firstText } from "@/lib/chat-sessions";
 import { useSwipeDelete } from "./ChatExtras";
+import { useConfirm } from "./ui";
 
 /** Markdown transcript of one session. */
 export function sessionMarkdown(s: ChatSession): string {
@@ -29,8 +30,9 @@ export function SessionRow({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const confirm = useConfirm();
   async function remove() {
-    if (!window.confirm(`Delete “${session.title || "this chat"}”? This removes its messages.`)) return;
+    if (!(await confirm({ title: "Delete chat?", body: `“${session.title || "this chat"}” and its messages will be removed.`, confirmLabel: "Delete", danger: true }))) return;
     if (await deleteSession(session)) onDeleted(session);
     setOpen(false);
   }
@@ -50,7 +52,9 @@ export function SessionRow({
         type="button"
         aria-label="Chat options"
         onClick={() => setOpen((o) => !o)}
-        className="ml-1 shrink-0 rounded-full p-1 opacity-0 transition-opacity group-hover:opacity-70 focus:opacity-100"
+         // Touch devices have no hover: the kebab stays visible (dimmed) and
+         // grows to the 40px touch floor.
+         className="ml-1 shrink-0 rounded-full p-2 opacity-0 transition-opacity group-hover:opacity-70 focus:opacity-100 [@media(hover:none)]:size-10 [@media(hover:none)]:opacity-60"
       >
         <MoreHorizontal className="size-4" />
       </button>

@@ -69,7 +69,7 @@ export function ChatSidebar(p: Props) {
           </button>
           <button
             type="button"
-            title="Hide sidebar"
+            data-tip="Hide sidebar"
             aria-label="Hide sidebar"
             onClick={() => {
               p.onCloseDesktop();
@@ -96,7 +96,8 @@ export function ChatSidebar(p: Props) {
                 <SessionRow session={s} onDeleted={(x) => p.onDeleted?.(x)}>
                 <button
                   type="button"
-                  title={s.title || "Untitled"}
+                  data-tip={s.title || "Untitled"}
+                  aria-label={s.title || "Untitled"}
                   aria-current={active ? "true" : undefined}
                   onClick={pickAndClose(() => p.onOpen(s))}
                   className={cn(

@@ -26,6 +26,7 @@ import type { AgentMode } from "@/lib/jarvis-agent";
 import { VOICE_OPTIONS } from "@/lib/voices";
 import { groupSessions, isImagePart, mergeHistory } from "@/lib/chat-sessions";
 import type { ChatBootstrap } from "@/lib/bootstrap";
+import { ConfirmProvider } from "@/components/chat/parity/ui";
 import { ProviderSwitch } from "@/components/chat/ProviderSwitch";
 import { refreshProviders } from "@/components/chat/providers-store";
 import { ChatSidebar } from "./ChatSidebar";
@@ -565,11 +566,15 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
   }, [messages]);
 
   return (
+    <ConfirmProvider
+      panelClassName="border border-border bg-surface text-foreground shadow-xl"
+      confirmClassName="bg-red-600 hover:bg-red-500"
+    >
     <div className="flex h-dvh w-full overflow-hidden">
       <h1 className="sr-only">JARVIS chat</h1>
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -597,18 +602,20 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSidebarOpen((o) => !o)}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface-hover md:hidden"
-              title="Menu"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface-hover lg:hidden"
+              data-tip="Menu"
+              aria-label="Menu"
             >
               <Icon.Menu className="h-6 w-6" />
             </button>
             <div className="relative">
               <button
                 onClick={() => setModelMenuOpen((o) => !o)}
-                className="flex items-center gap-2 rounded-full px-3 py-1.5 hover:bg-surface-hover"
-                title="Model"
+                className="flex min-w-0 items-center gap-2 rounded-full px-3 py-1.5 hover:bg-surface-hover"
+                data-tip="Model"
+                aria-label="Model"
               >
-                <LogoTile className="h-5 w-5" />
+                <LogoTile className="h-5 w-5 shrink-0" />
                 <span className="text-base font-medium text-foreground">{model ? model.split("/").pop() : "JARVIS"}</span>
                 <Icon.ChevronDown className="h-4 w-4 text-muted" />
               </button>
@@ -623,14 +630,16 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
                 setError("");
               }}
               onError={setError}
-              className="max-w-[10rem] truncate rounded-full border border-border bg-transparent px-3 py-1.5 text-sm text-muted outline-none hover:bg-surface-hover focus-visible:border-foreground [&_option]:bg-surface"
+              className="max-w-[10rem] truncate rounded-full border border-border bg-transparent px-3 py-1.5 text-sm text-muted outline-none hover:bg-surface-hover focus-visible:border-foreground"
+              menuClassName="min-w-[220px] rounded-xl border border-border bg-surface py-1.5 text-sm text-foreground shadow-xl [&_[data-highlighted]]:bg-foreground/10"
             />
           </div>
           <div className="flex items-center gap-1">
             <button
               onClick={() => setSound(muted)}
               aria-pressed={!muted}
-              title={muted ? "Sound off — replies are text-only" : "Sound on — replies are spoken aloud"}
+              data-tip={muted ? "Sound off — replies are text-only" : "Sound on — replies are spoken aloud"}
+              aria-label={muted ? "Sound off — replies are text-only" : "Sound on — replies are spoken aloud"}
               className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-surface-hover ${muted ? "text-muted" : "text-foreground"}`}
             >
               <Icon.Volume className="h-5 w-5" muted={muted} />
@@ -639,7 +648,8 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
               <button
                 onClick={shareChat}
                 className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
-                title="Share conversation"
+                data-tip="Share conversation"
+                aria-label="Share conversation"
               >
                 <Icon.Share className="h-5 w-5" />
               </button>
@@ -652,14 +662,16 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
             <button
               onClick={clearTranscript}
               className="flex h-10 w-10 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
-              title="New chat"
+              data-tip="New chat"
+              aria-label="New chat"
             >
               <Icon.Compose className="h-5 w-5" />
             </button>
             <Link
               href="/basic/settings"
               className="grad-brand-deep ml-1 flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-on-brand"
-              title="Settings & help"
+              data-tip="Settings & help"
+              aria-label="Settings & help"
             >
               J
             </Link>
@@ -747,7 +759,8 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
                     }
                   }}
                   disabled={streaming}
-                  title={t.subtitle}
+                  data-tip={t.subtitle}
+                  aria-label={t.subtitle}
                   className="group flex h-36 w-40 shrink-0 snap-start flex-col justify-between rounded-3xl border border-border bg-surface p-4 text-left hover:bg-surface-hover disabled:opacity-50 md:h-44 md:w-56 md:p-5"
                 >
                   <span className="block text-lg font-bold leading-6 text-foreground md:text-xl md:leading-7">{t.title}</span>
@@ -767,7 +780,8 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
                       <button
                         onClick={() => openSession(s)}
                         className="flex w-full items-center gap-3 rounded-2xl px-1 py-3 text-left hover:bg-surface-hover"
-                        title={s.title}
+                        data-tip={s.title}
+                        aria-label={s.title}
                       >
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-muted">
                           <Icon.Chat className="h-5 w-5" />
@@ -972,7 +986,8 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
                 setVoiceStage("picker");
               }}
               className="ml-3 text-sm text-muted hover:text-foreground"
-              title="Change voice"
+              data-tip="Change voice"
+              aria-label="Change voice"
             >
               {VOICES.find((v) => v.value === voice)?.name ?? "Voice"} ▾
             </button>
@@ -1021,7 +1036,8 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
                   ? "grad-brand-deep border-transparent text-on-brand"
                   : "border-border bg-surface text-foreground hover:bg-surface-hover"
               }`}
-              title={muted ? "Unmute spoken replies" : "Mute spoken replies"}
+              data-tip={muted ? "Unmute spoken replies" : "Mute spoken replies"}
+              aria-label={muted ? "Unmute spoken replies" : "Mute spoken replies"}
             >
               <Icon.Volume className="h-6 w-6" muted={muted} />
             </button>
@@ -1031,7 +1047,8 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
                 toggleMicPaused();
               }}
               className={`grad-brand-deep flex h-20 w-20 items-center justify-center rounded-full text-on-brand ${micPaused ? "opacity-40" : ""}`}
-              title={micPaused ? "Resume microphone" : "Mute microphone"}
+              data-tip={micPaused ? "Resume microphone" : "Mute microphone"}
+              aria-label={micPaused ? "Resume microphone" : "Mute microphone"}
             >
               <Icon.Mic className="h-8 w-8" />
             </button>
@@ -1041,7 +1058,8 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
                 endVoiceMode();
               }}
               className="flex h-14 w-14 items-center justify-center rounded-full border border-border bg-surface text-foreground hover:bg-surface-hover"
-              title="End conversation"
+              data-tip="End conversation"
+              aria-label="End conversation"
             >
               <Icon.Close className="h-6 w-6" />
             </button>
@@ -1049,5 +1067,6 @@ export default function ChatView({ bootstrap }: { bootstrap: ChatBootstrap }) {
         </div>
       )}
     </div>
+    </ConfirmProvider>
   );
 }

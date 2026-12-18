@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { startRegistration } from "@simplewebauthn/browser";
 import { api, rowCls, saveSettings, type Kit } from "./kit";
 import { LANGUAGES, useT } from "@/lib/i18n";
+import { useConfirm } from "./ui";
 
 type S = Record<string, unknown>;
 
@@ -259,6 +260,7 @@ type Device = { id: number; name: string; ua: string; lastSeen: string; createdA
 
 export function DevicesSection({ kit }: { kit: Kit }) {
   const { Card, Hint, Pill, List, Status } = kit;
+  const confirm = useConfirm();
   const [devices, setDevices] = useState<Device[]>([]);
   const [current, setCurrent] = useState<number | null>(null);
   const [pair, setPair] = useState<{ code: string; url: string; qrSvg: string; expiresAt: string } | null>(null);
@@ -282,12 +284,12 @@ export function DevicesSection({ kit }: { kit: Kit }) {
   }, [pair, reload]);
 
   async function revoke(d: Device) {
-    if (!window.confirm(`Revoke “${d.name}”? It is signed out immediately.`)) return;
+    if (!(await confirm({ title: "Revoke device?", body: `“${d.name}” will be signed out immediately.`, confirmLabel: "Revoke", danger: true }))) return;
     await api(`/api/devices?id=${d.id}`, { method: "DELETE" }).catch(() => {});
     await reload();
   }
   async function rename(d: Device) {
-    const name = window.prompt("Device name", d.name)?.trim();
+    const name = await confirm({ title: "Device name", input: { initial: d.name } });
     if (name) await api("/api/devices", { method: "PATCH", json: { id: d.id, name } }).then(reload).catch(() => {});
   }
 
@@ -345,6 +347,7 @@ type Cred = { id: string; name: string; createdAt: string };
 
 export function SecuritySection({ kit }: { kit: Kit }) {
   const { Card, Field, Select, Hint, Pill, List, Status } = kit;
+  const confirm = useConfirm();
   const [s, patch] = useSettings();
   const [creds, setCreds] = useState<Cred[]>([]);
   const [status, setStatus] = useState("");
@@ -360,7 +363,7 @@ export function SecuritySection({ kit }: { kit: Kit }) {
     try {
       const options = await api<Parameters<typeof startRegistration>[0]["optionsJSON"]>("/api/auth/webauthn/register-options", { method: "POST" });
       const response = await startRegistration({ optionsJSON: options });
-      const name = window.prompt("Name this passkey", "This device") ?? "Passkey";
+      const name = (await confirm({ title: "Name this passkey", input: { initial: "This device" } })) ?? "Passkey";
       await api("/api/auth/webauthn/register-verify", { method: "POST", json: { response, name } });
       setStatus("Passkey added. You can now unlock with fingerprint / Windows Hello.");
       await reload();
@@ -491,6 +494,7 @@ const fmtBytes = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Mat
 
 export function StorageSection({ kit }: { kit: Kit }) {
   const { Card, Hint, Pill, List, Status } = kit;
+  const confirm = useConfirm();
   const [st, setSt] = useState<Storage | null>(null);
   const [status, setStatus] = useState("");
   const load = useCallback(() => {
@@ -502,9 +506,12 @@ export function StorageSection({ kit }: { kit: Kit }) {
   async function clean() {
     if (!st) return;
     if (
-      !window.confirm(
-        `Delete ${st.orphans.chunks} orphaned knowledge chunks (from documents that no longer exist) and expired inbox items? This cannot be undone. Gallery images and videos are never deleted here.`,
-      )
+      !(await confirm({
+        title: "Clean up storage?",
+        body: `Delete ${st.orphans.chunks} orphaned knowledge chunks (from documents that no longer exist) and expired inbox items? This cannot be undone. Gallery images and videos are never deleted here.`,
+        confirmLabel: "Delete",
+        danger: true,
+      }))
     )
       return;
     const r = await api<{ deleted: Record<string, number> }>("/api/storage", { method: "DELETE" }).catch(() => null);

@@ -41,7 +41,7 @@ export function IconButton({
     <button
       type="button"
       aria-label={label}
-      title={label}
+      data-tip={label}
       {...props}
       className={cn(
         "flex size-10 shrink-0 items-center justify-center rounded-full text-os-grey-2 transition-colors duration-250 ease-os hover:bg-os-bright/[0.08] hover:text-os-bright disabled:opacity-40",

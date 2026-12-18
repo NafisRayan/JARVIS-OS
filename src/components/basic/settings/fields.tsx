@@ -1,6 +1,7 @@
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { useEffect } from "react";
 import { cn } from "@/lib/cn";
+import { SelectMenu } from "@/components/chat/parity/ui";
 import type { Dot } from "./sections/api";
 
 /** Shared control styles for the /basic settings skin. Mirrors the role of
@@ -95,12 +96,12 @@ export function TopicsDrawer<T extends { id: string; label: string; sub: string;
 
   return (
     <>
-      {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={onClose} />}
+      {open && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={onClose} />}
       <nav
         aria-label={label}
         inert={!open}
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-background p-3 transition-transform md:hidden",
+          "fixed inset-y-0 left-0 z-40 flex w-72 max-w-[88vw] flex-col bg-background p-3 transition-transform lg:hidden",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
@@ -145,8 +146,22 @@ export function TextInput({ className, ...props }: ComponentProps<"input">) {
   return <input autoComplete="off" {...props} className={cn(control, className)} />;
 }
 
-export function Select({ className, ...props }: ComponentProps<"select">) {
-  return <select {...props} className={cn(control, "[&_option]:bg-surface", className)} />;
+/** Custom listbox select (shared SelectMenu core) — keeps the native event
+ * API (onChange with e.target.value) so kit consumers stay untouched. */
+export function Select({ className, children, ...props }: ComponentProps<"select">) {
+  const { onChange, value, disabled, id } = props;
+  return (
+    <SelectMenu
+      value={value === undefined ? "" : String(value)}
+      disabled={disabled}
+      aria-label={id}
+      onChange={(v) => onChange?.({ target: { value: v } } as unknown as React.ChangeEvent<HTMLSelectElement>)}
+      className={cn(control, "flex items-center gap-2 text-left", className)}
+      menuClassName="min-w-[200px] rounded-xl border border-border bg-surface py-1.5 text-sm text-foreground shadow-xl [&_[data-highlighted]]:bg-foreground/10"
+    >
+      {children}
+    </SelectMenu>
+  );
 }
 
 export function Check({ label, ...props }: { label: string } & Omit<ComponentProps<"input">, "type">) {
@@ -217,10 +232,10 @@ export function IconPill({ label, className, type = "button", ...props }: { labe
     <button
       type={type}
       aria-label={label}
-      title={label}
+      data-tip={label}
       {...props}
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-muted transition-colors hover:bg-surface-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40",
+        "inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-muted transition-colors hover:bg-surface-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40",
         className,
       )}
     />
@@ -265,7 +280,7 @@ export function SegmentedTabs<T extends string>({
             aria-selected={isActive}
             onClick={() => onSelect(id)}
             className={cn(
-              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-colors",
+              "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-colors",
               isActive ? "grad-brand-deep text-on-brand" : "text-muted hover:text-foreground",
             )}
           >

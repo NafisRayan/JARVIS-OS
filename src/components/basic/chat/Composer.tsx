@@ -42,7 +42,7 @@ function ImageAttached({ imageB64, onRemove }: { imageB64: string; onRemove: () 
         <img src={imageB64} alt="Attached image" className="h-16 w-16 rounded-2xl border border-border object-cover" />
         <button
           onClick={onRemove}
-          title="Remove image"
+          data-tip="Remove image"
           aria-label="Remove image"
           className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background shadow-md transition-transform hover:scale-110"
         >
@@ -62,7 +62,8 @@ function ModePicker({ mode, setMode }: { mode: AgentMode; setMode: (m: AgentMode
             key={m.value}
             onClick={() => setMode(m.value)}
             aria-pressed={mode === m.value}
-            title={m.title}
+            data-tip={m.title}
+            aria-label={m.title}
             className={`flex h-8 items-center rounded-full px-3.5 text-[13px] font-medium transition-colors ${
               mode === m.value
                 ? "grad-brand-deep text-on-brand"
@@ -124,7 +125,8 @@ export function Composer({ input, setInput, onSend, streaming, onStop, imageB64,
           <div ref={attachRef} className="relative">
             <button
               onClick={() => setAttachMenuOpen((o) => !o)}
-              title="Add photos"
+              data-tip="Add photos"
+              aria-label="Add photos"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-hover"
             >
               <Icon.Plus className="h-6 w-6" />
@@ -188,7 +190,7 @@ export function Composer({ input, setInput, onSend, streaming, onStop, imageB64,
         />
         <button
           onClick={() => (voiceMode ? onEndVoice() : onStartVoice())}
-          title="Voice conversation"
+          data-tip="Voice conversation"
           aria-label="Voice conversation"
           className={`grad-brand-deep flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-on-brand ${
             listening ? "motion-safe:animate-pulse" : "opacity-90 hover:opacity-100"
@@ -199,7 +201,8 @@ export function Composer({ input, setInput, onSend, streaming, onStop, imageB64,
         {streaming ? (
           <button
             onClick={onStop}
-            title="Stop"
+            data-tip="Stop"
+            aria-label="Stop"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-deep text-on-brand hover:opacity-90"
           >
             <Icon.Square className="h-5 w-5" />
@@ -208,7 +211,8 @@ export function Composer({ input, setInput, onSend, streaming, onStop, imageB64,
           <button
             onClick={() => onSend(input, imageB64)}
             disabled={!canSend}
-            title="Send"
+            data-tip="Send"
+            aria-label="Send"
             className={`grad-brand-deep flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-on-brand transition-opacity ${
               canSend ? "hover:opacity-90" : "opacity-40"
             }`}

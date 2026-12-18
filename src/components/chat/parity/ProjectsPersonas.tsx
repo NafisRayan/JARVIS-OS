@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, rowCls, type Kit } from "./kit";
 import { VOICE_OPTIONS } from "@/lib/voices";
+import { useConfirm } from "./ui";
 
 type Project = { id: number; name: string; systemPrompt: string; providerId: number | null; personaId: number | null };
 type Persona = {
@@ -37,6 +38,7 @@ function useList<T>(url: string, key: string) {
 /** Projects: own instructions, provider, persona and knowledge (Task 3.2). */
 export function ProjectsSection({ kit }: { kit: Kit }) {
   const { Card, Field, TextInput, TextArea, Select, Hint, Status, Pill, List, SubLabel } = kit;
+  const confirm = useConfirm();
   const [projects, reload] = useList<Project>("/api/projects", "projects");
   const [personas] = useList<Persona>("/api/personas", "personas");
   const [providers] = useList<ProviderLite>("/api/providers", "providers");
@@ -65,7 +67,7 @@ export function ProjectsSection({ kit }: { kit: Kit }) {
   }
 
   async function remove(p: Project) {
-    if (!window.confirm(`Delete project “${p.name}”? Its documents move to global knowledge.`)) return;
+    if (!(await confirm({ title: "Delete project?", body: `“${p.name}” will be deleted. Its documents move to global knowledge.`, confirmLabel: "Delete", danger: true }))) return;
     await api(`/api/projects?id=${p.id}`, { method: "DELETE" }).catch(() => {});
     await reload();
     await reloadDocs();
@@ -221,6 +223,7 @@ export function ProjectsSection({ kit }: { kit: Kit }) {
 /** Personas: own prompt, voice, provider and optionally isolated memory (Task 3.3). */
 export function PersonasSection({ kit }: { kit: Kit }) {
   const { Card, Field, TextInput, TextArea, Select, Hint, Status, Pill, List, Check } = kit;
+  const confirm = useConfirm();
   const [personas, reload] = useList<Persona>("/api/personas", "personas");
   const [providers] = useList<ProviderLite>("/api/providers", "providers");
   const [edit, setEdit] = useState<Partial<Persona> | null>(null);
@@ -247,7 +250,7 @@ export function PersonasSection({ kit }: { kit: Kit }) {
   }
 
   async function remove(p: Persona) {
-    if (!window.confirm(`Delete persona “${p.name}”? Chats fall back to JARVIS.`)) return;
+    if (!(await confirm({ title: "Delete persona?", body: `“${p.name}” will be deleted. Chats fall back to JARVIS.`, confirmLabel: "Delete", danger: true }))) return;
     await api(`/api/personas?id=${p.id}`, { method: "DELETE" }).catch(() => {});
     await reload();
   }

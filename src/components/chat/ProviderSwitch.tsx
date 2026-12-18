@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Option, SelectMenu } from "./parity/ui";
 import { useProviders } from "./useProviders";
 import { watchActiveProvider, type ActiveProviderInfo } from "./providers-store";
 
@@ -10,13 +11,15 @@ type Props = {
   onSwitched: (active: ActiveProviderInfo) => void;
   onError?: (message: string) => void;
   className?: string;
+  menuClassName?: string;
 };
 
-/** Composer-header quick switch between provider profiles. A native select
- * (keyboard + screen-reader friendly) styled by each skin via className.
- * Renders nothing until there are at least two profiles to switch between,
- * but keeps the header in sync with the active provider either way. */
-export function ProviderSwitch({ onSwitched, onError, className }: Props) {
+/** Composer-header quick switch between provider profiles. A shared SelectMenu
+ * listbox (custom popover, keyboard + screen-reader friendly) themed by each
+ * skin via className/menuClassName. Renders nothing until there are at least
+ * two profiles to switch between, but keeps the header in sync with the
+ * active provider either way. */
+export function ProviderSwitch({ onSwitched, onError, className, menuClassName }: Props) {
   const { providers, activeId, activate } = useProviders();
   const onSwitchedRef = useRef(onSwitched);
   useEffect(() => {
@@ -31,18 +34,18 @@ export function ProviderSwitch({ onSwitched, onError, className }: Props) {
   }
 
   return (
-    <select
+    <SelectMenu
       aria-label="Provider"
-      title="Switch provider"
-      value={activeId ?? ""}
-      onChange={(e) => void pick(Number(e.target.value))}
+      value={activeId != null ? String(activeId) : ""}
+      onChange={(v) => void pick(Number(v))}
       className={className}
+      menuClassName={menuClassName}
     >
       {providers.map((p) => (
-        <option key={p.id} value={p.id}>
+        <Option key={p.id} value={String(p.id)}>
           {p.name}
-        </option>
+        </Option>
       ))}
-    </select>
+    </SelectMenu>
   );
 }

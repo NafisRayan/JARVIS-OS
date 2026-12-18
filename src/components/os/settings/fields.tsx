@@ -1,5 +1,6 @@
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { SelectMenu } from "@/components/chat/parity/ui";
 
 const control =
   "w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none transition-colors duration-250 ease-os focus:border-os-bright disabled:opacity-40 sm:text-[15px]";
@@ -26,8 +27,22 @@ export function TextInput({ className, ...props }: ComponentProps<"input">) {
   return <input autoComplete="off" {...props} className={cn(control, className)} />;
 }
 
-export function Select({ className, ...props }: ComponentProps<"select">) {
-  return <select {...props} className={cn(control, "[&_option]:bg-os-panel", className)} />;
+/** Custom listbox select (shared SelectMenu core) — keeps the native event
+ * API (onChange with e.target.value) so kit consumers stay untouched. */
+export function Select({ className, children, ...props }: ComponentProps<"select">) {
+  const { onChange, value, disabled, id } = props;
+  return (
+    <SelectMenu
+      value={value === undefined ? "" : String(value)}
+      disabled={disabled}
+      aria-label={id}
+      onChange={(v) => onChange?.({ target: { value: v } } as unknown as React.ChangeEvent<HTMLSelectElement>)}
+      className={cn(control, "flex items-center gap-2 text-left", className)}
+      menuClassName="min-w-[200px] rounded-[12px] border border-os-hairline bg-os-panel py-1.5 text-[15px] text-os-bright shadow-2xl shadow-black/50 [&_[data-highlighted]]:bg-os-bright/10"
+    >
+      {children}
+    </SelectMenu>
+  );
 }
 
 export function Check({ label, ...props }: { label: string } & Omit<ComponentProps<"input">, "type">) {
@@ -98,7 +113,7 @@ export function IconPill({ label, className, type = "button", ...props }: { labe
     <button
       type={type}
       aria-label={label}
-      title={label}
+      data-tip={label}
       {...props}
       className={cn(
         "inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-os-hairline text-os-soft transition-colors duration-250 ease-os hover:border-os-bright hover:text-os-bright disabled:pointer-events-none disabled:opacity-40",

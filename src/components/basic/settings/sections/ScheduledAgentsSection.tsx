@@ -1,7 +1,7 @@
 "use client";
 
 import type { ScheduledTaskShape } from "./api";
-import { btnBrand, btnGhost, labelCls } from "../fields";
+import { btnBrand, btnGhost, labelCls, Select } from "../fields";
 
 type Props = {
   tasks: ScheduledTaskShape[];
@@ -90,10 +90,10 @@ export function ScheduledAgentsSection(p: Props) {
         <div className="text-xs font-medium text-muted">New agent</div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input value={p.newName} onChange={(e) => p.onSetNewName(e.target.value)} placeholder="Name (e.g. Evening digest)" className="w-full min-w-0 flex-1 rounded-xl border border-border bg-input px-3 py-2 text-base outline-none focus:border-foreground md:text-sm" />
-          <select value={p.newKind} onChange={(e) => p.onSetNewKind(e.target.value === "monitor" ? "monitor" : "digest")} className="rounded-xl border border-border bg-input px-3 py-2 text-base outline-none focus:border-foreground md:text-sm">
+          <Select value={p.newKind} onChange={(e) => p.onSetNewKind(e.target.value === "monitor" ? "monitor" : "digest")} className="w-auto min-w-[7rem]">
             <option value="digest">digest</option>
             <option value="monitor">monitor</option>
-          </select>
+          </Select>
           <input value={p.newCron} onChange={(e) => p.onSetNewCron(e.target.value)} placeholder="0 13 * * *" className="w-full min-w-0 flex-1 rounded-xl border border-border bg-input px-3 py-2 font-mono text-base outline-none focus:border-foreground sm:w-36 md:text-sm" />
         </div>
         <textarea value={p.newPrompt} onChange={(e) => p.onSetNewPrompt(e.target.value)} rows={2} placeholder="Extra instructions (optional)" className="w-full rounded-xl border border-border bg-input px-3 py-2 text-base outline-none focus:border-foreground md:text-sm" />

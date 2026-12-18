@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Download, Upload } from "lucide-react";
+import { useConfirm } from "@/components/chat/parity/ui";
 import { Card, Hint, Status } from "../fields";
 import { JSON_HEADERS, readJson } from "./api";
 
@@ -12,11 +13,20 @@ const pill =
 
 /** Export / import user data as JSON (secrets never included). */
 export function BackupSection() {
+  const confirm = useConfirm();
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function restore(file: File) {
-    if (!window.confirm(`Restore from “${file.name}”? This replaces your current todos, notes, memories and events.`)) return;
+    if (
+      !(await confirm({
+        title: "Restore backup?",
+        body: `“${file.name}” replaces your current todos, notes, memories and events.`,
+        confirmLabel: "Restore",
+        danger: true,
+      }))
+    )
+      return;
     setBusy(true);
     setStatus("Restoring…");
     try {

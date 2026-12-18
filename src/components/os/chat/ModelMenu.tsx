@@ -85,7 +85,8 @@ export function ModelMenu({ model, onChange, onError }: Props) {
         onClick={toggle}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title="Change model"
+        data-tip="Change model"
+        aria-label="Change model"
         className="flex max-w-full items-center gap-1 border-b border-dashed border-os-bright/40 pb-px text-os-bright hover:border-solid"
       >
         <span className="truncate">{model || "NO MODEL"}</span>
