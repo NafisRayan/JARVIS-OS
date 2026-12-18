@@ -243,6 +243,9 @@ describe("strict-mode approval flow", () => {
     const outcomes = await Promise.all([first.next(), second.next()]);
     const errors = outcomes.map((outcome) => outcome.value as CodingStreamEvent);
     expect(errors.some((e) => e.type === "error" && /already streaming/.test(e.message))).toBe(true);
+    // The winner stays paused mid-turn; return() runs its finally so the
+    // activeTurns entry is cleaned up for any later test in this file.
+    await first.return(undefined).catch(() => {});
   });
 
   it("allows follow-up prompts after a completed turn (status running does not block)", async () => {
