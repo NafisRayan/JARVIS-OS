@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { desc, eq } from "drizzle-orm";
 import { LocalHostSandboxSession } from "./host-sandbox";
@@ -344,9 +345,29 @@ export function hostWorkspacesRoot(): string {
  * path would change between calls and scatter one workspace across dirs. */
 export async function hostWorkspaceDir(workspace: CodingWorkspace): Promise<string> {
   const dir = path.join(hostWorkspacesRoot(), `ws-${workspace.id}`);
-  await fs.mkdir(dir, { recursive: true });
-  return dir;
+  try {
+    await fs.mkdir(dir, { recursive: true });
+    return dir;
+  } catch (err) {
+    // Read-only or uncreatable default (serverless /var/task, restricted VPS
+    // user, missing parent on a hardened host): fall back to the OS temp dir
+    // so host mode still runs instead of surfacing a raw mkdir error.
+    const fallbackRoot = path.join(tmpdir(), "jarvis-coding-workspaces");
+    const fallback = path.join(fallbackRoot, `ws-${workspace.id}`);
+    await fs.mkdir(fallback, { recursive: true });
+    if (!warnedHostRootFallback) {
+      warnedHostRootFallback = true;
+      console.warn(
+        `[coding-agent] workspace root ${hostWorkspacesRoot()} is not writable (${
+          err instanceof Error ? err.message : String(err)
+        }); using ${fallbackRoot}. Set CODING_HOST_WORKSPACES_DIR to control this.`,
+      );
+    }
+    return fallback;
+  }
 }
+
+let warnedHostRootFallback = false;
 
 /** Opens the execution substrate for a turn: a Vercel Sandbox VM in sandbox
  * mode, or the LocalHostSandboxSession (fs + child_process on this machine)
