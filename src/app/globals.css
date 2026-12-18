@@ -6,6 +6,9 @@
  * pill radii · glass/glow/orb utilities · 250ms ease motion
  */
 :root {
+  /* The default theme is dark; without this Firefox renders native light
+   * scrollbars, autofills and form controls against it. */
+  color-scheme: dark;
   --background: #070709;
   --surface: #16161c;         /* composer, cards, menus */
   --surface-hover: #1f1f27;   /* hover value shift */
@@ -283,6 +286,70 @@ textarea {
   font-feature-settings: "liga";
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
+}
+
+/* Styled tooltip replacing the native title= bubble. Any element with
+ * data-tip shows it on hover and keyboard focus; phones never hover, so the
+ * attribute is purely additive there (labels/aria carry the semantics). */
+[data-tip] {
+  position: relative;
+}
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(240px, 80vw);
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgb(10 10 12 / 0.94);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  color: #f4f4f6;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+  width: max-content;
+  text-align: center;
+  pointer-events: none;
+  z-index: 90;
+}
+:root[data-theme="light"] [data-tip]:hover::after,
+:root[data-theme="light"] [data-tip]:focus-visible::after {
+  background: rgb(20 20 24 / 0.94);
+}
+@media screen and (prefers-color-scheme: light) {
+  :root[data-theme="system"] [data-tip]:hover::after,
+  :root[data-theme="system"] [data-tip]:focus-visible::after {
+    background: rgb(20 20 24 / 0.94);
+  }
+}
+
+/* Styled range input replacing the native track/thumb (generation params). */
+input[type="range"] {
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--foreground);
+  border: 2px solid var(--background);
+  cursor: pointer;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--foreground);
+  border: 2px solid var(--background);
+  cursor: pointer;
 }
 
 /* Menu elevation */

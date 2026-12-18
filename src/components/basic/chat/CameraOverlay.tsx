@@ -34,14 +34,16 @@ export function CameraOverlay({ imageB64, videoRef, onCapture, onClose }: Props)
         <div className="pointer-events-auto flex items-center gap-5">
           <button
             onClick={onCapture}
-            title="Capture frame and attach"
+            data-tip="Capture frame and attach"
+            aria-label="Capture frame and attach"
             className="flex h-14 w-14 items-center justify-center rounded-full bg-knob text-on-knob hover:bg-knob/80"
           >
             <Icon.Camera className="h-6 w-6" />
           </button>
           <button
             onClick={onClose}
-            title="Close camera"
+            data-tip="Close camera"
+            aria-label="Close camera"
             className="flex h-14 w-14 items-center justify-center rounded-full bg-knob/20 text-on-brand backdrop-blur hover:bg-knob/30"
           >
             <Icon.Close className="h-6 w-6" />

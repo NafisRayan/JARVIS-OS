@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import type { Flash, ListState } from "@/lib/data-api";
 
 const pillBase =
-  "inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Brand-gradient primary pill (submit / main action) — /basic skin. */
 export function PrimaryButton({ className, type = "button", ...props }: ComponentProps<"button">) {
@@ -43,10 +43,10 @@ export function IconButton({
     <button
       type="button"
       aria-label={label}
-      title={label}
+      data-tip={label}
       {...props}
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-40",
+        "flex size-10 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-40",
         className,
       )}
     >

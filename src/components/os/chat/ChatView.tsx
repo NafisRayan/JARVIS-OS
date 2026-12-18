@@ -76,7 +76,8 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
               setProviderKey(p.id); // new id remounts ModelMenu: its cached list was the old provider's
             }}
             onError={setModelError}
-            className="max-w-[9rem] shrink-0 truncate border-b border-dashed border-os-bright/40 bg-transparent pb-px font-os-mono text-xs tracking-[0.08em] text-os-bright uppercase outline-none hover:border-solid focus-visible:border-solid [&_option]:bg-os-panel"
+            className="max-w-[9rem] shrink-0 truncate border-b border-dashed border-os-bright/40 bg-transparent pb-px font-os-mono text-xs tracking-[0.08em] text-os-bright uppercase outline-none hover:border-solid focus-visible:border-solid"
+            menuClassName="min-w-[220px] rounded-[12px] border border-os-hairline bg-os-panel py-1.5 text-xs tracking-[0.08em] uppercase text-os-bright shadow-2xl shadow-black/50 [&_[data-highlighted]]:bg-os-bright/10"
           />
           <ModelMenu
             key={providerKey ?? "legacy"}

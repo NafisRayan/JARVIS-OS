@@ -8,7 +8,8 @@ export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle
       onClick={onToggle}
       aria-pressed={on}
       className={cn(
-        "flex items-center gap-2.5 font-os-mono text-xs tracking-[0.04em] whitespace-nowrap text-os-soft hover:text-os-bright sm:text-[13px]",
+        // Text-only control was ~20px tall — far under the 40px touch floor.
+        "flex min-h-10 items-center gap-2.5 px-1 py-1 font-os-mono text-xs tracking-[0.04em] whitespace-nowrap text-os-soft hover:text-os-bright sm:min-h-0 sm:px-0 sm:py-0 sm:text-[13px]",
         className,
       )}
     >

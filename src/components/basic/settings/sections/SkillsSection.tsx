@@ -2,6 +2,7 @@
 
 import type { SkillShape } from "./api";
 import { btnGhost } from "../fields";
+import { useConfirm } from "@/components/chat/parity/ui";
 
 type Props = {
   skills: SkillShape[];
@@ -16,6 +17,7 @@ type Props = {
 
 /** Skills installed from GitHub repos; disabled ones stay installed but hidden from the agent. */
 export function SkillsSection(p: Props) {
+  const confirm = useConfirm();
   return (
     <>
       <h2 className="text-sm font-medium text-foreground">Skills</h2>
@@ -36,7 +38,12 @@ export function SkillsSection(p: Props) {
                 <input type="checkbox" checked={!p.disabledSkills.includes(skill.name)} onChange={() => p.onToggleDisabled(skill.name)} />
                 on
               </label>
-              <button onClick={() => p.onDelete(skill.name)} className={btnGhost}>
+              <button
+                onClick={() => {
+                  void confirm({ title: "Remove skill?", body: skill.name, confirmLabel: "Remove", danger: true }).then((ok) => ok && p.onDelete(skill.name));
+                }}
+                className={btnGhost}
+              >
                 Remove
               </button>
             </div>

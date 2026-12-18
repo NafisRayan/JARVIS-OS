@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pencil, Play, Trash2, Volume2, X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useConfirm } from "@/components/chat/parity/ui";
 import { Card, Check, Field, Hint, IconPill, List, Pill, Select, Status, SubLabel, TextArea, TextInput } from "../fields";
 import { JSON_HEADERS, errorText, isAbort, readJson } from "./api";
 
@@ -34,6 +35,7 @@ type Load = { state: "loading" | "error" } | { state: "ready"; tasks: Task[] };
 
 /** Scheduled agents: list, enable/disable, run now, play audio, edit, create, delete. */
 export function ScheduledAgentsSection() {
+  const confirm = useConfirm();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [status, setStatus] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -167,7 +169,7 @@ export function ScheduledAgentsSection() {
   }
 
   async function remove(t: Task) {
-    if (!window.confirm(`Delete scheduled agent “${t.name}”?`)) return;
+    if (!(await confirm({ title: "Delete scheduled agent?", body: `“${t.name}” and its schedule will be removed.`, confirmLabel: "Delete", danger: true }))) return;
     setBusyId(t.id);
     try {
       const res = await fetch(`/api/tasks/${t.id}`, { method: "DELETE" });

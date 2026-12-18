@@ -123,7 +123,8 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
                     // Nothing to copy on an image-only message; keep the
                     // button in-flow (like the actions row) but untinted.
                     className={`flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface-hover ${text.trim() ? "" : "invisible"}`}
-                    title="Copy message"
+                    data-tip="Copy message"
+                    aria-label="Copy message"
                   >
                     {copiedIdx === m.id ? <Icon.Check className="h-3.5 w-3.5" /> : <Icon.Copy className="h-3.5 w-3.5" />}
                   </button>
@@ -131,7 +132,8 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
                     onClick={() => setEditing({ id: m.id, text })}
                     disabled={streaming}
                     className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface-hover disabled:opacity-40"
-                    title="Edit message"
+                    data-tip="Edit message"
+                    aria-label="Edit message"
                   >
                     <Icon.Edit className="h-3.5 w-3.5" />
                   </button>
@@ -144,7 +146,10 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
             <ThinkingBlock message={m} streaming={isLastAssistant && streaming} />
             {onApprove && <ApprovalCards message={m} isLast={isLastAssistant} respond={onApprove} />}
             {text || sources.length > 0 || quiz ? (
-              <div className="rounded-3xl border border-border bg-surface px-5 py-4">
+              // Horizontal scroll for markdown code blocks and tables — the
+              // ancestors clip (overflow-hidden), so without this long lines
+              // are unreachable on phones (os skin has the same treatment).
+              <div className="rounded-3xl border border-border bg-surface px-5 py-4 [&_pre]:overflow-x-auto [&_table]:w-full [&_table]:table-fixed [&_table_wrapper]:overflow-hidden [&_table]:border-collapse [&_td]:break-words [&_th]:break-words">
                 {text ? (
                   <div className="text-body text-foreground [&_a]:font-medium [&_a]:text-muted [&_a]:underline [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:font-semibold [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-6">
                     <ReactMarkdown
@@ -186,7 +191,8 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
                         target="_blank"
                         rel="noreferrer"
                         className="rounded-full border border-border px-3 py-1.5 text-xs text-muted hover:bg-surface-hover"
-                        title={src.title}
+                        data-tip={src.title}
+                        aria-label={src.title}
                       >
                         {new URL(src.url).hostname.replace(/^www\./, "")}
                       </a>
@@ -204,28 +210,32 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
                     <button
                       onClick={() => copy(m.id, text)}
                       className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
-                      title="Copy message"
+                      data-tip="Copy message"
+                      aria-label="Copy message"
                     >
                       {copiedIdx === m.id ? <Icon.Check className="h-4 w-4" /> : <Icon.Copy className="h-4 w-4" />}
                     </button>
                     <button
                       onClick={() => readAloud(m.id, text)}
                       className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${speakingIdx === m.id ? "text-foreground" : "text-muted"}`}
-                      title={speakingIdx === m.id ? "Stop reading" : "Read aloud"}
+                      data-tip={speakingIdx === m.id ? "Stop reading" : "Read aloud"}
+                      aria-label={speakingIdx === m.id ? "Stop reading" : "Read aloud"}
                     >
                       <Icon.Volume className="h-4 w-4" muted={speakingIdx === m.id} />
                     </button>
                     <button
                       onClick={() => rate(m.id, "up")}
                       className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[m.id] === "up" ? "text-foreground" : "text-muted"}`}
-                      title="Good response"
+                      data-tip="Good response"
+                      aria-label="Good response"
                     >
                       <Icon.ThumbUp className="h-4 w-4" filled={ratings[m.id] === "up"} />
                     </button>
                     <button
                       onClick={() => rate(m.id, "down")}
                       className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[m.id] === "down" ? "text-foreground" : "text-muted"}`}
-                      title="Bad response"
+                      data-tip="Bad response"
+                      aria-label="Bad response"
                     >
                       <Icon.ThumbDown className="h-4 w-4" filled={ratings[m.id] === "down"} />
                     </button>
@@ -233,7 +243,8 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
                       onClick={() => regenerate(m.id)}
                       disabled={streaming}
                       className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover disabled:opacity-40"
-                      title="Regenerate"
+                      data-tip="Regenerate"
+                      aria-label="Regenerate"
                     >
                       <Icon.Refresh className="h-4 w-4" />
                     </button>

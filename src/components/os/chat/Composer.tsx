@@ -119,7 +119,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
                 data-active={active}
                 onClick={() => chat.setMode(m.value)}
                 className={cn(
-                  "relative z-10 rounded-full px-3 py-[7px] font-os-mono text-[10px] tracking-widest whitespace-nowrap transition-colors duration-300 sm:px-4",
+                  "relative z-10 rounded-full px-3 py-[9px] font-os-mono text-[10px] tracking-widest whitespace-nowrap transition-colors duration-300 sm:px-4 sm:py-[7px]",
                   active ? "text-os-ink" : "text-os-bright",
                 )}
               >
@@ -133,7 +133,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          title="Upload image or file"
+          data-tip="Upload image or file"
           aria-label="Upload image or file"
           className={cn(pill, "p-2.5 sm:px-[18px] sm:py-[9px]")}
         >

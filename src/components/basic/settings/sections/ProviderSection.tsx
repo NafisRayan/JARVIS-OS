@@ -1,7 +1,7 @@
 "use client";
 
 import type { SettingsShape } from "./api";
-import { btnGhost, inputCls, labelCls } from "../fields";
+import { btnGhost, inputCls, labelCls, Select } from "../fields";
 
 type Props = {
   s: SettingsShape;
@@ -33,14 +33,14 @@ export function ProviderSection({ s, patch, models, onFetchModels }: Props) {
       {models.length > 0 ? (
         <label className={labelCls}>
           Model
-          <select value={s.model} onChange={(e) => patch({ model: e.target.value })} className={inputCls}>
+          <Select value={s.model} onChange={(e) => patch({ model: e.target.value })}>
             <option value="">— select a model —</option>
             {models.map((m) => (
               <option key={m} value={m}>
                 {m}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ) : (
         <label className={labelCls}>

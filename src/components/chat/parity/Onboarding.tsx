@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Option, SelectMenu } from "./ui";
 import { CheckCircle2, Circle, HelpCircle, X } from "lucide-react";
 import { PROVIDER_PRESETS, PROVIDER_KINDS, type ProviderKind } from "@/lib/provider-presets";
 import { useT } from "@/lib/i18n";
@@ -23,7 +24,7 @@ const PICKS: Array<[string, string]> = [
   ["code", "💻 Running code"],
 ];
 
-const card = "w-full max-w-lg rounded-2xl border border-white/15 bg-neutral-950 p-6 text-white shadow-2xl";
+const card = "max-h-[calc(100dvh-32px)] w-full max-w-lg overflow-auto rounded-2xl border border-white/15 bg-neutral-950 p-6 text-white shadow-2xl";
 const input = "mt-1 w-full rounded-xl border border-white/20 bg-black px-3 py-2.5 text-sm outline-none focus:border-white";
 const btn = "rounded-full bg-white px-5 py-2 text-sm font-medium text-black disabled:opacity-40";
 const ghost = "rounded-full border border-white/25 px-5 py-2 text-sm";
@@ -117,21 +118,22 @@ export function SetupWizard({ setup, onClose }: { setup: Setup; onClose: () => v
             <p className="mt-1 text-sm opacity-70">Any OpenAI-compatible API works. Your key is encrypted at rest.</p>
             <label className="mt-4 block text-xs opacity-70">
               Provider
-              <select
+              <SelectMenu
                 className={input}
+                menuClassName="min-w-[220px] rounded-xl border border-white/20 bg-neutral-950 py-1.5 text-sm text-white shadow-xl [&_[data-highlighted]]:bg-white/10"
                 value={kind}
-                onChange={(e) => {
-                  const k = e.target.value as ProviderKind;
+                onChange={(v) => {
+                  const k = v as ProviderKind;
                   setKind(k);
                   setForm({ ...form, baseUrl: PROVIDER_PRESETS[k].baseUrl });
                 }}
               >
                 {PROVIDER_KINDS.map((k) => (
-                  <option key={k} value={k}>
+                  <Option key={k} value={k}>
                     {PROVIDER_PRESETS[k].label ?? k}
-                  </option>
+                  </Option>
                 ))}
-              </select>
+              </SelectMenu>
             </label>
             <label className="mt-3 block text-xs opacity-70">
               Base URL
@@ -144,12 +146,19 @@ export function SetupWizard({ setup, onClose }: { setup: Setup; onClose: () => v
             {models.length > 0 && (
               <label className="mt-3 block text-xs opacity-70">
                 Model
-                <select className={input} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>
-                  <option value="">Pick a model…</option>
+                <SelectMenu
+                  className={input}
+                  menuClassName="min-w-[220px] rounded-xl border border-white/20 bg-neutral-950 py-1.5 text-sm text-white shadow-xl [&_[data-highlighted]]:bg-white/10"
+                  value={form.model}
+                  onChange={(v) => setForm({ ...form, model: v })}
+                >
+                  <Option value="">Pick a model…</Option>
                   {models.map((m) => (
-                    <option key={m}>{m}</option>
+                    <Option key={m} value={m}>
+                      {m}
+                    </Option>
                   ))}
-                </select>
+                </SelectMenu>
               </label>
             )}
             {msg && <p className="mt-3 text-sm opacity-80">{msg}</p>}
@@ -273,7 +282,7 @@ export function GuideButton() {
   }
   return (
     <>
-      <button type="button" aria-label={t("guide.title")} title={t("guide.title")} onClick={() => setOpen(true)} className="inline-flex size-8 items-center justify-center rounded-full opacity-70 hover:opacity-100">
+      <button type="button" aria-label={t("guide.title")} data-tip={t("guide.title")} onClick={() => setOpen(true)} className="inline-flex size-8 items-center justify-center rounded-full opacity-70 hover:opacity-100">
         <HelpCircle className="size-4" />
       </button>
       {open && (
@@ -331,7 +340,7 @@ export function SharedSheet({ onAsk, onImprove }: { onAsk: (text: string) => voi
     setMsg("");
   };
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-x-0 bottom-0 z-[80] flex justify-center p-4">
+    <div role="dialog" aria-modal="true" className="fixed inset-x-0 bottom-0 z-[80] flex justify-center p-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
       <div className={card}>
         {msg ? (
           <p>{msg}</p>

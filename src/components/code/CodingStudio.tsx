@@ -1034,7 +1034,7 @@ export default function CodingStudio({
               ))}
             </div>
           )}
-          <div className="flex items-center gap-1.5" title="Safe: auto-approves edits & routine commands, denies destructive commands · Auto: allow all · Strict: approve edits & bash">
+          <div className="flex items-center gap-1.5" data-tip="Safe: auto-approves edits & routine commands, denies destructive commands · Auto: allow all · Strict: approve edits & bash">
             <Shield className={cn("hidden h-3.5 w-3.5 shrink-0 sm:block", mutedText)} />
             <kit.Select
               value={approvalMode}
@@ -1061,7 +1061,8 @@ export default function CodingStudio({
             <kit.Pill
               variant="secondary"
               onClick={handleStopSandbox}
-              title="Stop & snapshot sandbox"
+              data-tip="Stop & snapshot sandbox"
+              aria-label="Stop & snapshot sandbox"
               className="min-h-9 px-3.5 py-1.5"
             >
               <Square className="h-3 w-3" />
@@ -1083,7 +1084,7 @@ export default function CodingStudio({
                 : "border-amber-500/25 bg-amber-500/10 text-amber-200",
           )}
         >
-          <span className="flex min-w-0 items-center gap-2 truncate" title={error ?? status?.sandboxMessage ?? undefined}>
+          <span className="flex min-w-0 items-center gap-2 truncate" data-tip={error ?? status?.sandboxMessage ?? undefined}>
             <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", error ? "bg-red-400" : "bg-amber-400")} />
             <span className="truncate">{error ?? status?.sandboxMessage}</span>
           </span>

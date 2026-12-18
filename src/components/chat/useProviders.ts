@@ -10,6 +10,7 @@ import {
   setProvidersState,
   subscribeProviders,
 } from "./providers-store";
+import { useConfirm } from "@/components/chat/parity/ui";
 
 export type { PublicProvider };
 
@@ -184,6 +185,7 @@ type ProvidersApi = ReturnType<typeof useProviders>;
 
 /** Add/edit form state for the Settings profile sections (both skins). */
 export function useProviderEditor(api: ProvidersApi) {
+  const confirm = useConfirm();
   const [editing, setEditing] = useState<{ id?: number; draft: ProviderDraft } | null>(null);
   const [models, setModels] = useState<string[] | null>(null);
   const [status, setStatus] = useState("");
@@ -230,7 +232,7 @@ export function useProviderEditor(api: ProvidersApi) {
       }
     },
     async remove(p: PublicProvider) {
-      if (!window.confirm(`Delete the “${p.name}” profile?`)) return;
+      if (!(await confirm({ title: "Delete provider?", body: `The “${p.name}” profile will be removed.`, confirmLabel: "Delete", danger: true }))) return;
       const err = await api.remove(p.id);
       setStatus(err || `Deleted ${p.name}`);
       if (!err && editing?.id === p.id) setEditing(null);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
+import { useConfirm } from "@/components/chat/parity/ui";
 import { Card, Check, Hint, IconPill, List, Pill, Status, TextInput } from "../fields";
 import { JSON_HEADERS, errorText, isAbort, readJson } from "./api";
 
@@ -18,6 +19,7 @@ async function fetchSkills(signal?: AbortSignal): Promise<{ skills: Skill[]; dis
 
 /** Installed SKILL.md playbooks: install from GitHub, enable/disable, remove. */
 export function SkillsSection() {
+  const confirm = useConfirm();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [repo, setRepo] = useState("");
   const [installing, setInstalling] = useState(false);
@@ -66,7 +68,7 @@ export function SkillsSection() {
   }
 
   async function remove(name: string) {
-    if (!window.confirm(`Remove skill “${name}”?`)) return;
+    if (!(await confirm({ title: "Remove skill?", body: `“${name}” will be uninstalled.`, confirmLabel: "Remove", danger: true }))) return;
     setBusy(name);
     try {
       const res = await fetch("/api/skills", { method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ name }) });

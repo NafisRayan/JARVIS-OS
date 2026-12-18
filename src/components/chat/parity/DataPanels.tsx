@@ -5,6 +5,7 @@ import { api, rowCls, type Kit } from "./kit";
 import { STYLE_PRESETS } from "@/lib/image-styles";
 import { WRITING_MODES } from "@/lib/writing-modes";
 import { useT } from "@/lib/i18n";
+import { useConfirm } from "./ui";
 
 /* ---------------- 5.1 Gallery (+ films) ---------------- */
 type Img = { id: number; prompt: string; mime: string; createdAt: string; url: string };
@@ -12,6 +13,7 @@ type Img = { id: number; prompt: string; mime: string; createdAt: string; url: s
 export function GallerySection({ kit, onUseInChat }: { kit: Kit; onUseInChat?: (text: string) => void }) {
   const { Card, Hint, Pill, Select, Status } = kit;
   const t = useT();
+  const confirm = useConfirm();
   const [images, setImages] = useState<Img[]>([]);
   const [page, setPage] = useState(0);
   const [more, setMore] = useState(false);
@@ -30,7 +32,7 @@ export function GallerySection({ kit, onUseInChat }: { kit: Kit; onUseInChat?: (
   }, [load]);
 
   async function remove(img: Img) {
-    if (!window.confirm("Delete this image?")) return;
+    if (!(await confirm({ title: "Delete image?", body: "This image will be removed from your gallery.", confirmLabel: "Delete", danger: true }))) return;
     await api(`/api/images?id=${img.id}`, { method: "DELETE" }).catch(() => {});
     setOpen(null);
     setImages((prev) => prev.filter((i) => i.id !== img.id));
