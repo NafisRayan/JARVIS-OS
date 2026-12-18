@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
+import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { LocalHostSandboxSession } from "@/lib/host-sandbox";
@@ -73,5 +74,45 @@ describe("LocalHostSandboxSession", () => {
     await session.writeTextFile({ path: "tmp-delete.txt", content: "bye" });
     expect(await session.deleteFile({ path: "tmp-delete.txt" })).toBe(true);
     expect(await session.deleteFile({ path: "tmp-delete.txt" })).toBe(false);
+  });
+
+  it("does not leak server process secrets into spawned commands", async () => {
+    process.env.JARVIS_TEST_LEAK_PROBE = "top-secret";
+    try {
+      const leaked = await session.run({ command: "echo $JARVIS_TEST_LEAK_PROBE" });
+      expect(leaked.stdout.trim()).not.toBe("top-secret");
+      const explicit = await session.run({
+        command: "echo $INTENTIONAL_VAR",
+        env: { INTENTIONAL_VAR: "allowed" },
+      });
+      expect(explicit.stdout.trim()).toBe("allowed");
+    } finally {
+      delete process.env.JARVIS_TEST_LEAK_PROBE;
+    }
+  });
+
+  it("rejects symlinks inside the workspace that point outside it", async () => {
+    const outside = path.join(root, "..", "outside-target.txt");
+    await fs.writeFile(outside, "escaped");
+    const link = path.join(root, "evil-link.txt");
+    try {
+      await fs.symlink(outside, link);
+    } catch {
+      // Windows without developer mode cannot create symlinks — skip.
+      return;
+    }
+    expect.assertions(1);
+    try {
+      await session.readFile({ path: "evil-link.txt" });
+    } catch (err) {
+      expect(String(err)).toContain("Path escapes the workspace root");
+    }
+    await fs.unlink(link).catch(() => {});
+    await fs.unlink(outside).catch(() => {});
+  });
+
+  it("runs commands with arguments and pipes through the session shell", async () => {
+    const result = await session.run({ command: "printf 'a b c' | wc -w" });
+    expect(result.stdout.trim()).toBe("3");
   });
 });

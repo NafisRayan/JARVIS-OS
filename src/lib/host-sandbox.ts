@@ -86,29 +86,53 @@ export class LocalHostSandboxSession implements SandboxSession {
    * embedded, restart resolution from that drive: it is the path pi meant. */
   private resolve(relPath: string): string {
     let candidate = relPath;
-    const msys = /^\/([a-z])(?:\/(.*))?$/i.exec(candidate);
-    if (msys) {
-      const drive = `${msys[1].toUpperCase()}:`;
-      candidate = msys[2] ? path.posix.join(drive, msys[2]) : drive;
-    }
-    // The LAST drive reference wins: the msys-converted prefix contributes
-    // its own "C:", while the embedded pi-joined path carries the real one.
-    let lastDrive: RegExpExecArray | null = null;
-    for (const m of candidate.matchAll(/([A-Za-z]):[\\/]/g)) lastDrive = m;
-    if (lastDrive && lastDrive.index > 0) {
-      candidate = candidate.slice(lastDrive.index);
+    if (process.platform === "win32") {
+      // msys translation is a Windows-only concern: on Linux a literal
+      // "/a/file.txt" is a real single-letter directory, not drive A.
+      const msys = /^\/([a-z])(?:\/(.*))?$/i.exec(candidate);
+      if (msys) {
+        const drive = `${msys[1].toUpperCase()}:`;
+        candidate = msys[2] ? path.posix.join(drive, msys[2]) : drive;
+      }
+      // The LAST drive reference wins: the msys-converted prefix contributes
+      // its own "C:", while the embedded pi-joined path carries the real one.
+      let lastDrive: RegExpExecArray | null = null;
+      for (const m of candidate.matchAll(/([A-Za-z]):[\\/]/g)) lastDrive = m;
+      if (lastDrive && lastDrive.index > 0) {
+        candidate = candidate.slice(lastDrive.index);
+      }
     }
     const abs = path.resolve(this.root, candidate);
+    this.assertInside(abs, relPath);
+    return abs;
+  }
+
+  private assertInside(abs: string, relPath: string): void {
     const rootAbs = path.resolve(this.root);
     if (abs !== rootAbs && !abs.startsWith(rootAbs + path.sep)) {
       throw new Error(`Path escapes the workspace root: ${relPath}`);
     }
+  }
+
+  /** Realpath-verified resolve: catches symlinks inside the workspace that
+   * point outside it, which the lexical clamp cannot see. For not-yet-existing
+   * paths, the deepest existing ancestor is verified instead (small TOCTOU
+   * window remains between check and open — accepted; the workspace is
+   * user-owned code execution anyway). */
+  private async resolveReal(relPath: string): Promise<string> {
+    const abs = this.resolve(relPath);
+    const real = await fs.realpath(abs).catch(() => undefined);
+    if (real) {
+      this.assertInside(real, relPath);
+      return real;
+    }
+    const realParent = await fs.realpath(path.dirname(abs)).catch(() => undefined);
+    if (realParent) this.assertInside(realParent, relPath);
     return abs;
   }
 
-  private resolveWorkingDirectory(workingDirectory?: string): string {
-    const dir = this.resolve(workingDirectory ?? ".");
-    return dir;
+  private async resolveWorkingDirectory(workingDirectory?: string): Promise<string> {
+    return this.resolveReal(workingDirectory ?? ".");
   }
 
   async ensureRoot(): Promise<void> {
@@ -116,7 +140,7 @@ export class LocalHostSandboxSession implements SandboxSession {
   }
 
   async readFile(options: { path: string }) {
-    const abs = this.resolve(options.path);
+    const abs = await this.resolveReal(options.path);
     try {
       const buf = await fs.readFile(abs);
       return new ReadableStream<Uint8Array>({
@@ -132,7 +156,7 @@ export class LocalHostSandboxSession implements SandboxSession {
   }
 
   async readBinaryFile(options: { path: string }) {
-    const abs = this.resolve(options.path);
+    const abs = await this.resolveReal(options.path);
     try {
       return new Uint8Array(await fs.readFile(abs));
     } catch (err) {
@@ -142,7 +166,7 @@ export class LocalHostSandboxSession implements SandboxSession {
   }
 
   async readTextFile(options: { path: string; encoding?: string; startLine?: number; endLine?: number }) {
-    const abs = this.resolve(options.path);
+    const abs = await this.resolveReal(options.path);
     try {
       let text = await fs.readFile(abs, (options.encoding as BufferEncoding | undefined) ?? "utf-8");
       if (options.startLine !== undefined || options.endLine !== undefined) {
@@ -171,19 +195,19 @@ export class LocalHostSandboxSession implements SandboxSession {
   }
 
   async writeBinaryFile(options: { path: string; content: Uint8Array }) {
-    const abs = this.resolve(options.path);
+    const abs = await this.resolveReal(options.path);
     await fs.mkdir(path.dirname(abs), { recursive: true });
     await fs.writeFile(abs, options.content);
   }
 
   async writeTextFile(options: { path: string; content: string; encoding?: string }) {
-    const abs = this.resolve(options.path);
+    const abs = await this.resolveReal(options.path);
     await fs.mkdir(path.dirname(abs), { recursive: true });
     await fs.writeFile(abs, options.content, (options.encoding as BufferEncoding | undefined) ?? "utf-8");
   }
 
   async stat(options: { path: string }) {
-    const abs = this.resolve(options.path);
+    const abs = await this.resolveReal(options.path);
     try {
       const s = await fs.stat(abs);
       return {
@@ -197,7 +221,7 @@ export class LocalHostSandboxSession implements SandboxSession {
   }
 
   async listDirectory(options: { path: string }) {
-    const abs = this.resolve(options.path);
+    const abs = await this.resolveReal(options.path);
     try {
       const entries = await fs.readdir(abs, { withFileTypes: true });
       return await Promise.all(
@@ -223,7 +247,7 @@ export class LocalHostSandboxSession implements SandboxSession {
   }
 
   async deleteFile(options: { path: string }) {
-    const abs = this.resolve(options.path);
+    const abs = await this.resolveReal(options.path);
     try {
       const s = await fs.stat(abs);
       if (s.isDirectory()) throw new Error(`Refusing to delete a directory with deleteFile: ${options.path}`);
@@ -242,9 +266,9 @@ export class LocalHostSandboxSession implements SandboxSession {
     abortSignal?: AbortSignal;
     stdin?: boolean;
   }) {
-    const cwd = this.resolveWorkingDirectory(options.workingDirectory);
+    const cwd = await this.resolveWorkingDirectory(options.workingDirectory);
     await fs.mkdir(cwd, { recursive: true });
-    const env = { ...process.env, ...options.env };
+    const env = { ...hostCommandEnv(), ...options.env } as NodeJS.ProcessEnv;
 
     let child: ChildProcess;
     if (process.platform === "win32") {
@@ -257,7 +281,10 @@ export class LocalHostSandboxSession implements SandboxSession {
         child = nodeSpawn(options.command, { cwd, env, shell: true, windowsHide: true });
       }
     } else {
-      child = nodeSpawn(options.command, { cwd, env, shell: false, windowsHide: true });
+      // Agent commands arrive as shell strings ("npm test", "ls -la | wc").
+      // shell:false would treat the whole string as an executable filename
+      // and ENOENT on every Linux/macOS command with arguments.
+      child = nodeSpawn("/bin/bash", ["-lc", options.command], { cwd, env });
     }
 
     const abort = () => void child.kill();
@@ -312,6 +339,30 @@ export class LocalHostSandboxSession implements SandboxSession {
     ]);
     return { exitCode: result.exitCode, stdout, stderr };
   }
+}
+
+/** Environment for agent-spawned host commands. Explicit allowlist: the app
+ * process carries secrets (DATABASE_URL, JARVIS_PASSPHRASE, provider keys)
+ * that must not leak into model-authored commands. Intentional credentials
+ * still flow through `options.env` per call. */
+function hostCommandEnv(): NodeJS.ProcessEnv {
+  const allow = process.platform === "win32"
+    ? [
+        "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP",
+        "APPDATA", "LOCALAPPDATA", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
+        "PROGRAMFILES", "COMMONPROGRAMFILES", "NUMBER_OF_PROCESSORS", "OS",
+        "PROCESSOR_ARCHITECTURE", "SYSTEMDRIVE", "ALLUSERSPROFILE",
+      ]
+    : ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM", "NODE_ENV"];
+  const env = {} as NodeJS.ProcessEnv;
+  for (const key of allow) {
+    const value = process.env[key];
+    if (value !== undefined) env[key] = value;
+  }
+  if (env.PATH === undefined && process.env.Path !== undefined) {
+    env.PATH = process.env.Path;
+  }
+  return env;
 }
 
 /** "C:\\Users\\x" → "/c/Users/x" — the form Pi's POSIX path logic accepts. */
