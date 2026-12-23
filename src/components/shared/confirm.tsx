@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useCloseOnLeave } from "@/hooks/useCloseOnLeave";
 
 export type ConfirmOptions = {
   title: string;
@@ -46,6 +47,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     if (opts.input) setInputValue(opts.input.initial ?? "");
     return new Promise<ConfirmResult>((resolve) => setState({ opts, resolve }));
   }, []);
+
+  useCloseOnLeave(state !== null, () => close(null));
 
   const opts = state?.opts;
   const submit = () => close(opts?.input ? (inputValue.trim() === "" ? null : inputValue) : true);

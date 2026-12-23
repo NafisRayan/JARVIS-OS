@@ -9,7 +9,6 @@ type Secret = "apiKey" | "sttApiKey" | "searchApiKey";
  * three hold only what the user is typing. */
 export type SettingsValues = Omit<PublicSettings, Secret> & Record<Secret, string> & { telegramConfigured?: boolean };
 
-const SECRETS: readonly string[] = ["apiKey", "sttApiKey", "searchApiKey"] satisfies Secret[];
 const TOAST = "settings-save";
 const MAX_FEEDS = 100;
 
@@ -24,11 +23,17 @@ const parseFeeds = (text: string) =>
 /** The settings row, shared by both settings views.
  *
  * `set` autosaves: it PUTs only the changed fields, 700 ms after the last edit.
- * `patch` saves at once (selects and switches) and tells the running app. */
+ * `patch` saves at once (selects and switches) and tells the running app.
+ * Keys never autosave: a saved key clears its field, so a pause while typing
+ * would store half of it and then overwrite that with the other half. Use
+ * `typeSecret` while typing and `saveSecret` when the field is done. */
 export function useSettingsForm(active: boolean) {
   const { state, data: values, reload, retry, update } = useResource(loadSettings, active);
   const pending = useRef<Partial<SettingsValues>>({});
   const inFlight = useRef(0);
+  /** Keys being typed, and the value each one is currently saving. */
+  const typed = useRef<Partial<Record<Secret, string>>>({});
+  const saving = useRef<Partial<Record<Secret, string>>>({});
   const saveTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => clearTimeout(saveTimer.current), []);
 
@@ -67,16 +72,41 @@ export function useSettingsForm(active: boolean) {
   );
 
   const set = useCallback(
-    <K extends keyof SettingsValues>(k: K, v: SettingsValues[K]) => {
+    <K extends Exclude<keyof SettingsValues, Secret>>(k: K, v: SettingsValues[K]) => {
       update((s) => ({ ...s, [k]: v }));
       pending.current[k] = v;
       clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
-        // Empty key fields are skipped: the stored secret stays.
-        const body = Object.fromEntries(Object.entries(pending.current).filter(([key, val]) => val || !SECRETS.includes(key)));
+        const body = pending.current;
         pending.current = {};
-        if (Object.keys(body).length) void send(body);
+        void send(body);
       }, 700);
+    },
+    [send, update],
+  );
+
+  const typeSecret = useCallback(
+    (k: Secret, v: string) => {
+      update((s) => ({ ...s, [k]: v }));
+      if (v) typed.current[k] = v;
+      else delete typed.current[k];
+    },
+    [update],
+  );
+
+  /** An empty field is skipped: the stored key stays. After a failed save the
+   * text is still in the field, so leaving it again retries. */
+  const saveSecret = useCallback(
+    async (k: Secret) => {
+      const v = typed.current[k]?.trim();
+      if (!v || saving.current[k] === v) return;
+      const raw = typed.current[k];
+      saving.current[k] = v;
+      const ok = await send({ [k]: v });
+      if (saving.current[k] === v) delete saving.current[k];
+      if (!ok || typed.current[k] !== raw) return; // failed, or edited meanwhile
+      delete typed.current[k];
+      update((s) => ({ ...s, [k]: "" }));
     },
     [send, update],
   );
@@ -94,27 +124,27 @@ export function useSettingsForm(active: boolean) {
   /** Pick up changes made elsewhere (chat header, onboarding), unless an edit
    * is waiting or being saved. */
   const refresh = useCallback(() => {
-    if (!inFlight.current && !Object.keys(pending.current).length) void reload();
+    if (!inFlight.current && !Object.keys(pending.current).length && !Object.keys(typed.current).length) void reload();
   }, [reload]);
 
-  // The feed text stays as typed (blank lines, half a URL) until blur; only
-  // the parsed list is saved. null = show the saved list.
+  // The feed list saves when the field is left, never mid-URL. null = show the
+  // saved list.
   const [feedsDraft, setFeedsDraft] = useState<string | null>(null);
   const feedCount = parseFeeds(feedsDraft ?? "").length;
   const feeds = {
     text: feedsDraft ?? values?.rssFeeds.join("\n") ?? "",
     error: feedCount > MAX_FEEDS ? `Too many feeds (max ${MAX_FEEDS}) — not saved` : "",
-    onChange(text: string) {
-      setFeedsDraft(text);
-      const list = parseFeeds(text);
-      if (list.length <= MAX_FEEDS) set("rssFeeds", list);
-    },
-    onBlur() {
-      if (feedCount <= MAX_FEEDS) setFeedsDraft(null);
+    onChange: setFeedsDraft,
+    async onBlur() {
+      if (feedsDraft === null || feedCount > MAX_FEEDS) return;
+      const list = parseFeeds(feedsDraft);
+      if (list.join("\n") !== values?.rssFeeds.join("\n") && !(await send({ rssFeeds: list }))) return; // keep the text
+      update((s) => ({ ...s, rssFeeds: list }));
+      setFeedsDraft((d) => (d === feedsDraft ? null : d));
     },
   };
 
-  return { status: state.status, values, set, patch, refresh, retry, feeds };
+  return { status: state.status, values, set, typeSecret, saveSecret, patch, refresh, retry, feeds };
 }
 
 export type SettingsForm = Omit<ReturnType<typeof useSettingsForm>, "values" | "status" | "retry"> & { values: SettingsValues };

@@ -6,13 +6,13 @@ import type { SettingsForm } from "../use-settings-form";
 export function FeedsSection({ form: { feeds } }: { form: SettingsForm }) {
   return (
     <SectionCard title="News feeds" description="RSS / Atom URLs, one per line. Used for headlines and briefings.">
-      <Field label="Feed URLs" hint="Saves shortly after you stop typing.">
+      <Field label="Feed URLs" hint="Saves when you leave the field.">
         {(id) => (
           <Textarea
             id={id}
             value={feeds.text}
             onChange={(e) => feeds.onChange(e.target.value)}
-            onBlur={feeds.onBlur}
+            onBlur={() => void feeds.onBlur()}
             rows={8}
             autoComplete="off"
             spellCheck={false}

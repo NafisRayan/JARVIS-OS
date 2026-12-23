@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronsUpDown, Settings } from "lucide-react";
 import { toast } from "sonner";
+import { useCloseOnLeave } from "@/hooks/useCloseOnLeave";
 import { cn } from "@/lib/cn";
 import { Hint, Tip } from "@/components/shared/kit";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ export function ModelPicker({ model, onChange, settingsHref, className }: ModelP
   const [models, setModels] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const request = useRef(0);
+  useCloseOnLeave(open, () => setOpen(false));
 
   // The cached list belongs to the provider it came from: drop it, and any
   // response still in flight, when the active provider changes.

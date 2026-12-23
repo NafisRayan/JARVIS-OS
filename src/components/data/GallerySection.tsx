@@ -7,6 +7,7 @@ import { useConfirm } from "@/components/shared/confirm";
 import { SectionCard, Status } from "@/components/shared/kit";
 import { Option, SelectMenu } from "@/components/shared/select-menu";
 import { Button } from "@/components/ui/button";
+import { useCloseOnLeave } from "@/hooks/useCloseOnLeave";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useT } from "@/lib/i18n";
@@ -22,6 +23,7 @@ export function GallerySection({ onUseInChat }: { onUseInChat?: (text: string) =
   const [page, setPage] = useState(0);
   const [more, setMore] = useState(false);
   const [open, setOpen] = useState<Img | null>(null);
+  useCloseOnLeave(open !== null, () => setOpen(null));
   const [style, setStyle] = useState("photo");
   const [status, setStatus] = useState("");
   // The dialog has no Radix trigger, so remember which tile gets focus back.

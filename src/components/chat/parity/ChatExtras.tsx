@@ -31,6 +31,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
+import { useCloseOnLeave } from "@/hooks/useCloseOnLeave";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/cn";
 import { formatMeta, type GenMeta } from "@/lib/gen-meta";
@@ -260,6 +261,9 @@ export function MessageActions({
     .trim();
   const isAssistant = message.role === "assistant";
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  useCloseOnLeave(menuOpen, () => setMenuOpen(false));
+
   async function saveNote() {
     const res = await fetch("/api/data/notes", {
       method: "POST",
@@ -295,7 +299,7 @@ export function MessageActions({
         </IconButton>
       )}
       {(canExport || onDelete) && (
-        <DropdownMenu>
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
             <IconButton label="More actions" size="icon-sm">
               <Ellipsis />
@@ -396,6 +400,9 @@ export function GenerationParamsButton() {
       })
       .catch(() => setActive((a) => a ?? { id: null }));
   }
+  const [open, setOpen] = useState(false);
+  useCloseOnLeave(open, () => setOpen(false));
+
   async function save(next: Params) {
     setP(next);
     if (active?.id) {
@@ -420,7 +427,13 @@ export function GenerationParamsButton() {
     </div>
   );
   return (
-    <Popover onOpenChange={(open) => open && load()}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) load();
+      }}
+    >
       <PopoverTrigger asChild>
         <IconButton label="Generation settings">
           <SlidersHorizontal />

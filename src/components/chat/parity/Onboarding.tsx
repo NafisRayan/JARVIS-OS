@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useOsView } from "@/components/os/hooks/useOsView";
+import { useCloseOnLeave } from "@/hooks/useCloseOnLeave";
 import { CheckField, Field, Hint, IconButton, SectionCard, Status, SubHeading } from "@/components/shared/kit";
 import { Option, SelectMenu } from "@/components/shared/select-menu";
 import { Button } from "@/components/ui/button";
@@ -270,6 +271,7 @@ const TILES: Array<[string, string]> = [
 export function GuideButton() {
   const t = useT();
   const [open, setOpen] = useState(false);
+  useCloseOnLeave(open, () => setOpen(false));
   const [q, setQ] = useState("");
   const [a, setA] = useState("");
   const [busy, setBusy] = useState(false);

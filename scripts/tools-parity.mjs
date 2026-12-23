@@ -9,6 +9,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { signIn } from "./lib/throwaway.mjs";
 
 const VIEWPORTS = { desktop: [1440, 900], laptop: [1024, 768], tablet: [768, 1024], mobile: [390, 844] };
 const [mode, a, b] = process.argv.slice(2);
@@ -56,10 +57,12 @@ function snapshot() {
 async function capture(baseUrl, outDir) {
   mkdirSync(outDir, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? "msedge" });
-  for (const [name, [width, height]] of Object.entries(VIEWPORTS)) {
+  const first = await browser.newContext();
+  await signIn(first.request, baseUrl); // checks and marks the database once
+  await first.close();
+  await Promise.all(Object.entries(VIEWPORTS).map(async ([name, [width, height]]) => {
     const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block" });
-    const login = await ctx.request.post(`${baseUrl}/api/auth`, { data: { passphrase: process.env.PARITY_PASSPHRASE }, headers: { origin: baseUrl } });
-    if (!login.ok()) throw new Error(`login failed: ${login.status()}`);
+    await signIn(ctx.request, baseUrl);
     // Finish first-run setup so the wizard never covers the page.
     await ctx.request.post(`${baseUrl}/api/setup`, { data: { picks: [], done: true }, headers: { origin: baseUrl } });
     const theme = process.env.PARITY_THEME ?? "dark";
@@ -70,6 +73,8 @@ async function capture(baseUrl, outDir) {
     await page.goto(`${baseUrl}/os#/tools`, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForSelector('[aria-label="Search tools"]', { state: "attached" });
+    // "LOADING TILES" must be gone; on a busy machine that takes a while.
+    await page.locator("#view-tools [role=status]").waitFor({ state: "detached", timeout: 60000 });
     await page.waitForTimeout(2500);
     const save = async (state, shot = false) => {
       await page.waitForTimeout(900);
@@ -107,7 +112,7 @@ async function capture(baseUrl, outDir) {
     await page.locator('[aria-label="Search tools"]').fill("zzzz");
     await save("search-empty", true);
     await ctx.close();
-  }
+  }));
   await browser.close();
   console.log(`captured ${readdirSync(outDir).length} files in ${outDir}`);
 }

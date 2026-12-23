@@ -5,6 +5,7 @@ import { ChevronRight, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { IconButton } from "@/components/shared/kit";
+import { useCloseWhenDocked } from "@/hooks/useCloseOnLeave";
 import { cn } from "@/lib/cn";
 
 /** `dot`: ok = healthy, warn = needs attention, null / omitted = neutral. */
@@ -66,6 +67,7 @@ export function TopicNav<Id extends string>({
  * topic closes it. */
 export function TopicSheet<Id extends string>({ topics, active, onPick, label }: TopicNavProps<Id>) {
   const [open, setOpen] = useState(false);
+  useCloseWhenDocked(open, () => setOpen(false));
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>

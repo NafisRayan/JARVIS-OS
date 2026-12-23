@@ -37,6 +37,7 @@ export function CodingControls({
           <fieldset disabled={streaming} className="min-w-0">
             <SegmentedTabs
               aria-label="Runtime"
+              manual
               items={[
                 { id: "sandbox", label: "Sandbox" },
                 { id: "host", label: "Host" },

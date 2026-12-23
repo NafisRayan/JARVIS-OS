@@ -1,11 +1,12 @@
 // Screenshots every /os and /basic view (desktop + mobile, dark + light) and
-// fails on page errors or horizontal overflow. Run only against a server with
-// a throwaway database: it seeds sample data.
+// fails on page errors, failing API calls, error notices or horizontal
+// overflow. Seeds sample data, so it refuses any database that isn't throwaway.
 //
 //   PARITY_PASSPHRASE=... node scripts/ui-sweep.mjs <baseUrl> <outDir>
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { signIn, watchProblems } from "./lib/throwaway.mjs";
 
 const [baseUrl, outDir] = process.argv.slice(2);
 if (!baseUrl || !outDir) throw new Error("usage: ui-sweep.mjs <baseUrl> <outDir>");
@@ -20,27 +21,34 @@ const SIZES = { desktop: [1440, 900], mobile: [390, 844] };
 const problems = [];
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? "msedge" });
 
-for (const [size, [width, height]] of Object.entries(SIZES)) {
-  for (const theme of ["dark", "light"]) {
+// Seed once, then run both sizes side by side. Themes go one after the other:
+// the theme is a server-side setting.
+{
+  const ctx = await browser.newContext();
+  await signIn(ctx.request, baseUrl);
+  const post = async (url, data) => {
+    const res = await ctx.request.post(baseUrl + url, { data, headers: { origin: baseUrl } });
+    if (!res.ok()) throw new Error(`seeding ${url} failed (${res.status()})`);
+  };
+  await post("/api/setup", { picks: [], done: true });
+  await post("/api/data/todos", { text: "Buy milk" });
+  await post("/api/data/todos", { text: "A deliberately long to-do that has to wrap on a phone without pushing the delete button off the row" });
+  await post("/api/data/memories", { content: "Prefers short answers" });
+  await ctx.close();
+}
+
+for (const theme of ["dark", "light"]) {
+  await Promise.all(Object.entries(SIZES).map(async ([size, [width, height]]) => {
     const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block" });
     const page = await ctx.newPage();
     let at = "login";
-    page.on("pageerror", (e) => problems.push(`${size}/${theme}/${at}: ${e.message}`));
-    page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && problems.push(`${size}/${theme}/${at}: console ${m.text().slice(0, 300)}`));
+    watchProblems(page, (text) => problems.push(`${size}/${theme}/${at}: ${text}`));
     await ctx.addInitScript((t) => { if (location.protocol.startsWith("http")) localStorage.setItem("jarvis-theme", t); }, theme);
     await page.goto(`${baseUrl}/login`);
     await page.waitForTimeout(500);
     await page.screenshot({ path: join(outDir, `${size}-${theme}-login.png`) });
-    const post = (url, data) => ctx.request.post(baseUrl + url, { data, headers: { origin: baseUrl } });
-    if (!(await post("/api/auth", { passphrase: process.env.PARITY_PASSPHRASE })).ok()) throw new Error("login failed");
+    await signIn(ctx.request, baseUrl);
     await ctx.request.put(`${baseUrl}/api/settings`, { data: { theme }, headers: { origin: baseUrl } });
-    if (size === "desktop" && theme === "dark") {
-      await post("/api/setup", { picks: [], done: true });
-      await post("/api/data/todos", { text: "Buy milk" });
-      await post("/api/data/todos", { text: "A deliberately long to-do that has to wrap on a phone without pushing the delete button off the row" });
-      await post("/api/data/notes", { title: "Standup", body: "Ship the new UI" });
-      await post("/api/data/memories", { content: "Prefers short answers" });
-    }
     for (const [name, url] of Object.entries(PAGES)) {
       at = name;
       await page.goto("about:blank");
@@ -54,10 +62,12 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
           .filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest("[inert]") && !el.classList.contains("sr-only") && el.getBoundingClientRect().right > w + 1 && !clipped(el))
           .slice(0, 3).map((el) => `${el.tagName} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").slice(0, 40)}"`);
       });
+      const broken = await page.getByText(/failed to load|storage is offline/i).filter({ visible: true }).count();
+      if (broken) problems.push(`${size}/${theme}/${name}: shows a load failure`);
       if (over.length) problems.push(`${size}/${theme}/${name}: overflows ${over.join(", ")}`);
     }
     await ctx.close();
-  }
+  }));
 }
 await browser.close();
 console.log(problems.length ? [...new Set(problems)].join("\n") : "no problems");

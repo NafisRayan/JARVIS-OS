@@ -12,9 +12,11 @@ import { DEFAULT_VOICE, VOICE_OPTIONS } from "@/lib/voices";
 import { JSON_HEADERS, SAVED_KEY, readJson } from "../api";
 import type { SettingsForm, SettingsValues } from "../use-settings-form";
 
-type TextKey = {
+type SecretKey = "apiKey" | "sttApiKey";
+
+type TextKey = Exclude<{
   [K in keyof SettingsValues]-?: SettingsValues[K] extends string ? (string extends SettingsValues[K] ? K : never) : never;
-}[keyof SettingsValues];
+}[keyof SettingsValues], SecretKey | "searchApiKey">;
 
 type Props = { form: SettingsForm };
 
@@ -29,6 +31,27 @@ function TextSetting({
   return (
     <Field label={label} hint={hint}>
       {(id) => <Input id={id} autoComplete="off" value={form.values[name]} onChange={(e) => form.set(name, e.target.value)} {...props} />}
+    </Field>
+  );
+}
+
+/** Key field. Saves when you leave it or press Enter, then clears: stored keys
+ * are never sent back to the browser. */
+function SecretSetting({ form, name, label, hint, placeholder }: Props & { name: SecretKey; label: string; hint?: string; placeholder: string }) {
+  return (
+    <Field label={label} hint={hint}>
+      {(id) => (
+        <Input
+          id={id}
+          type="password"
+          autoComplete="off"
+          value={form.values[name]}
+          placeholder={form.values[`${name}Set`] ? SAVED_KEY : placeholder}
+          onChange={(e) => form.typeSecret(name, e.target.value)}
+          onBlur={() => void form.saveSecret(name)}
+          onKeyDown={(e) => e.key === "Enter" && void form.saveSecret(name)}
+        />
+      )}
     </Field>
   );
 }
@@ -77,7 +100,7 @@ export function DefaultProviderSection({ form, lookup }: Props & { lookup: Retur
   return (
     <SectionCard title="Default provider" description="Any OpenAI-compatible API. Used while no provider profile exists.">
       <TextSetting form={form} name="baseUrl" label="Base URL" type="url" placeholder="https://openrouter.ai/api/v1" />
-      <TextSetting form={form} name="apiKey" label="API key" type="password" placeholder={values.apiKeySet ? SAVED_KEY : "sk-…"} />
+      <SecretSetting form={form} name="apiKey" label="API key" placeholder="sk-…" />
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" onClick={() => void lookup.fetchModels(values)} disabled={lookup.fetching}>
           {lookup.fetching ? "Fetching…" : "Fetch models"}
@@ -157,13 +180,12 @@ export function VoiceSection({ form }: Props) {
           </SelectMenu>
         )}
       </Field>
-      <TextSetting
+      <SecretSetting
         form={form}
         name="sttApiKey"
         label="Speech-to-text API key"
         hint="Groq — free at console.groq.com. Enables instant voice transcription in browsers where native speech is blocked."
-        type="password"
-        placeholder={values.sttApiKeySet ? SAVED_KEY : "gsk_…"}
+        placeholder="gsk_…"
       />
     </SectionCard>
   );

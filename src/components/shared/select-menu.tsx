@@ -1,7 +1,8 @@
 "use client";
 
-import { Children, useMemo, type ComponentProps, type ReactNode } from "react";
+import { Children, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useCloseOnLeave } from "@/hooks/useCloseOnLeave";
 import { cn } from "@/lib/cn";
 
 /* One-line select: shadcn Select with <Option> children and value/onChange. */
@@ -62,8 +63,12 @@ export function SelectMenu({
 }) {
   const { options, labels } = useMemo(() => optionsFromChildren(children), [children]);
   const selected = options.find((o) => o.value === value) ?? options[0];
+  const [open, setOpen] = useState(false);
+  useCloseOnLeave(open, () => setOpen(false));
   return (
     <Select
+      open={open}
+      onOpenChange={setOpen}
       value={toRadix(value)}
       onValueChange={(v) => {
         const next = fromRadix(v);
@@ -71,7 +76,17 @@ export function SelectMenu({
       }}
       disabled={disabled || options.length === 0}
     >
-      <SelectTrigger id={id} size={size} aria-label={ariaLabel} className={cn("max-w-full", className)}>
+      <SelectTrigger
+        id={id}
+        size={size}
+        aria-label={ariaLabel}
+        // Radix changes the value when you type a letter on the closed trigger.
+        // Some of these pick what an agent may do, so it takes opening the list.
+        onKeyDown={(e) => {
+          if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
+        }}
+        className={cn("max-w-full", className)}
+      >
         <SelectValue>{selected ? (labels.get(selected.value) ?? selected.label) : "—"}</SelectValue>
       </SelectTrigger>
       <SelectContent>

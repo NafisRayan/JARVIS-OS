@@ -30,6 +30,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
           <fieldset disabled={s.streaming} className="flex min-w-0 flex-wrap gap-2">
             <SegmentedTabs
               aria-label="Browser runtime mode"
+              manual
               items={[
                 { id: "host", label: "Host" },
                 { id: "cloud", label: "Cloud" },
@@ -39,6 +40,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
             />
             <SegmentedTabs
               aria-label="Approval policy"
+              manual
               items={[
                 { id: "safe", label: "Safe" },
                 { id: "auto", label: "Auto" },

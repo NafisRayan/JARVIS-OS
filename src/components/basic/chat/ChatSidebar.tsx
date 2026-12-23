@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { ChatSession } from "@/lib/chat-sessions";
+import { useCloseWhenDocked } from "@/hooks/useCloseOnLeave";
 import { cn } from "@/lib/cn";
 
 type PanelProps = {
@@ -133,6 +134,7 @@ function Brand() {
 
 /** History sidebar: a Sheet on mobile, a collapsible rail on desktop. */
 export function ChatSidebar({ sidebarOpen, railCollapsed, onToggleRail, ...panel }: Props) {
+  useCloseWhenDocked(sidebarOpen, panel.onClose);
   return (
     <>
       <Sheet open={sidebarOpen} onOpenChange={(open) => !open && panel.onClose()}>

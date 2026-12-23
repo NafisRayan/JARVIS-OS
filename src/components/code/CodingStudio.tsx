@@ -5,6 +5,7 @@ import { Code2, ExternalLink, FolderOpen, GitCompare, Menu, Terminal } from "luc
 import { IconButton, SegmentedTabs } from "@/components/shared/kit";
 import { StudioBanner, StudioHeader, StudioShell, type StudioTheme } from "@/components/studio/StudioShell";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useCloseOnLeave, useCloseWhenDocked } from "@/hooks/useCloseOnLeave";
 import { cn } from "@/lib/cn";
 import { AgentPane } from "./AgentPane";
 import { CodingControls } from "./CodingControls";
@@ -55,6 +56,10 @@ export default function CodingStudio({
       onDelete={s.handleDeleteWorkspace}
     />
   );
+
+  const closeDrawer = () => s.setDrawerOpen(false);
+  useCloseOnLeave(s.drawerOpen, closeDrawer);
+  useCloseWhenDocked(s.drawerOpen, closeDrawer);
 
   return (
     <StudioShell theme={theme}>
@@ -107,8 +112,7 @@ export default function CodingStudio({
           {workspaceList}
         </aside>
 
-        {/* `active`: the sheet is portalled, so leaving the view must hide it. */}
-        <Sheet open={s.drawerOpen && active} onOpenChange={s.setDrawerOpen}>
+        <Sheet open={s.drawerOpen} onOpenChange={s.setDrawerOpen}>
           <SheetContent side="left" aria-describedby={undefined} className="pt-[env(safe-area-inset-top)]">
             <SheetHeader>
               <SheetTitle>Workspaces</SheetTitle>

@@ -153,8 +153,9 @@ export function Tip({ label, side, children }: { label: ReactNode; side?: Compon
   return (
     <Tooltip>
       {/* Only keyboard focus opens it: closing a dialog hands focus back to its
-          trigger, and the tooltip would pop up uninvited. */}
-      <TooltipTrigger asChild onFocus={(e) => !e.currentTarget.matches(":focus-visible") && e.preventDefault()}>
+          trigger, and the tooltip would pop up uninvited. `target`, not
+          `currentTarget`: some triggers wrap the control that gets focus. */}
+      <TooltipTrigger asChild onFocus={(e) => !e.target.matches(":focus-visible") && e.preventDefault()}>
         {children}
       </TooltipTrigger>
       <TooltipContent side={side}>{label}</TooltipContent>
@@ -177,22 +178,31 @@ export function IconButton({
   );
 }
 
-/** Tab strip whose panels the caller renders itself. */
+/** Tab strip whose panels the caller renders itself. Set `manual` when picking
+ * a tab changes a setting: arrow keys then only move focus, and Enter or Space
+ * picks. */
 export function SegmentedTabs<T extends string>({
   items,
   active,
   onSelect,
   className,
+  manual = false,
   "aria-label": ariaLabel,
 }: {
   items: readonly { id: T; label: string; icon?: ComponentType<{ className?: string }> }[];
   active: T;
   onSelect: (id: T) => void;
   className?: string;
+  manual?: boolean;
   "aria-label"?: string;
 }) {
   return (
-    <Tabs value={active} onValueChange={(v) => onSelect(v as T)} className={cn("max-w-full min-w-0", className)}>
+    <Tabs
+      value={active}
+      onValueChange={(v) => onSelect(v as T)}
+      activationMode={manual ? "manual" : "automatic"}
+      className={cn("max-w-full min-w-0", className)}
+    >
       <TabsList aria-label={ariaLabel} className="max-w-full justify-start overflow-x-auto no-scrollbar">
         {items.map(({ id, label, icon: Icon }) => (
           <TabsTrigger key={id} value={id}>

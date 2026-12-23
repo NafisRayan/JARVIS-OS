@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PanelLeft, Volume2, VolumeX } from "lucide-react";
+import { DOCKED, useCloseOnLeave, useCloseWhenDocked } from "@/hooks/useCloseOnLeave";
 import { cn } from "@/lib/cn";
 import { ModelPicker } from "@/components/chat/ModelPicker";
 import { ContextPicker } from "@/components/chat/parity/ChatExtras";
@@ -13,9 +14,6 @@ import type { OsChat } from "../hooks/useOsChat";
 import { ChatSidebar } from "./ChatSidebar";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
-
-/** Tailwind's lg: from here the sidebar is docked instead of a Sheet. */
-const DOCKED = "(min-width: 64rem)";
 
 type Props = {
   chat: OsChat;
@@ -39,16 +37,9 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
 
   // The Sheet is portalled out of this view, so close it when the view is
   // left (hash navigation) or the window grows to the docked layout.
-  useEffect(() => {
-    const close = () => setDrawerOpen(false);
-    const docked = window.matchMedia(DOCKED);
-    docked.addEventListener("change", close);
-    window.addEventListener("hashchange", close);
-    return () => {
-      docked.removeEventListener("change", close);
-      window.removeEventListener("hashchange", close);
-    };
-  }, []);
+  const closeDrawer = () => setDrawerOpen(false);
+  useCloseOnLeave(drawerOpen, closeDrawer);
+  useCloseWhenDocked(drawerOpen, closeDrawer);
 
   return (
     <div className="flex h-full min-h-0">
