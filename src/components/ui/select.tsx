@@ -14,12 +14,13 @@ function SelectGroup(props: React.ComponentProps<typeof SelectPrimitive.Group>) 
 function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) {
   return <SelectPrimitive.Value data-slot="select-value" {...props} />;
 }
-function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+function SelectTrigger({ className, children, variant = "default", ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger> & { variant?: "default" | "bare" }) {
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "inline-flex h-9 w-fit max-w-full items-center justify-between gap-1.5 rounded-xl border border-border bg-input px-3 py-1 text-sm whitespace-nowrap text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50 [&>span]:min-w-0 [&>span]:truncate",
+        "inline-flex max-w-full items-center gap-1.5 whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 [&>span]:min-w-0 [&>span]:truncate",
+        variant === "default" && "h-9 w-fit justify-between rounded-xl border border-border bg-input px-3 py-1 text-sm text-foreground",
         className,
       )}
       {...props}
@@ -31,7 +32,7 @@ function SelectTrigger({ className, children, ...props }: React.ComponentProps<t
     </SelectPrimitive.Trigger>
   );
 }
-function SelectContent({ className, children, position = "popper", ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+function SelectContent({ className, children, position = "popper", variant = "default", ...props }: React.ComponentProps<typeof SelectPrimitive.Content> & { variant?: "default" | "bare" }) {
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
@@ -39,12 +40,13 @@ function SelectContent({ className, children, position = "popper", ...props }: R
         position={position}
         sideOffset={6}
         className={cn(
-          "relative z-[80] max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-y-auto rounded-xl border border-border bg-popover text-popover-foreground menu-elevated",
+          "relative z-[80] max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-y-auto",
+          variant === "default" && "rounded-xl border border-border bg-popover text-popover-foreground menu-elevated",
           className,
         )}
         {...props}
       >
-        <SelectPrimitive.Viewport className="p-1">{children}</SelectPrimitive.Viewport>
+        <SelectPrimitive.Viewport className={variant === "default" ? "p-1" : undefined}>{children}</SelectPrimitive.Viewport>
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );
@@ -52,21 +54,24 @@ function SelectContent({ className, children, position = "popper", ...props }: R
 function SelectLabel({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Label>) {
   return <SelectPrimitive.Label data-slot="select-label" className={cn("px-2 py-1.5 text-xs text-muted", className)} {...props} />;
 }
-function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
+function SelectItem({ className, children, variant = "default", ...props }: React.ComponentProps<typeof SelectPrimitive.Item> & { variant?: "default" | "bare" }) {
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-pointer items-center gap-2 rounded-lg py-2 pr-8 pl-3 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-surface-hover data-[state=checked]:font-semibold",
+        "relative flex w-full cursor-pointer items-center gap-2 outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[state=checked]:font-semibold",
+        variant === "default" && "rounded-lg py-2 pr-8 pl-3 text-sm data-[highlighted]:bg-surface-hover",
         className,
       )}
       {...props}
     >
-      <span className="absolute right-2 flex size-3.5 items-center justify-center">
-        <SelectPrimitive.ItemIndicator>
-          <Check className="size-3.5" />
-        </SelectPrimitive.ItemIndicator>
-      </span>
+      {variant === "default" && (
+        <span className="absolute right-2 flex size-3.5 items-center justify-center">
+          <SelectPrimitive.ItemIndicator>
+            <Check className="size-3.5" />
+          </SelectPrimitive.ItemIndicator>
+        </span>
+      )}
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
     </SelectPrimitive.Item>
   );
