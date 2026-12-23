@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { filterTools, groupByCategory, type Tool } from "./catalog";
 
 type Props = {
@@ -42,28 +45,30 @@ export function ToolsOverlay({ open, onClose, onPick }: Props) {
         open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-[3%] opacity-0",
       )}
     >
-      <button
-        type="button"
+      <Button
+        variant="osChrome"
+        size="none"
         onClick={onClose}
         aria-label="Close tools list"
-        className="fixed top-[max(16px,env(safe-area-inset-top))] right-4 z-10 flex size-11 items-center justify-center rounded-full bg-os-chrome text-os-bright backdrop-blur-md transition-[background-color,scale] duration-200 ease-os hover:scale-105 hover:bg-os-chrome-hover sm:top-6 sm:right-6 sm:size-[52px]"
+        className="fixed top-[max(16px,env(safe-area-inset-top))] right-4 z-10 size-11 sm:top-6 sm:right-6 sm:size-[52px]"
       >
         <X className="size-5" />
-      </button>
+      </Button>
 
       <div className="relative mb-10 flex flex-wrap items-baseline gap-x-6 gap-y-5 lg:mb-[54px]">
         <h2 className="text-[clamp(30px,2.7vw,52px)] leading-[0.94] font-medium tracking-[-0.028em]">All tools</h2>
         <p className="text-[clamp(30px,2.7vw,52px)] leading-[0.94] font-medium tracking-[-0.028em] text-os-grey-2 lg:absolute lg:left-[430px]">
           {tools.length} tool{tools.length === 1 ? "" : "s"}
         </p>
-        <input
+        <Input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="SEARCH TOOLS"
           aria-label="Search tools"
           autoComplete="off"
-          className="w-full border-b border-os-hairline bg-transparent px-1 py-2.5 font-os-mono text-base tracking-[0.08em] text-os-bright outline-none placeholder:text-os-grey focus:border-os-bright sm:ml-auto sm:w-[280px] sm:text-[13px]"
+          variant="osUnderline"
+          className="sm:ml-auto sm:w-[280px]"
         />
       </div>
 
@@ -75,11 +80,12 @@ export function ToolsOverlay({ open, onClose, onPick }: Props) {
             <ul>
               {catTools.map((t) => (
                 <li key={t.title}>
-                  <button
-                    type="button"
+                  <Button
+                    variant="osRow"
+                    size="none"
                     onClick={() => onPick(t)}
                     className={cn(
-                      "grid w-full grid-cols-[1fr_auto] gap-y-2.5 border-b border-os-bright/10 py-3.5 text-left transition-colors duration-250 hover:bg-os-bright/[0.045]",
+                      "grid grid-cols-[1fr_auto] gap-y-2.5 border-b border-os-bright/10 py-3.5",
                       "md:grid-cols-[19.6%_21.5%_1fr_14%] md:items-center md:gap-y-0",
                     )}
                   >
@@ -88,16 +94,13 @@ export function ToolsOverlay({ open, onClose, onPick }: Props) {
                     </span>
                     <span className="flex flex-wrap gap-1.5 md:flex-nowrap md:overflow-hidden">
                       {t.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-full bg-os-tag px-2.5 pt-1 pb-[5px] font-os-mono text-[10px] tracking-[0.05em] whitespace-nowrap text-os-soft"
-                        >
+                        <Badge key={tag} variant="osTag">
                           {tag}
-                        </span>
+                        </Badge>
                       ))}
                     </span>
                     <span className="self-end justify-self-end text-base whitespace-nowrap text-os-soft md:self-auto">JARVIS</span>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

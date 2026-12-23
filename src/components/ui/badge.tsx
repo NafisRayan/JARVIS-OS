@@ -3,19 +3,22 @@ import { Slot } from "radix-ui";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
 
+const pill =
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3";
+
 export const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3",
+  "",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground",
-        secondary: "bg-surface-hover text-foreground",
-        destructive: "bg-destructive text-white",
-        outline: "border-border text-foreground",
-        success: "bg-success/15 text-success",
-        warning: "bg-warning/15 text-warning",
+        default: `${pill} bg-primary text-primary-foreground`,
+        secondary: `${pill} bg-surface-hover text-foreground`,
+        destructive: `${pill} bg-destructive text-white`,
+        outline: `${pill} border-border text-foreground`,
+        success: `${pill} bg-success/15 text-success`,
+        warning: `${pill} bg-warning/15 text-warning`,
         /** /os mono tag pill. */
-        osTag: "bg-os-tag px-2.5 pt-1 pb-[5px] font-os-mono text-[10px] font-normal tracking-[0.05em] text-os-soft",
+        osTag: "rounded-full bg-os-tag px-2.5 pt-1 pb-[5px] font-os-mono text-[10px] tracking-[0.05em] whitespace-nowrap text-os-soft",
       },
     },
     defaultVariants: { variant: "default" },
