@@ -56,18 +56,20 @@ export function TopChrome({ visible, soundOn, onToggleSound, onTalk }: Props) {
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[260px] bg-linear-to-b from-os-bg/80 via-os-bg/40 to-transparent"
       />
 
-      <a href="#/tools" aria-label="JARVIS home" className="block shrink-0 mix-blend-screen">
-        <Image
-          src="/os/logo.png"
-          alt="JARVIS"
-          width={64}
-          height={106}
-          priority
-          // Auth-gated asset: the image optimizer fetches without the session cookie.
-          unoptimized
-          className="h-[60px] w-auto sm:h-[72px] 2xl:h-[104px]"
-        />
-      </a>
+      <Button asChild variant="osLink" size="none" className="block shrink-0 mix-blend-screen">
+        <a href="#/tools" aria-label="JARVIS home">
+          <Image
+            src="/os/logo.png"
+            alt="JARVIS"
+            width={64}
+            height={106}
+            priority
+            // Auth-gated asset: the image optimizer fetches without the session cookie.
+            unoptimized
+            className="h-[60px] w-auto sm:h-[72px] 2xl:h-[104px]"
+          />
+        </a>
+      </Button>
 
       <SoundToggle on={soundOn} onToggle={onToggleSound} />
 

@@ -5,7 +5,7 @@
 //   node scripts/tools-parity.mjs compare <baselineDir> <candidateDir>
 //
 // The server must run with a throwaway database. The passphrase is read from
-// PARITY_PASSPHRASE. BROWSER_CHANNEL defaults to msedge.
+// PARITY_PASSPHRASE; PARITY_THEME is dark (default) or light. BROWSER_CHANNEL defaults to msedge.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -24,6 +24,11 @@ function snapshot() {
     if (pseudo && pseudo !== "::placeholder" && (cs.content === "none" || cs.content === "normal")) return null;
     const style = {};
     for (const p of cs) if (!p.startsWith("--")) style[p] = cs.getPropertyValue(p);
+    // `0.25s, 0.25s` and `0.25s` mean the same for a list of transitions.
+    for (const k of ["transition-behavior", "transition-delay", "transition-duration", "transition-timing-function"]) {
+      const parts = (style[k] ?? "").split(/,\s*(?![^(]*\))/);
+      if (new Set(parts).size === 1) style[k] = parts[0];
+    }
     // Colours of borders/outlines that paint nothing are not visible.
     for (const s of ["top", "right", "bottom", "left"]) if (style[`border-${s}-width`] === "0px") delete style[`border-${s}-color`];
     for (const s of ["block-start", "block-end", "inline-start", "inline-end"]) if (style[`border-${s}-width`] === "0px") delete style[`border-${s}-color`];
@@ -57,6 +62,9 @@ async function capture(baseUrl, outDir) {
     if (!login.ok()) throw new Error(`login failed: ${login.status()}`);
     // Finish first-run setup so the wizard never covers the page.
     await ctx.request.post(`${baseUrl}/api/setup`, { data: { picks: [], done: true }, headers: { origin: baseUrl } });
+    const theme = process.env.PARITY_THEME ?? "dark";
+    await ctx.request.put(`${baseUrl}/api/settings`, { data: { theme }, headers: { origin: baseUrl } });
+    await ctx.addInitScript((t) => localStorage.setItem("jarvis-theme", t), theme);
     const page = await ctx.newPage();
     await page.clock.setFixedTime(new Date("2026-01-01T12:00:00Z"));
     await page.goto(`${baseUrl}/os#/tools`, { waitUntil: "load" });
@@ -82,6 +90,7 @@ async function capture(baseUrl, outDir) {
     };
     await away();
     await save("grid");
+    await hoverFocus("home", 'header a[aria-label="JARVIS home"]');
     await hoverFocus("sound", "header button[aria-pressed]");
     await hoverFocus("data", 'header a[href="#/data"]');
     await hoverFocus("talk", "header button:not([aria-pressed])");

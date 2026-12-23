@@ -152,7 +152,11 @@ export function SubHeading({ className, ...props }: ComponentProps<"h3">) {
 export function Tip({ label, side, children }: { label: ReactNode; side?: ComponentProps<typeof TooltipContent>["side"]; children: ReactNode }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      {/* Only keyboard focus opens it: closing a dialog hands focus back to its
+          trigger, and the tooltip would pop up uninvited. */}
+      <TooltipTrigger asChild onFocus={(e) => !e.currentTarget.matches(":focus-visible") && e.preventDefault()}>
+        {children}
+      </TooltipTrigger>
       <TooltipContent side={side}>{label}</TooltipContent>
     </Tooltip>
   );
@@ -188,7 +192,7 @@ export function SegmentedTabs<T extends string>({
   "aria-label"?: string;
 }) {
   return (
-    <Tabs value={active} onValueChange={(v) => onSelect(v as T)} className={cn("min-w-0", className)}>
+    <Tabs value={active} onValueChange={(v) => onSelect(v as T)} className={cn("max-w-full min-w-0", className)}>
       <TabsList aria-label={ariaLabel} className="max-w-full justify-start overflow-x-auto no-scrollbar">
         {items.map(({ id, label, icon: Icon }) => (
           <TabsTrigger key={id} value={id}>

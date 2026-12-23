@@ -239,6 +239,7 @@ export function MessageActions({
   onDelete,
   onReadAloud,
   onSelectVersion,
+  hideCopy = false,
 }: {
   message: UIMessage;
   question?: string;
@@ -248,6 +249,8 @@ export function MessageActions({
   onDelete?: () => void;
   onReadAloud?: () => void;
   onSelectVersion?: (i: number) => void;
+  /** The caller already shows its own copy button. */
+  hideCopy?: boolean;
 }) {
   const t = useT();
   const text = message.parts
@@ -271,9 +274,11 @@ export function MessageActions({
   return (
     <div className="flex flex-wrap items-center gap-0.5 text-muted-foreground">
       {onSelectVersion && <VersionSwitcher message={message} onSelect={onSelectVersion} />}
-      <IconButton label={t("action.copy")} size="icon-sm" onClick={() => void navigator.clipboard.writeText(text)}>
-        <Copy />
-      </IconButton>
+      {!hideCopy && (
+        <IconButton label={t("action.copy")} size="icon-sm" onClick={() => void navigator.clipboard.writeText(text)}>
+          <Copy />
+        </IconButton>
+      )}
       {isAssistant && onReadAloud && (
         <IconButton label={t("action.readAloud")} size="icon-sm" onClick={onReadAloud}>
           <Volume2 />

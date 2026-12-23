@@ -108,7 +108,7 @@ export function OsApp({ bootstrap }: { bootstrap: ChatBootstrap }) {
   }, [setView, voice]);
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-background antialiased">
+    <div className="fixed inset-0 overflow-hidden bg-os-bg font-os-sans text-os-bright antialiased">
       <TopChrome visible={view === "tools" && !listOpen} soundOn={soundOn} onToggleSound={toggleSound} onTalk={talk} />
 
       <main>

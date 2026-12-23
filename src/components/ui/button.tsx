@@ -40,6 +40,10 @@ const buttonVariants = cva(
           osFocus,
           "relative z-10 flex size-11 items-center justify-center rounded-full transition-colors duration-300 ease-[ease] sm:size-[54px]",
         ],
+        osLink: [
+          osFocus,
+          "transition-[background-color,border-color,color,opacity] duration-250 ease-[ease]",
+        ],
         osNav: [osFocus, "rounded-full font-medium transition-colors"],
         osText: [
           osFocus,

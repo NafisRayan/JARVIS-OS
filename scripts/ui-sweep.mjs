@@ -27,7 +27,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
     let at = "login";
     page.on("pageerror", (e) => problems.push(`${size}/${theme}/${at}: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && problems.push(`${size}/${theme}/${at}: console ${m.text().slice(0, 300)}`));
-    await ctx.addInitScript((t) => localStorage.setItem("jarvis-theme", t), theme);
+    await ctx.addInitScript((t) => { if (location.protocol.startsWith("http")) localStorage.setItem("jarvis-theme", t); }, theme);
     await page.goto(`${baseUrl}/login`);
     await page.waitForTimeout(500);
     await page.screenshot({ path: join(outDir, `${size}-${theme}-login.png`) });

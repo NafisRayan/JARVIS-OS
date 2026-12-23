@@ -106,6 +106,7 @@ export function AssistantMessage({ message: m, question, isLast, streaming, show
               </IconButton>
               <div className="ml-auto">
                 <MessageActions
+                  hideCopy
                   message={m}
                   question={question}
                   streaming={streaming}
