@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "./icons";
@@ -58,7 +60,7 @@ export function ModelMenu({
         align === "right" ? "bottom-full right-0 mb-2" : "left-0 top-full mt-2"
       }`}
     >
-      <input
+      <Input variant="bare"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search models…"
@@ -73,14 +75,14 @@ export function ModelMenu({
           <p className="px-3 py-2 text-sm text-muted">No models match “{query}”</p>
         )}
         {filtered.map((m) => (
-          <button
+          <Button variant="bare" size="none"
             key={m}
             onClick={() => onSelect(m)}
             className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
           >
             <Icon.Check className={`h-4 w-4 shrink-0 ${m === current ? "text-link" : "opacity-0"}`} />
             <span className="truncate">{m}</span>
-          </button>
+          </Button>
         ))}
       </div>
       <Link

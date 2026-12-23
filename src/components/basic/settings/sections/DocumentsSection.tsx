@@ -2,6 +2,7 @@
 
 import type { DocShape } from "./api";
 import { FilePick, useConfirm } from "@/components/chat/parity/ui";
+import { GhostBtn } from "../fields";
 
 type Props = {
   docs: DocShape[];
@@ -41,14 +42,14 @@ export function DocumentsSection({ docs, message, onUpload, onDelete }: Props) {
               <span className="truncate">{d.name}</span>
               <span className="ml-2 text-xs text-muted">{(d.size / 1024).toFixed(1)} KB</span>
             </div>
-            <button
+            <GhostBtn
               onClick={() => {
                 void confirm({ title: "Delete document?", body: d.name, confirmLabel: "Delete", danger: true }).then((ok) => ok && onDelete(d.id));
               }}
-              className="shrink-0 self-start rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover"
+              className="shrink-0 self-start"
             >
               Delete
-            </button>
+            </GhostBtn>
           </div>
         ))}
       </div>

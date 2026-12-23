@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useCallback, useState, type FormEvent } from "react";
 import { Play, Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -133,7 +134,7 @@ export function AutomationsSection({ active }: { active: boolean }) {
               {r.lastResult && <Meta>Last: {r.lastResult.slice(0, 160)}</Meta>}
               {r.lastCheckedAt && <Meta>Checked {formatDate(r.lastCheckedAt)}</Meta>}
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                <button
+                <Button variant="bare" size="none"
                   type="button"
                   role="switch"
                   aria-checked={r.enabled}
@@ -160,7 +161,7 @@ export function AutomationsSection({ active }: { active: boolean }) {
                     />
                   </span>
                   {r.enabled ? "On" : "Off"}
-                </button>
+                </Button>
                 <GhostButton disabled={busy} onClick={() => void runNow(r.id)} aria-label={`Run automation now: ${r.name}`}>
                   <Play aria-hidden className="size-3.5" /> {runningId === r.id ? "Running…" : "Run now"}
                 </GhostButton>

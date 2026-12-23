@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ChatSession } from "@/lib/chat-sessions";
@@ -31,14 +32,14 @@ export function ChatSidebar({ sessions, sidebarOpen, railCollapsed, onToggleRail
       } border-r border-border ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
     >
       <div className="flex h-14 items-center gap-1 px-3 pt-3">
-        <button
+        <Button variant="bare" size="none"
           onClick={onToggleRail}
           className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-hover lg:flex"
           data-tip={railCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-label={railCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           <Icon.Panel className="h-5 w-5" />
-        </button>
+        </Button>
         {!railCollapsed && (
           <span className="flex items-center gap-2 pl-1 text-lg font-medium text-foreground">
             <Icon.Spark className="h-6 w-6 text-accent" />
@@ -46,7 +47,7 @@ export function ChatSidebar({ sessions, sidebarOpen, railCollapsed, onToggleRail
           </span>
         )}
       </div>
-      <button
+      <Button variant="bare" size="none"
         onClick={onNewChat}
         data-tip="New chat"
         aria-label="New chat"
@@ -56,7 +57,7 @@ export function ChatSidebar({ sessions, sidebarOpen, railCollapsed, onToggleRail
       >
         <Icon.Compose className="h-5 w-5 shrink-0" />
         {!railCollapsed && "New chat"}
-      </button>
+      </Button>
       <div className={`mt-6 flex-1 overflow-y-auto px-3 ${railCollapsed ? "lg:hidden" : ""}`}>
         {sessions.length > 0 && (
           <p className="mb-2 ml-3 text-sm font-medium text-muted">Recent</p>
@@ -65,14 +66,14 @@ export function ChatSidebar({ sessions, sidebarOpen, railCollapsed, onToggleRail
           {sessions.slice(0, 8).map((s) => (
             <li key={s.title} className="text-muted">
               <SessionRow session={s} onDeleted={(x) => onDeleted?.(x)}>
-                <button
+                <Button variant="bare" size="none"
                   onClick={() => onOpenSession(s)}
                   className="mb-1 w-full truncate rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
                   data-tip={s.title}
                   aria-label={s.title}
                 >
                   {s.title}
-                </button>
+                </Button>
               </SessionRow>
             </li>
           ))}
@@ -129,7 +130,7 @@ export function ChatSidebar({ sessions, sidebarOpen, railCollapsed, onToggleRail
           <Icon.Settings className="h-5 w-5 shrink-0 text-muted" />
           {!railCollapsed && "Settings & help"}
         </Link>
-        <button
+        <Button variant="bare" size="none"
           onClick={() => {
             // Navigate regardless: a network failure during logout must still
             // return the user to the login screen.
@@ -146,7 +147,7 @@ export function ChatSidebar({ sessions, sidebarOpen, railCollapsed, onToggleRail
         >
           <Icon.Close className="h-5 w-5 shrink-0 text-muted" />
           {!railCollapsed && "Logout"}
-        </button>
+        </Button>
       </div>
     </nav>
   );

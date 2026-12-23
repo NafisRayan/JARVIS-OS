@@ -1,6 +1,6 @@
 "use client";
 
-import { btnBrand } from "../fields";
+import { BrandBtn } from "../fields";
 import type { GmailStatus } from "./api";
 
 type Props = {
@@ -23,9 +23,7 @@ export function GmailSection({ status, onConnect }: Props) {
       <h2 className="text-sm font-medium text-foreground">Gmail</h2>
       <p className="text-xs text-muted">{COPY[status]}</p>
       {status !== "connected" && status !== "unconfigured" && (
-        <button onClick={onConnect} className={btnBrand}>
-          Connect Gmail
-        </button>
+        <BrandBtn onClick={onConnect}>Connect Gmail</BrandBtn>
       )}
     </>
   );

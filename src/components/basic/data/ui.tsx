@@ -3,6 +3,8 @@
 import type { ComponentProps, ReactNode } from "react";
 import { RotateCw } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { Flash, ListState } from "@/lib/data-api";
 
 const pillBase =
@@ -11,7 +13,9 @@ const pillBase =
 /** Brand-gradient primary pill (submit / main action) — /basic skin. */
 export function PrimaryButton({ className, type = "button", ...props }: ComponentProps<"button">) {
   return (
-    <button
+    <Button
+      variant="bare"
+      size="none"
       type={type}
       {...props}
       className={cn(pillBase, "grad-brand-deep text-on-brand enabled:hover:opacity-90", className)}
@@ -22,7 +26,9 @@ export function PrimaryButton({ className, type = "button", ...props }: Componen
 /** Outline pill (secondary action). */
 export function GhostButton({ className, type = "button", ...props }: ComponentProps<"button">) {
   return (
-    <button
+    <Button
+      variant="bare"
+      size="none"
       type={type}
       {...props}
       className={cn(pillBase, "border border-border text-foreground enabled:hover:bg-surface-hover", className)}
@@ -30,7 +36,14 @@ export function GhostButton({ className, type = "button", ...props }: ComponentP
   );
 }
 
-export const ghostLinkClass = cn(pillBase, "border border-border text-foreground hover:bg-surface-hover");
+/** Outline pill rendered as a link (downloads, navigation). */
+export function GhostLink({ className, children, ...props }: ComponentProps<"a">) {
+  return (
+    <Button asChild variant="bare" size="none" className={cn(pillBase, "border border-border text-foreground hover:bg-surface-hover", className)}>
+      <a {...props}>{children}</a>
+    </Button>
+  );
+}
 
 /** Round icon-only button; `label` becomes the accessible name. */
 export function IconButton({
@@ -40,7 +53,9 @@ export function IconButton({
   ...props
 }: { label: string } & Omit<ComponentProps<"button">, "type" | "aria-label">) {
   return (
-    <button
+    <Button
+      variant="bare"
+      size="none"
       type="button"
       aria-label={label}
       data-tip={label}
@@ -51,7 +66,7 @@ export function IconButton({
       )}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -66,9 +81,9 @@ export function Notice({ children }: { children: ReactNode }) {
 
 export function Tag({ children }: { children: ReactNode }) {
   return (
-    <span className="rounded-full bg-surface-hover px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-muted">
+    <Badge variant="secondary" className="border-0 px-2.5 text-muted">
       {children}
-    </span>
+    </Badge>
   );
 }
 
@@ -96,13 +111,14 @@ export function FlashLine({ flash }: { flash: Flash }) {
     <p role="status" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs break-words text-muted">
       <span>{flash.text}</span>
       {flash.undo && (
-        <button
-          type="button"
+        <Button
+          variant="bare"
+          size="none"
           onClick={flash.undo}
           className="rounded-full border border-border px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover"
         >
           UNDO
-        </button>
+        </Button>
       )}
     </p>
   );

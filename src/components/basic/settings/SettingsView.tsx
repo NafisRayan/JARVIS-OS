@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ConfirmProvider } from "@/components/chat/parity/ui";
@@ -554,13 +555,13 @@ export default function SettingsView() {
     <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-6 md:py-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <button
+          <Button variant="bare" size="none"
             onClick={() => setDrawerOpen(true)}
             aria-label="Show settings topics"
             className="flex size-10 items-center justify-center rounded-full text-muted hover:bg-surface-hover lg:hidden"
           >
             <Menu className="size-5" />
-          </button>
+          </Button>
           <h1 className="text-heading text-foreground">Settings</h1>
         </div>
         <div className="flex items-center gap-4">

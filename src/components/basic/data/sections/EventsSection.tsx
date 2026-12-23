@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
-import { Field, TextInput } from "../../settings/fields";
+import { Field, FieldLabel, TextInput } from "../../settings/fields";
 import { deleteInit, formatDate, jsonBody, request, useAction, useSubmitGuard, useList, type CalendarEvent } from "@/lib/data-api";
 import { Description, FlashLine, IconButton, ListBody, Meta, PrimaryButton, formClass, rowClass } from "../ui";
 
@@ -81,10 +81,10 @@ export function EventsSection({ active }: { active: boolean }) {
           <TextInput value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Event title…" />
         </Field>
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-          <label className="block min-w-0 flex-1">
+          <FieldLabel className="block min-w-0 flex-1">
             <span className="mb-1 block text-xs text-muted">Starts</span>
             <TextInput type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} className="[color-scheme:dark]" />
-          </label>
+          </FieldLabel>
           <PrimaryButton type="submit" disabled={busy} className="min-h-10 sm:min-h-11">
             Add event
           </PrimaryButton>

@@ -2,7 +2,7 @@
 
 import { VOICE_OPTIONS, DEFAULT_VOICE } from "@/lib/voices";
 import type { SettingsShape } from "./api";
-import { inputCls, labelCls, Select } from "../fields";
+import { FieldInput, Select, StackLabel } from "../fields";
 
 type Props = {
   s: SettingsShape;
@@ -14,7 +14,7 @@ export function VoiceSection({ s, patch }: Props) {
   return (
     <>
       <h2 className="text-sm font-medium text-foreground">Voice</h2>
-      <label className={labelCls}>
+      <StackLabel>
         TTS voice (Kokoro neural voices, free)
         <Select value={VOICE_OPTIONS.some((v) => v.value === s.ttsVoice) ? s.ttsVoice : DEFAULT_VOICE} onChange={(e) => patch({ ttsVoice: e.target.value })}>
           {VOICE_OPTIONS.map((v) => (
@@ -23,12 +23,12 @@ export function VoiceSection({ s, patch }: Props) {
             </option>
           ))}
         </Select>
-      </label>
-      <label className={labelCls}>
+      </StackLabel>
+      <StackLabel>
         Speech-to-text API key (Groq — free at console.groq.com; enables instant
         voice transcription in browsers where native speech is blocked)
-        <input type="password" value={s.sttApiKey} onChange={(e) => patch({ sttApiKey: e.target.value })} placeholder={s.sttApiKeySet ? "•••••••• saved — type to replace" : "gsk_..."} autoComplete="off" className={inputCls} />
-      </label>
+        <FieldInput type="password" value={s.sttApiKey} onChange={(e) => patch({ sttApiKey: e.target.value })} placeholder={s.sttApiKeySet ? "•••••••• saved — type to replace" : "gsk_..."} autoComplete="off" />
+      </StackLabel>
     </>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import type { SkillShape } from "./api";
-import { btnGhost } from "../fields";
+import { Check, GhostBtn, InlineInput } from "../fields";
 import { useConfirm } from "@/components/chat/parity/ui";
 
 type Props = {
@@ -34,27 +34,23 @@ export function SkillsSection(p: Props) {
               {skill.description && <div className="truncate text-xs text-muted">{skill.description}</div>}
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <label className="flex items-center gap-1 text-xs text-foreground">
-                <input type="checkbox" checked={!p.disabledSkills.includes(skill.name)} onChange={() => p.onToggleDisabled(skill.name)} />
-                on
-              </label>
-              <button
+              <Check label="on" className="gap-1 text-xs" checked={!p.disabledSkills.includes(skill.name)} onChange={() => p.onToggleDisabled(skill.name)} />
+              <GhostBtn
                 onClick={() => {
                   void confirm({ title: "Remove skill?", body: skill.name, confirmLabel: "Remove", danger: true }).then((ok) => ok && p.onDelete(skill.name));
                 }}
-                className={btnGhost}
               >
                 Remove
-              </button>
+              </GhostBtn>
             </div>
           </div>
         ))}
       </div>
       <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row">
-        <input value={p.repo} onChange={(e) => p.onRepoChange(e.target.value)} placeholder="owner/repo (SKILL.md at repo root)" className="w-full min-w-0 flex-1 rounded-xl border border-border bg-input px-3 py-2 text-base outline-none focus:border-foreground md:text-sm" />
-        <button onClick={p.onInstall} className="shrink-0 self-start rounded-full border border-border px-3 py-2 text-xs hover:bg-surface-hover sm:py-1.5">
+        <InlineInput value={p.repo} onChange={(e) => p.onRepoChange(e.target.value)} placeholder="owner/repo (SKILL.md at repo root)" />
+        <GhostBtn onClick={p.onInstall} className="shrink-0 self-start py-2 sm:py-1.5">
           Install
-        </button>
+        </GhostBtn>
       </div>
       {p.message && <p className="text-xs text-muted">{p.message}</p>}
     </>

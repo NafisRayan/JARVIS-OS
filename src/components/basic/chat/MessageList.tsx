@@ -1,5 +1,8 @@
 "use client";
 
+import { ChatIconButton } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import type { RefObject } from "react";
 import type { UIMessage } from "ai";
 import ReactMarkdown from "react-markdown";
@@ -73,7 +76,7 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
           <div key={m.id} className="flex flex-col items-end gap-1.5">
             {editingMsg?.id === m.id ? (
               <div className="w-full max-w-[85%] rounded-[20px] bg-surface-hover px-4 py-3">
-                <textarea
+                <Textarea variant="bare"
                   autoFocus
                   value={editingMsg.text}
                   onChange={(e) => setEditing({ id: m.id, text: e.target.value })}
@@ -81,19 +84,19 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
                   className="w-full resize-none bg-transparent text-base leading-6 outline-none"
                 />
                 <div className="mt-2 flex justify-end gap-2">
-                  <button
+                  <Button variant="bare" size="none"
                     onClick={() => setEditing(null)}
                     className="rounded-full border border-border px-4 py-1.5 text-xs font-medium text-muted hover:bg-surface"
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="bare" size="none"
                     onClick={() => saveEdit(m.id, editingMsg.text)}
                     disabled={!editingMsg.text.trim()}
                     className="rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-on-brand hover:bg-accent-hover disabled:opacity-40"
                   >
                     Send
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -118,25 +121,23 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
                   </div>
                 )}
                 <div className={`flex items-center gap-1 ${showUserActions ? "" : "invisible"}`}>
-                  <button
+                  <ChatIconButton size={7}
                     onClick={() => copy(m.id, text)}
                     // Nothing to copy on an image-only message; keep the
                     // button in-flow (like the actions row) but untinted.
-                    className={`flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface-hover ${text.trim() ? "" : "invisible"}`}
-                    data-tip="Copy message"
-                    aria-label="Copy message"
+                    className={`text-muted ${text.trim() ? "" : "invisible"}`}
+                    label="Copy message"
                   >
                     {copiedIdx === m.id ? <Icon.Check className="h-3.5 w-3.5" /> : <Icon.Copy className="h-3.5 w-3.5" />}
-                  </button>
-                  <button
+                  </ChatIconButton>
+                  <ChatIconButton size={7}
                     onClick={() => setEditing({ id: m.id, text })}
                     disabled={streaming}
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface-hover disabled:opacity-40"
-                    data-tip="Edit message"
-                    aria-label="Edit message"
+                    className="text-muted disabled:opacity-40"
+                    label="Edit message"
                   >
                     <Icon.Edit className="h-3.5 w-3.5" />
-                  </button>
+                  </ChatIconButton>
                 </div>
               </>
             )}
@@ -207,47 +208,42 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
                 )}
                 {text && !(isLastAssistant && streaming) && (
                   <div className="mt-3 flex items-center gap-1 border-t border-border pt-3">
-                    <button
+                    <ChatIconButton size={8}
                       onClick={() => copy(m.id, text)}
-                      className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
-                      data-tip="Copy message"
-                      aria-label="Copy message"
+                      className="text-muted"
+                      label="Copy message"
                     >
                       {copiedIdx === m.id ? <Icon.Check className="h-4 w-4" /> : <Icon.Copy className="h-4 w-4" />}
-                    </button>
-                    <button
+                    </ChatIconButton>
+                    <ChatIconButton size={8}
                       onClick={() => readAloud(m.id, text)}
-                      className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${speakingIdx === m.id ? "text-foreground" : "text-muted"}`}
-                      data-tip={speakingIdx === m.id ? "Stop reading" : "Read aloud"}
-                      aria-label={speakingIdx === m.id ? "Stop reading" : "Read aloud"}
+                      className={`${speakingIdx === m.id ? "text-foreground" : "text-muted"}`}
+                      label={speakingIdx === m.id ? "Stop reading" : "Read aloud"}
                     >
                       <Icon.Volume className="h-4 w-4" muted={speakingIdx === m.id} />
-                    </button>
-                    <button
+                    </ChatIconButton>
+                    <ChatIconButton size={8}
                       onClick={() => rate(m.id, "up")}
-                      className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[m.id] === "up" ? "text-foreground" : "text-muted"}`}
-                      data-tip="Good response"
-                      aria-label="Good response"
+                      className={`${ratings[m.id] === "up" ? "text-foreground" : "text-muted"}`}
+                      label="Good response"
                     >
                       <Icon.ThumbUp className="h-4 w-4" filled={ratings[m.id] === "up"} />
-                    </button>
-                    <button
+                    </ChatIconButton>
+                    <ChatIconButton size={8}
                       onClick={() => rate(m.id, "down")}
-                      className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover ${ratings[m.id] === "down" ? "text-foreground" : "text-muted"}`}
-                      data-tip="Bad response"
-                      aria-label="Bad response"
+                      className={`${ratings[m.id] === "down" ? "text-foreground" : "text-muted"}`}
+                      label="Bad response"
                     >
                       <Icon.ThumbDown className="h-4 w-4" filled={ratings[m.id] === "down"} />
-                    </button>
-                    <button
+                    </ChatIconButton>
+                    <ChatIconButton size={8}
                       onClick={() => regenerate(m.id)}
                       disabled={streaming}
-                      className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover disabled:opacity-40"
-                      data-tip="Regenerate"
-                      aria-label="Regenerate"
+                      className="text-muted disabled:opacity-40"
+                      label="Regenerate"
                     >
                       <Icon.Refresh className="h-4 w-4" />
-                    </button>
+                    </ChatIconButton>
                     <span className="ml-auto text-muted">
                       <MessageActions
                         message={m}
@@ -277,13 +273,13 @@ export function MessageList({ messages, streaming, toolSteps, followups, onFollo
       {followups.length > 0 && !streaming && (
         <div className="flex flex-wrap gap-2 pt-2">
           {followups.map((f) => (
-            <button
+            <Button variant="bare" size="none"
               key={f}
               onClick={() => onFollowupPick(f)}
               className="rounded-full border border-border px-4 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
             >
               {f}
-            </button>
+            </Button>
           ))}
         </div>
       )}

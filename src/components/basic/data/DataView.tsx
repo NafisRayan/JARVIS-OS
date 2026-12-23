@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import Link from "next/link";
 import { Menu } from "lucide-react";
@@ -57,13 +58,13 @@ export function DataView() {
     <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-6 md:py-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <button
+          <Button variant="bare" size="none"
             onClick={() => setDrawerOpen(true)}
             aria-label="Show data topics"
             className="flex size-10 items-center justify-center rounded-full text-muted hover:bg-surface-hover lg:hidden"
           >
             <Menu className="size-5" />
-          </button>
+          </Button>
           <h1 className="text-heading text-foreground">My data</h1>
         </div>
         <div className="flex items-center gap-4">

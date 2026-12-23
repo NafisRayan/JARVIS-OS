@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { btnGhost } from "../fields";
+import { FilePick } from "@/components/chat/parity/ui";
+import { btnGhost, GhostBtn } from "../fields";
 
 type RestoreResult = { restored?: Record<string, number> } | { error?: string } | null;
 
@@ -18,18 +19,17 @@ export function BackupSection() {
         replaces the current data — secrets (API keys, tokens) are never included.
       </p>
       <div className="flex flex-wrap gap-2">
-        <a href="/api/backup" download className={btnGhost}>
-          Download backup
-        </a>
-        <label className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover">
-          Restore from file…
-          <input
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
+        <GhostBtn asChild>
+          <a href="/api/backup" download>
+            Download backup
+          </a>
+        </GhostBtn>
+        <FilePick
+          label="Restore from file…"
+          accept=".json,application/json"
+          className={btnGhost}
+          onFiles={(files) => {
+              const file = files[0];
               if (!file) return;
               void (async () => {
                 setMessage("Restoring…");
@@ -57,8 +57,7 @@ export function BackupSection() {
                 }
               })();
             }}
-          />
-        </label>
+        />
       </div>
       {message && <p className="text-xs text-muted">{message}</p>}
     </>

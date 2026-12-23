@@ -5,7 +5,7 @@ import { Download, Search } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { TextInput } from "../../settings/fields";
 import { formatDate, request, type Flash, type HistoryHit } from "@/lib/data-api";
-import { Description, FlashLine, PrimaryButton, Tag, ghostLinkClass, listClass, rowClass } from "../ui";
+import { Description, FlashLine, PrimaryButton, Tag, GhostLink, listClass, rowClass } from "../ui";
 
 /** Search past conversations and export the full history. */
 export function HistorySection() {
@@ -54,12 +54,12 @@ export function HistorySection() {
       </form>
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <a href="/api/history/export?format=md" download className={ghostLinkClass}>
+        <GhostLink href="/api/history/export?format=md" download>
           <Download aria-hidden className="size-3.5" /> Export .md
-        </a>
-        <a href="/api/history/export?format=json" download className={ghostLinkClass}>
+        </GhostLink>
+        <GhostLink href="/api/history/export?format=json" download>
           <Download aria-hidden className="size-3.5" /> Export .json
-        </a>
+        </GhostLink>
       </div>
 
       <FlashLine flash={flash} />

@@ -2,7 +2,8 @@
 
 import { PROVIDER_KINDS, PROVIDER_PRESETS, type ProviderKind } from "@/lib/provider-presets";
 import { useProviderEditor, useProviders } from "@/components/chat/useProviders";
-import { Check, Field, List, Pill, Select, Status, TextInput } from "../fields";
+import { Check, Field, FieldLabel, List, Pill, Select, Status, TextInput } from "../fields";
+import { Input } from "@/components/ui/input";
 
 /** Provider profiles (os ProvidersSection parity): list with an active radio,
  * add/edit form; the kind preset fills the base URL. */
@@ -28,8 +29,9 @@ export function ProvidersSection() {
         <List className="mt-0">
           {api.providers.map((p) => (
             <li key={p.id} className="flex items-center gap-3 border-b border-border px-3 py-2.5 last:border-b-0">
-              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                <input
+              <FieldLabel className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                <Input
+                  variant="bare"
                   type="radio"
                   name="activeProvider"
                   checked={p.id === api.activeId}
@@ -44,7 +46,7 @@ export function ProvidersSection() {
                     {p.toolCapable ? " · tools" : ""}
                   </span>
                 </span>
-              </label>
+              </FieldLabel>
               <Pill onClick={() => ed.startEdit(p)} aria-label={`Edit ${p.name}`}>
                 Edit
               </Pill>

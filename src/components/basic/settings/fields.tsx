@@ -1,6 +1,12 @@
-import type { ComponentProps, ComponentType, ReactNode } from "react";
+import type { ChangeEvent, ComponentProps, ComponentType, ReactNode } from "react";
 import { useEffect } from "react";
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
+import { Card as UiCard } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { SelectMenu } from "@/components/chat/parity/ui";
 import type { Dot } from "./sections/api";
 
@@ -12,6 +18,46 @@ export const inputCls =
 export const labelCls = "block text-xs text-muted";
 export const btnGhost = "rounded-full border border-border px-3 py-1.5 text-xs hover:bg-surface-hover";
 export const btnBrand = "rounded-full grad-brand-deep px-4 py-2 text-xs font-medium text-on-brand hover:opacity-90";
+/** Inline text field in a flex row (name / cron / repo inputs). */
+export const inlineInputCls =
+  "w-full min-w-0 flex-1 rounded-xl border border-border bg-input px-3 py-2 text-base outline-none focus:border-foreground md:text-sm";
+const areaCls = "w-full rounded-xl border border-border bg-input px-3 py-2 text-base outline-none focus:border-foreground md:text-sm";
+
+/** Plain label: the shared Label primitive minus its stock weight / select
+ * behavior, so the skin's own text classes decide how it looks. */
+export function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
+  return <Label {...props} className={cn("font-normal text-[length:inherit] leading-[inherit] select-auto", className)} />;
+}
+
+/** Stacked settings label (caption + control) — the labelCls look. */
+export function StackLabel({ className, ...props }: ComponentProps<typeof Label>) {
+  return <FieldLabel {...props} className={cn(labelCls, className)} />;
+}
+
+/** Settings text field with the standard label-stacked look (inputCls). */
+export function FieldInput({ className, ...props }: ComponentProps<typeof Input>) {
+  return <Input variant="bare" {...props} className={cn(inputCls, className)} />;
+}
+
+/** Text field that shares a row with other controls (flex-1). */
+export function InlineInput({ className, ...props }: ComponentProps<typeof Input>) {
+  return <Input variant="bare" {...props} className={cn(inlineInputCls, className)} />;
+}
+
+/** Multi-line counterpart of InlineInput. */
+export function FieldArea({ className, ...props }: ComponentProps<typeof Textarea>) {
+  return <Textarea variant="bare" {...props} className={cn(areaCls, className)} />;
+}
+
+/** Small outline pill button (btnGhost look). */
+export function GhostBtn({ className, ...props }: ComponentProps<typeof Button>) {
+  return <Button variant="bare" size="none" {...props} className={cn(btnGhost, className)} />;
+}
+
+/** Small brand-gradient pill button (btnBrand look). */
+export function BrandBtn({ className, ...props }: ComponentProps<typeof Button>) {
+  return <Button variant="bare" size="none" {...props} className={cn(btnBrand, className)} />;
+}
 
 /** Topic status dot: green = healthy, red = needs attention, null = neutral. */
 export function StatusDot({ dot }: { dot: Dot }) {
@@ -43,8 +89,10 @@ export function TopicList<T extends { id: string; label: string; sub: string; do
   return (
     <>
       {topics.map((t) => (
-        <button
+        <Button
           key={t.id}
+          variant="bare"
+          size="none"
           onClick={() => onPick(t.id)}
           aria-current={active === t.id ? "true" : undefined}
           className={cn(
@@ -60,7 +108,7 @@ export function TopicList<T extends { id: string; label: string; sub: string; do
           <span aria-hidden className="text-xs text-muted">
             ▸
           </span>
-        </button>
+        </Button>
       ))}
     </>
   );
@@ -114,7 +162,7 @@ export function TopicsDrawer<T extends { id: string; label: string; sub: string;
 
 /** Card wrapper matching os/settings Card's role, in /basic skin. */
 export function Pane({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("max-w-2xl space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-6", className)}>{children}</div>;
+  return <UiCard className={cn("block max-w-2xl space-y-4 rounded-2xl border border-border bg-surface p-4 text-inherit sm:p-6", className)}>{children}</UiCard>;
 }
 
 /* ---- Field primitives mirroring os/settings/fields.tsx exports 1:1, in the
@@ -126,24 +174,24 @@ const control =
 /** Titled card used by the data view (settings uses Pane). */
 export function Card({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-6", className)}>
+    <UiCard className={cn("block min-w-0 rounded-2xl border border-border bg-surface p-4 text-inherit sm:p-6", className)}>
       <h2 className="mb-5 text-lg font-semibold text-foreground">{title}</h2>
       {children}
-    </section>
+    </UiCard>
   );
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+export function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <label className="mt-4 block first-of-type:mt-0">
+    <FieldLabel className={cn("mt-4 block first-of-type:mt-0", className)}>
       <span className="mb-1 block text-xs text-muted">{label}</span>
       {children}
-    </label>
+    </FieldLabel>
   );
 }
 
 export function TextInput({ className, ...props }: ComponentProps<"input">) {
-  return <input autoComplete="off" {...props} className={cn(control, className)} />;
+  return <Input variant="bare" autoComplete="off" {...props} className={cn(control, className)} />;
 }
 
 /** Custom listbox select (shared SelectMenu core) — keeps the native event
@@ -164,26 +212,48 @@ export function Select({ className, children, ...props }: ComponentProps<"select
   );
 }
 
-export function Check({ label, ...props }: { label: string } & Omit<ComponentProps<"input">, "type">) {
+/** Checkbox primitive behind the native input API (onChange reads
+ * e.target.checked), so kit consumers stay shared with the /os skin. */
+export function Check({
+  label,
+  className,
+  checked,
+  defaultChecked,
+  disabled,
+  id,
+  name,
+  required,
+  onChange,
+  "aria-label": ariaLabel,
+}: { label: string } & Omit<ComponentProps<"input">, "type">) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
-      <input type="checkbox" {...props} className="size-4 accent-accent-deep" />
+    <FieldLabel className={cn("flex cursor-pointer items-center gap-2 text-sm text-foreground", className)}>
+      <Checkbox
+        id={id}
+        name={name}
+        required={required}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        checked={checked}
+        defaultChecked={defaultChecked}
+        onCheckedChange={(v) => onChange?.({ target: { checked: v === true } } as unknown as ChangeEvent<HTMLInputElement>)}
+      />
       {label}
-    </label>
+    </FieldLabel>
   );
 }
 
-export function Radio({ label, ...props }: { label: string } & Omit<ComponentProps<"input">, "type">) {
+export function Radio({ label, className, ...props }: { label: string } & Omit<ComponentProps<"input">, "type">) {
   return (
-    <label className="flex cursor-pointer items-start gap-2 text-sm text-foreground">
-      <input type="radio" {...props} className="mt-0.5 size-4 shrink-0 accent-accent-deep" />
+    <FieldLabel className={cn("flex cursor-pointer items-start gap-2 text-sm text-foreground", className)}>
+      <Input variant="bare" type="radio" {...props} className="mt-0.5 size-4 shrink-0 accent-accent-deep" />
       {label}
-    </label>
+    </FieldLabel>
   );
 }
 
 export function TextArea({ className, ...props }: ComponentProps<"textarea">) {
-  return <textarea autoComplete="off" {...props} className={cn(control, "resize-y", className)} />;
+  return <Textarea variant="bare" autoComplete="off" {...props} className={cn(control, "resize-y", className)} />;
 }
 
 /** Small explanatory copy under a card title. */
@@ -212,7 +282,9 @@ export function Pill({
   ...props
 }: { variant?: "primary" | "secondary" } & ComponentProps<"button">) {
   return (
-    <button
+    <Button
+      variant="bare"
+      size="none"
       type={type}
       {...props}
       className={cn(
@@ -229,7 +301,9 @@ export function Pill({
 /** Icon-only round button; `label` becomes the aria-label. */
 export function IconPill({ label, className, type = "button", ...props }: { label: string } & ComponentProps<"button">) {
   return (
-    <button
+    <Button
+      variant="bare"
+      size="none"
       type={type}
       aria-label={label}
       data-tip={label}
@@ -273,8 +347,10 @@ export function SegmentedTabs<T extends string>({
       {items.map(({ id, label, icon: Icon }) => {
         const isActive = id === active;
         return (
-          <button
+          <Button
             key={id}
+            variant="bare"
+            size="none"
             type="button"
             role="tab"
             aria-selected={isActive}
@@ -286,7 +362,7 @@ export function SegmentedTabs<T extends string>({
           >
             {Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
             {label}
-          </button>
+          </Button>
         );
       })}
     </div>

@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { TextInput } from "../../settings/fields";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FieldLabel, TextInput } from "../../settings/fields";
 import { deleteInit, jsonBody, request, useAction, useSubmitGuard, useList, type Todo } from "@/lib/data-api";
 import { FlashLine, IconButton, ListBody, PrimaryButton, formClass, rowClass } from "../ui";
 
@@ -44,12 +45,11 @@ export function TodosSection({ active }: { active: boolean }) {
         {(todos) =>
           todos.map((t) => (
             <li key={t.id} className={rowClass}>
-              <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
+              <FieldLabel className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-3">
+                <Checkbox
                   checked={t.done}
                   disabled={busy}
-                  onChange={() =>
+                  onCheckedChange={() =>
                     void run(
                       request("/api/data/todos", jsonBody("PATCH", { id: t.id, done: !t.done })),
                       "To-do updated",
@@ -57,10 +57,9 @@ export function TodosSection({ active }: { active: boolean }) {
                       true,
                     )
                   }
-                  className="size-4 shrink-0 accent-accent-deep"
                 />
                 <span className={cn("min-w-0 text-sm break-words", t.done && "text-muted line-through")}>{t.text}</span>
-              </label>
+              </FieldLabel>
               <IconButton
                 label={`Delete to-do: ${t.text}`}
                 disabled={busy}

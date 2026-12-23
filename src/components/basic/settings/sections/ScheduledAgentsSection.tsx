@@ -1,7 +1,7 @@
 "use client";
 
 import type { ScheduledTaskShape } from "./api";
-import { btnBrand, btnGhost, labelCls, Select } from "../fields";
+import { BrandBtn, Check, FieldArea, FieldInput, GhostBtn, InlineInput, Select, StackLabel } from "../fields";
 
 type Props = {
   tasks: ScheduledTaskShape[];
@@ -51,36 +51,25 @@ export function ScheduledAgentsSection(p: Props) {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <label className="flex items-center gap-1 text-xs text-foreground">
-                  <input type="checkbox" checked={t.enabled} onChange={() => p.onToggleTask(t)} />
-                  on
-                </label>
+                <Check label="on" className="gap-1 text-xs" checked={t.enabled} onChange={() => p.onToggleTask(t)} />
                 {t.hasAudio && (
-                  <button onClick={() => p.onPlayAudio(t)} className={btnGhost}>
-                    ▶ Audio
-                  </button>
+                  <GhostBtn onClick={() => p.onPlayAudio(t)}>▶ Audio</GhostBtn>
                 )}
-                <button onClick={() => p.onRunNow(t)} className={btnGhost}>
-                  Run now
-                </button>
-                <button onClick={() => p.onToggleEdit(t)} className={btnGhost}>
-                  {p.editingId === t.id ? "Close" : "Edit"}
-                </button>
+                <GhostBtn onClick={() => p.onRunNow(t)}>Run now</GhostBtn>
+                <GhostBtn onClick={() => p.onToggleEdit(t)}>{p.editingId === t.id ? "Close" : "Edit"}</GhostBtn>
               </div>
             </div>
             {p.editingId === t.id && (
               <div className="space-y-2 border-t border-border pt-2">
-                <label className={labelCls}>
+                <StackLabel>
                   Cron (5 fields, UTC)
-                  <input value={p.editCron} onChange={(e) => p.onSetEditCron(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-input px-3 py-2 font-mono text-base outline-none focus:border-foreground md:text-sm" />
-                </label>
-                <label className={labelCls}>
+                  <FieldInput value={p.editCron} onChange={(e) => p.onSetEditCron(e.target.value)} className="font-mono" />
+                </StackLabel>
+                <StackLabel>
                   Extra instructions
-                  <textarea value={p.editPrompt} onChange={(e) => p.onSetEditPrompt(e.target.value)} rows={2} className="w-full rounded-xl border border-border bg-input px-3 py-2 text-base outline-none focus:border-foreground md:text-sm" />
-                </label>
-                <button onClick={() => p.onSaveEdit(t)} className={btnBrand}>
-                  Save changes
-                </button>
+                  <FieldArea value={p.editPrompt} onChange={(e) => p.onSetEditPrompt(e.target.value)} rows={2} />
+                </StackLabel>
+                <BrandBtn onClick={() => p.onSaveEdit(t)}>Save changes</BrandBtn>
               </div>
             )}
           </div>
@@ -89,17 +78,15 @@ export function ScheduledAgentsSection(p: Props) {
       <div className="space-y-2 border-t border-border pt-4">
         <div className="text-xs font-medium text-muted">New agent</div>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <input value={p.newName} onChange={(e) => p.onSetNewName(e.target.value)} placeholder="Name (e.g. Evening digest)" className="w-full min-w-0 flex-1 rounded-xl border border-border bg-input px-3 py-2 text-base outline-none focus:border-foreground md:text-sm" />
+          <InlineInput value={p.newName} onChange={(e) => p.onSetNewName(e.target.value)} placeholder="Name (e.g. Evening digest)" />
           <Select value={p.newKind} onChange={(e) => p.onSetNewKind(e.target.value === "monitor" ? "monitor" : "digest")} className="w-auto min-w-[7rem]">
             <option value="digest">digest</option>
             <option value="monitor">monitor</option>
           </Select>
-          <input value={p.newCron} onChange={(e) => p.onSetNewCron(e.target.value)} placeholder="0 13 * * *" className="w-full min-w-0 flex-1 rounded-xl border border-border bg-input px-3 py-2 font-mono text-base outline-none focus:border-foreground sm:w-36 md:text-sm" />
+          <InlineInput value={p.newCron} onChange={(e) => p.onSetNewCron(e.target.value)} placeholder="0 13 * * *" className="font-mono sm:w-36" />
         </div>
-        <textarea value={p.newPrompt} onChange={(e) => p.onSetNewPrompt(e.target.value)} rows={2} placeholder="Extra instructions (optional)" className="w-full rounded-xl border border-border bg-input px-3 py-2 text-base outline-none focus:border-foreground md:text-sm" />
-        <button onClick={p.onCreate} className={btnGhost}>
-          Create agent
-        </button>
+        <FieldArea value={p.newPrompt} onChange={(e) => p.onSetNewPrompt(e.target.value)} rows={2} placeholder="Extra instructions (optional)" />
+        <GhostBtn onClick={p.onCreate}>Create agent</GhostBtn>
       </div>
       {p.message && <p className="text-xs text-muted">{p.message}</p>}
     </>

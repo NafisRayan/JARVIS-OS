@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { Field, TextInput } from "../../settings/fields";
+import { Field, FieldLabel, TextInput } from "../../settings/fields";
 import { deleteInit, formatDate, jsonBody, request, useAction, useSubmitGuard, useList, type Reminder } from "@/lib/data-api";
 import { Description, FlashLine, IconButton, ListBody, Meta, PrimaryButton, formClass, rowClass } from "../ui";
 
@@ -87,10 +87,10 @@ export function RemindersSection({ active }: { active: boolean }) {
           <TextInput value={text} onChange={(e) => setText(e.target.value)} placeholder="Call the dentist…" />
         </Field>
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-          <label className="block min-w-0 flex-1">
+          <FieldLabel className="block min-w-0 flex-1">
             <span className="mb-1 block text-xs text-muted">When</span>
             <TextInput type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} className="[color-scheme:dark]" />
-          </label>
+          </FieldLabel>
           <PrimaryButton type="submit" disabled={busy} className="min-h-10 sm:min-h-11">
             Set reminder
           </PrimaryButton>

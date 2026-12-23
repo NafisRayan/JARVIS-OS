@@ -1,6 +1,6 @@
 "use client";
 
-import { btnBrand, btnGhost } from "../fields";
+import { BrandBtn, GhostBtn } from "../fields";
 
 type Props = {
   message: string;
@@ -18,12 +18,8 @@ export function NotificationsSection({ message, onEnable, onTest }: Props) {
         Requires the installed app or a service worker (production build).
       </p>
       <div className="flex flex-wrap gap-2">
-        <button onClick={onEnable} className={btnBrand}>
-          Enable on this device
-        </button>
-        <button onClick={onTest} className={btnGhost}>
-          Send test
-        </button>
+        <BrandBtn onClick={onEnable}>Enable on this device</BrandBtn>
+        <GhostBtn onClick={onTest}>Send test</GhostBtn>
       </div>
       {message && <p className="text-xs text-muted">{message}</p>}
     </>
