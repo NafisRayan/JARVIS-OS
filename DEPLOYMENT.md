@@ -20,6 +20,7 @@ DATABASE_URL=<neon pooled url> npx drizzle-kit push
 | Variable | Required | Why |
 |---|---|---|
 | `JARVIS_PASSPHRASE` | yes (existing) | login |
+| `CRON_SECRET` | **yes for cron** | Auth for `/api/cron` (Vercel Cron sends it as `Authorization: Bearer`; GitHub cron sends it as `x-jarvis-key` from the `JARVIS_CRON_KEY` secret). The login passphrase is no longer accepted there; without this, cron returns 401. |
 | `JARVIS_SECRET_KEY` | **strongly recommended** | AES-256-GCM key for API keys stored at rest (provider keys, search key, STT key, MCP headers/OAuth tokens). Without it, encryption falls back to a key derived from the passphrase, so **changing the passphrase makes stored keys unreadable**. Pick a long random string and never change it. |
 | `TOOL_APPROVAL_SECRET` | recommended | HMAC secret binding chat approvals (send email, calendar, tasks, films, MCP write tools) to this server. Falls back to a value derived from the passphrase. |
 | `APP_URL` | yes for pairing/passkeys/MCP OAuth | Public origin, no trailing slash. Used for the QR pairing link, the WebAuthn RP ID/origin and the MCP OAuth redirect (`/api/mcp/oauth/callback`). |

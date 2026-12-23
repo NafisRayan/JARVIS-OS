@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { providers } from "@/db/schema";
 import { getSettings, updateSettings, type Settings } from "@/lib/settings";
-import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { encryptSecret, safeDecryptSecret } from "@/lib/crypto";
 import { PROVIDER_KINDS, PROVIDER_PRESETS, type ProviderKind } from "@/lib/provider-presets";
 
 export { PROVIDER_KINDS, PROVIDER_PRESETS, type ProviderKind };
@@ -55,21 +55,13 @@ export type ProviderInputShape = z.infer<typeof ProviderInput>;
 
 type Row = typeof providers.$inferSelect;
 
-function safeDecrypt(v: string): string {
-  try {
-    return decryptSecret(v);
-  } catch {
-    return "";
-  }
-}
-
 function fromRow(r: Row): Provider {
   return {
     id: r.id,
     name: r.name,
     kind: (PROVIDER_KINDS as readonly string[]).includes(r.kind) ? (r.kind as ProviderKind) : "other",
     baseUrl: r.baseUrl,
-    apiKey: safeDecrypt(r.apiKey),
+    apiKey: safeDecryptSecret(r.apiKey),
     model: r.model,
     embeddingsModel: r.embeddingsModel,
     imageModel: r.imageModel,

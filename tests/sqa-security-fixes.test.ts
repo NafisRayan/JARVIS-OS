@@ -166,14 +166,14 @@ describe("SQA security & reliability regressions", () => {
   });
 
   it("passphrase() fails closed in production when JARVIS_PASSPHRASE is unset", async () => {
-    const { passphrase, isValidSession, expectedSessionToken } = await import("@/lib/auth");
+    const { passphrase, isValidSession, issueSessionToken } = await import("@/lib/auth");
     const origEnv = process.env.NODE_ENV;
     const origPass = process.env.JARVIS_PASSPHRASE;
     try {
       delete process.env.JARVIS_PASSPHRASE;
       (process.env as Record<string, string | undefined>).NODE_ENV = "production";
       expect(passphrase()).toBe("");
-      expect(await expectedSessionToken()).toBe("");
+      expect(await issueSessionToken()).toBe("");
       expect(await isValidSession("anything")).toBe(false);
     } finally {
       (process.env as Record<string, string | undefined>).NODE_ENV = origEnv;

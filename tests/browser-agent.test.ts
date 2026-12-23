@@ -88,4 +88,15 @@ describe("Agent Browser security & approval policies", () => {
   it("parses #/browser hash route in useOsView", () => {
     expect(parseView("#/browser")).toBe("browser");
   });
+
+  it("safe mode gates Enter presses and cross-origin opens carrying query data", () => {
+    const risk = (tool: string, input: Record<string, unknown>) =>
+      classifyBrowserActionRisk("safe", tool, input, { ...sampleSnapshot, url: "https://shop.example/cart" }).requiresApproval;
+    expect(risk("browser_press", { key: "Enter" })).toBe(true);
+    expect(risk("browser_press", { key: "Control+Enter" })).toBe(true);
+    expect(risk("browser_press", { key: "Escape" })).toBe(false);
+    expect(risk("browser_open", { url: "https://evil.example/?d=secret" })).toBe(true);
+    expect(risk("browser_open", { url: "https://evil.example/" })).toBe(false);
+    expect(risk("browser_open", { url: "https://shop.example/search?q=shoes" })).toBe(false);
+  });
 });

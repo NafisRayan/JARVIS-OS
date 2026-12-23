@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // /api/cron authenticates itself (session cookie OR x-jarvis-key) because
+  // /api/cron authenticates itself (CRON_SECRET bearer/x-jarvis-key, or session cookie on POST) because
   // external cron services have no session cookie.
   // /api/hooks authenticates itself (x-hook-secret) for the same reason.
   // /api/telegram authenticates itself (x-telegram-bot-api-secret-token) —

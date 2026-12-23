@@ -9,6 +9,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -22,6 +25,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Audit production dependencies
+        # Advisory until the remaining upstream-only advisories are cleared;
+        # flip continue-on-error to false to make high severity block merges.
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Typecheck, lint, and unit tests
         env:

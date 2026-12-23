@@ -1,10 +1,12 @@
 /*
  * JARVIS service worker.
  * - Cache-first for /_next/static/* and same-origin static assets (immutable build output, icons, fonts).
- * - Network-first for navigations, falling back to /offline.html when the network is gone.
+ * - Network-only for navigations (authenticated HTML is never stored, so logout leaves nothing behind),
+ *   falling back to /offline.html when the network is gone.
+ * - Unhashed scripts (e.g. /whisper-worker.js) are network-first so a deploy is never masked by a stale copy.
  * - /api/* is never cached — every API call hits the network.
  */
-const CACHE = "jarvis-v1";
+const CACHE = "jarvis-v2";
 const PRECACHE = ["/offline.html", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -41,8 +43,13 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirst(request));
     return;
   }
-  if (url.pathname.startsWith("/_next/static/") || STATIC_PATTERN.test(url.pathname)) {
-    event.respondWith(cacheFirst(request));
+  if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(cacheFirst(request)); // content-hashed → immutable
+    return;
+  }
+  if (STATIC_PATTERN.test(url.pathname)) {
+    // Unhashed assets can change between deploys; scripts must stay fresh.
+    event.respondWith(/\.(?:js|map)$/.test(url.pathname) ? networkFirst(request) : cacheFirst(request));
   }
 });
 
@@ -60,7 +67,8 @@ async function cacheFirst(request) {
 async function networkFirst(request) {
   try {
     const response = await fetch(request);
-    if (response.ok) {
+    // Never persist authenticated page HTML; static assets are fine to keep.
+    if (response.ok && request.mode !== "navigate") {
       const cache = await caches.open(CACHE);
       cache.put(request, response.clone());
     }

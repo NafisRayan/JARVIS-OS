@@ -53,3 +53,4 @@ parity-*.png
 /.tmp/
 /.coding-workspaces/
 qa-audit/
+.claude/

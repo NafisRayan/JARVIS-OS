@@ -76,7 +76,33 @@ export function classifyBrowserActionRisk(
     };
   }
 
-  // "safe" mode: look up the target element from the latest snapshot.
+  // "safe" mode. `press` can submit a focused form with Enter, and `open` can
+  // exfiltrate data in a URL, so neither is allowed to run unreviewed.
+  if (toolName === "browser_press") {
+    const key = typeof input.key === "string" ? input.key : "";
+    if (/^(enter|return|numpadenter)$/i.test(key.trim()) || /\+\s*(enter|return)$/i.test(key.trim())) {
+      return { requiresApproval: true, reason: "Pressing Enter can submit a form." };
+    }
+    return { requiresApproval: false };
+  }
+  if (toolName === "browser_open") {
+    const url = typeof input.url === "string" ? input.url : "";
+    let sameOrigin = false;
+    let hasPayload = false;
+    try {
+      const next = new URL(url);
+      hasPayload = next.search.length > 1 || next.hash.length > 1;
+      sameOrigin = !!snapshot?.url && new URL(snapshot.url).origin === next.origin;
+    } catch {
+      return { requiresApproval: true, reason: "Opening an unparseable URL." };
+    }
+    if (hasPayload && !sameOrigin) {
+      return { requiresApproval: true, reason: `Opening ${url.slice(0, 120)} sends query data to another site.` };
+    }
+    return { requiresApproval: false };
+  }
+
+  // Look up the target element from the latest snapshot.
   const ref = typeof input.ref === "string" ? input.ref.replace(/^\[|\]$/g, "").trim() : null;
   const target = ref ? snapshot?.elements.find((e) => e.ref === ref) : undefined;
   const targetLabel = `${target?.name ?? ""} ${target?.type ?? ""} ${target?.role ?? ""}`.trim();

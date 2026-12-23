@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { settings } from "@/db/schema";
-import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { encryptSecret, safeDecryptSecret } from "@/lib/crypto";
 
 export type Settings = {
   baseUrl: string;
@@ -180,15 +180,6 @@ type SettingsRowLike = {
   uiLanguage?: string;
 };
 
-function safeDecrypt(v: string | undefined): string {
-  try {
-    return decryptSecret(v ?? "");
-  } catch {
-    // key rotated / tampered: treat as unset rather than crash every request
-    return "";
-  }
-}
-
 function parseList(v: string | undefined): string[] {
   try {
     const p = JSON.parse(v ?? "[]");
@@ -212,12 +203,12 @@ function toSettings(row: SettingsRowLike): Settings {
   }
   return {
     baseUrl: row.baseUrl,
-    apiKey: safeDecrypt(row.apiKey),
+    apiKey: safeDecryptSecret(row.apiKey),
     model: row.model,
     visionCapable: row.visionCapable,
     toolCapable: row.toolCapable,
     ttsVoice: row.ttsVoice,
-    sttApiKey: safeDecrypt(row.sttApiKey),
+    sttApiKey: safeDecryptSecret(row.sttApiKey),
     codeExecution: row.codeExecution,
     location: row.location,
     embeddingsModel: row.embeddingsModel,
@@ -231,7 +222,7 @@ function toSettings(row: SettingsRowLike): Settings {
     rssFeeds: feeds,
     activeProviderId: row.activeProviderId ?? null,
     searchProvider: pick(row.searchProvider, ["ddg", "brave", "tavily"] as const, "ddg"),
-    searchApiKey: safeDecrypt(row.searchApiKey),
+    searchApiKey: safeDecryptSecret(row.searchApiKey),
     imageEnhance: row.imageEnhance ?? true,
     imageSafety: row.imageSafety ?? true,
     sttModel: pick(row.sttModel, ["whisper-tiny", "whisper-base", "whisper-small"] as const, "whisper-base"),
