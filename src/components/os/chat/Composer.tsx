@@ -7,6 +7,9 @@ import { cn } from "@/lib/cn";
 import type { OsChat } from "../hooks/useOsChat";
 import { useSlidingIndicator } from "../hooks/useSlidingIndicator";
 import { AttachmentChips, ContextPicker, GenerationParamsButton, QueueChips, type Attachment } from "@/components/chat/parity/ChatExtras";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 const MODES: ReadonlyArray<{ value: AgentMode; label: string; short: string }> = [
   { value: "chat", label: "CHAT", short: "CHAT" },
@@ -75,18 +78,21 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
           {/* Local data URL preview — nothing for next/image to optimize. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={chat.image} alt="Attached image" className="size-24 rounded-[10px] border border-os-hairline object-cover" />
-          <button
-            type="button"
+          <Button
+            variant="bare"
+            size="none"
             onClick={() => chat.setImage(null)}
             aria-label="Remove image"
             className="absolute -top-2 -right-2 flex size-[22px] items-center justify-center rounded-full bg-os-bright text-os-ink"
           >
             <X className="size-3" />
-          </button>
+          </Button>
         </span>
       )}
 
-      <textarea
+      <Textarea
+
+        variant="bare"
         rows={2}
         value={voice.listening ? voice.interim : chat.input}
         onChange={(e) => chat.setInput(e.target.value)}
@@ -111,9 +117,10 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
           {MODES.map((m) => {
             const active = chat.mode === m.value;
             return (
-              <button
+              <Button
+                variant="bare"
+                size="none"
                 key={m.value}
-                type="button"
                 role="radio"
                 aria-checked={active}
                 data-active={active}
@@ -125,13 +132,16 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
               >
                 <span className="sm:hidden">{m.short}</span>
                 <span className="hidden sm:inline">{m.label}</span>
-              </button>
+              </Button>
             );
           })}
         </div>
 
-        <button
-          type="button"
+        <Button
+
+          variant="bare"
+
+          size="none"
           onClick={() => fileRef.current?.click()}
           data-tip="Upload image or file"
           aria-label="Upload image or file"
@@ -139,8 +149,9 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
         >
           <Paperclip aria-hidden className="size-3.5" />
           <span className="sr-only sm:not-sr-only">UPLOAD</span>
-        </button>
-        <input
+        </Button>
+        <Input
+          variant="bare"
           ref={fileRef}
           type="file"
           multiple
@@ -201,35 +212,39 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
         </span>
 
         {voice.supported && (
-          <button
-            type="button"
+          <Button
+            variant="bare"
+            size="none"
             onClick={() => (voice.listening ? voice.stop() : voice.start())}
             aria-pressed={voice.listening}
             className={cn(pill, "p-2.5 sm:px-[18px] sm:py-[9px]", voice.listening && "text-os-bright motion-safe:animate-os-eq")}
           >
             {voice.listening ? <Square aria-hidden className="size-3" /> : <Mic aria-hidden className="size-3.5" />}
             <span className="sr-only sm:not-sr-only">{voice.listening ? "LISTENING" : "MIC"}</span>
-          </button>
+          </Button>
         )}
 
         {chat.streaming ? (
-          <button
-            type="button"
+          <Button
+            variant="bare"
+            size="none"
             onClick={() => void chat.stop()}
             aria-label="Stop generating"
             className="flex size-12 shrink-0 items-center justify-center rounded-full bg-os-bright text-os-ink transition-transform duration-250 ease-os hover:scale-105 sm:size-[54px]"
           >
             <Square className="size-3.5" />
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
+            variant="bare"
+            size="none"
             type="submit"
             disabled={!canSend}
             aria-label="Send"
-            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-os-bright text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-105 disabled:cursor-default disabled:opacity-35 sm:size-[54px]"
+            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-os-bright text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-105 disabled:pointer-events-auto disabled:cursor-default disabled:opacity-35 sm:size-[54px]"
           >
             <ArrowUp className="size-[18px]" />
-          </button>
+          </Button>
         )}
       </div>
     </form>

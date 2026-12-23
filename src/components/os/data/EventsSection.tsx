@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
+import { BareLabel } from "../BareLabel";
 import { Card, Field, TextInput } from "../settings/fields";
 import { deleteInit, formatDate, jsonBody, request, useAction, useSubmitGuard, useList, type CalendarEvent } from "@/lib/data-api";
 import { Description, FlashLine, IconButton, ListBody, Meta, PrimaryButton, formClass, rowClass } from "./ui";
@@ -80,10 +81,10 @@ export function EventsSection({ active }: { active: boolean }) {
           <TextInput value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Event title…" />
         </Field>
         <div className="mt-[22px] flex flex-col gap-2 sm:flex-row sm:items-end">
-          <label className="block min-w-0 flex-1">
+          <BareLabel className="block min-w-0 flex-1">
             <span className="mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-os-soft">STARTS</span>
             <TextInput type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} className="[color-scheme:dark]" />
-          </label>
+          </BareLabel>
           <PrimaryButton type="submit" disabled={busy} className="min-h-12 sm:min-h-[50px]">
             ADD EVENT
           </PrimaryButton>

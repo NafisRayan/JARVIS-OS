@@ -1,9 +1,13 @@
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { BareLabel } from "../BareLabel";
+import { Textarea } from "@/components/ui/textarea";
 import { SelectMenu } from "@/components/chat/parity/ui";
 
 const control =
-  "w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none transition-colors duration-250 ease-os focus:border-os-bright disabled:opacity-40 sm:text-[15px]";
+  "w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none transition-colors duration-250 ease-os focus:border-os-bright disabled:cursor-auto disabled:opacity-40 sm:text-[15px]";
 
 /** Select trigger variant: bright border only for keyboard focus — a mouse
  * click-select returns focus to the closed trigger and must not leave the
@@ -22,15 +26,15 @@ export function Card({ title, children, className }: { title: string; children: 
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="mt-[22px] block first-of-type:mt-0">
+    <BareLabel className="mt-[22px] block first-of-type:mt-0">
       <span className="mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-os-soft">{label}</span>
       {children}
-    </label>
+    </BareLabel>
   );
 }
 
 export function TextInput({ className, ...props }: ComponentProps<"input">) {
-  return <input autoComplete="off" {...props} className={cn(control, className)} />;
+  return <Input variant="bare" autoComplete="off" {...props} className={cn(control, className)} />;
 }
 
 /** Custom listbox select (shared SelectMenu core) — keeps the native event
@@ -53,24 +57,24 @@ export function Select({ className, children, ...props }: ComponentProps<"select
 
 export function Check({ label, ...props }: { label: string } & Omit<ComponentProps<"input">, "type">) {
   return (
-    <label className="flex cursor-pointer items-center gap-[9px] text-[15px] font-medium">
-      <input type="checkbox" {...props} className="size-4 accent-white" />
+    <BareLabel className="flex cursor-pointer items-center gap-[9px] text-[15px] font-medium">
+      <Input variant="bare" type="checkbox" {...props} className="size-4 accent-white" />
       {label}
-    </label>
+    </BareLabel>
   );
 }
 
 export function Radio({ label, ...props }: { label: string } & Omit<ComponentProps<"input">, "type">) {
   return (
-    <label className="flex cursor-pointer items-start gap-[9px] text-[15px] font-medium">
-      <input type="radio" {...props} className="mt-1 size-4 shrink-0 accent-white" />
+    <BareLabel className="flex cursor-pointer items-start gap-[9px] text-[15px] font-medium">
+      <Input variant="bare" type="radio" {...props} className="mt-1 size-4 shrink-0 accent-white" />
       {label}
-    </label>
+    </BareLabel>
   );
 }
 
 export function TextArea({ className, ...props }: ComponentProps<"textarea">) {
-  return <textarea autoComplete="off" {...props} className={cn(control, "resize-y", className)} />;
+  return <Textarea variant="bare" autoComplete="off" {...props} className={cn(control, "resize-y", className)} />;
 }
 
 /** Small grey explanatory copy under a card title. */
@@ -95,12 +99,12 @@ const pillBase =
 export function Pill({
   variant = "secondary",
   className,
-  type = "button",
   ...props
-}: { variant?: "primary" | "secondary" } & ComponentProps<"button">) {
+}: { variant?: "primary" | "secondary" } & Omit<ComponentProps<typeof Button>, "variant" | "size" | "asChild">) {
   return (
-    <button
-      type={type}
+    <Button
+      variant="bare"
+      size="none"
       {...props}
       className={cn(
         pillBase,
@@ -114,10 +118,11 @@ export function Pill({
 }
 
 /** Icon-only round button; `label` becomes the aria-label. */
-export function IconPill({ label, className, type = "button", ...props }: { label: string } & ComponentProps<"button">) {
+export function IconPill({ label, className, ...props }: { label: string } & Omit<ComponentProps<typeof Button>, "variant" | "size" | "asChild">) {
   return (
-    <button
-      type={type}
+    <Button
+      variant="bare"
+      size="none"
       aria-label={label}
       data-tip={label}
       {...props}
@@ -160,9 +165,10 @@ export function SegmentedTabs<T extends string>({
       {items.map(({ id, label, icon: Icon }) => {
         const isActive = id === active;
         return (
-          <button
+          <Button
             key={id}
-            type="button"
+            variant="bare"
+            size="none"
             role="tab"
             aria-selected={isActive}
             onClick={() => onSelect(id)}
@@ -173,7 +179,7 @@ export function SegmentedTabs<T extends string>({
           >
             {Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
             {label}
-          </button>
+          </Button>
         );
       })}
     </div>

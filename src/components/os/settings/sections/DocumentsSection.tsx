@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { Trash2, Upload } from "lucide-react";
 import { useConfirm } from "@/components/chat/parity/ui";
+import { BareLabel } from "../../BareLabel";
 import { Card, Hint, IconPill, List, Status } from "../fields";
 import { errorText, isAbort, readJson } from "./api";
+import { Input } from "@/components/ui/input";
 
 type Doc = { id: number; name: string; size: number; chunkCount?: number };
 type Load = { state: "loading" | "error" } | { state: "ready"; docs: Doc[] };
@@ -86,10 +88,11 @@ export function DocumentsSection() {
         the search_documents tool. Semantic search needs an embeddings model; otherwise keyword search.
       </Hint>
 
-      <label className="mt-5 flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-os-bright px-4 py-2.5 font-os-mono text-[11px] font-semibold tracking-[0.06em] text-os-ink transition-[scale,opacity] duration-250 ease-os hover:scale-[1.02] has-[:disabled]:pointer-events-none has-[:disabled]:opacity-40 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-os-bright sm:w-fit">
+      <BareLabel className="mt-5 flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-os-bright px-4 py-2.5 font-os-mono text-[11px] font-semibold tracking-[0.06em] text-os-ink transition-[scale,opacity] duration-250 ease-os hover:scale-[1.02] has-[:disabled]:pointer-events-none has-[:disabled]:opacity-40 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-os-bright sm:w-fit">
         <Upload aria-hidden className="size-4" />
         {uploading ? "INDEXING…" : "UPLOAD DOCUMENTS"}
-        <input
+        <Input
+          variant="bare"
           type="file"
           aria-label="Upload documents"
           accept={FILE_ACCEPT}
@@ -111,7 +114,7 @@ export function DocumentsSection() {
             })();
           }}
         />
-      </label>
+      </BareLabel>
 
       {load.state === "loading" && <p className="mt-5 font-os-mono text-xs text-os-grey-2">LOADING DOCUMENTS…</p>}
       {load.state === "error" && <p className="mt-5 font-os-mono text-xs text-os-grey-2">FAILED TO LOAD DOCUMENTS</p>}

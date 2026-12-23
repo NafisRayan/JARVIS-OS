@@ -3,9 +3,11 @@
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { BareLabel } from "../BareLabel";
 import { Card, TextInput } from "../settings/fields";
 import { deleteInit, jsonBody, request, useAction, useSubmitGuard, useList, type Todo } from "@/lib/data-api";
 import { FlashLine, IconButton, ListBody, PrimaryButton, formClass, rowClass } from "./ui";
+import { Input } from "@/components/ui/input";
 
 export function TodosSection({ active }: { active: boolean }) {
   const { state, loading, reload, retry } = useList<Todo>("/api/data/todos", "todos", active);
@@ -43,8 +45,9 @@ export function TodosSection({ active }: { active: boolean }) {
         {(todos) =>
           todos.map((t) => (
             <li key={t.id} className={rowClass}>
-              <label className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-3">
-                <input
+              <BareLabel className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-3">
+                <Input
+                  variant="bare"
                   type="checkbox"
                   checked={t.done}
                   disabled={busy}
@@ -59,7 +62,7 @@ export function TodosSection({ active }: { active: boolean }) {
                   className="size-[18px] shrink-0 accent-white"
                 />
                 <span className={cn("min-w-0 text-[15px] break-words", t.done && "text-os-grey line-through")}>{t.text}</span>
-              </label>
+              </BareLabel>
               <IconButton
                 label={`Delete to-do: ${t.text}`}
                 disabled={busy}

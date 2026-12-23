@@ -13,6 +13,7 @@ import { MessageList } from "./MessageList";
 import { ModelMenu } from "./ModelMenu";
 import { ContextPicker } from "@/components/chat/parity/ChatExtras";
 import { GuideButton, SetupWizard, SharedSheet, useSetup } from "@/components/chat/parity/Onboarding";
+import { Button } from "@/components/ui/button";
 
 type Props = {
   chat: OsChat;
@@ -52,8 +53,9 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
 
       <div className="relative flex h-full min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-2.5 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-1 font-os-mono text-xs tracking-[0.08em] text-os-soft lg:px-11 lg:pt-[26px] lg:pb-2">
-          <button
-            type="button"
+          <Button
+            variant="bare"
+            size="none"
             onClick={() => {
               setDrawerOpen(true);
               onDesktopSidebar(true);
@@ -65,7 +67,7 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
             )}
           >
             <History className="size-[18px]" />
-          </button>
+          </Button>
           <span aria-hidden className="size-[7px] shrink-0 rounded-full bg-os-bright" />
           <span className="hidden sm:inline">CHAT —</span>
           <ProviderSwitch

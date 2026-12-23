@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 type Props = {
   model: string;
@@ -80,8 +82,9 @@ export function ModelMenu({ model, onChange, onError }: Props) {
 
   return (
     <div ref={rootRef} className="relative min-w-0">
-      <button
-        type="button"
+      <Button
+        variant="bare"
+        size="none"
         onClick={toggle}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -91,11 +94,12 @@ export function ModelMenu({ model, onChange, onError }: Props) {
       >
         <span className="truncate">{model || "NO MODEL"}</span>
         <ChevronDown aria-hidden className="size-3.5 shrink-0" />
-      </button>
+      </Button>
 
       {open && (
         <div className="absolute top-[calc(100%+10px)] left-0 z-80 w-[min(480px,calc(100vw-32px))] rounded-[18px] border border-os-hairline bg-os-panel/90 p-2 shadow-[0_24px_70px_rgba(0,0,0,0.55)] backdrop-blur-[14px]">
-          <input
+          <Input
+            variant="bare"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="SEARCH MODELS"
@@ -109,9 +113,10 @@ export function ModelMenu({ model, onChange, onError }: Props) {
             {models?.length === 0 && <p className={cn(item, "text-os-grey")}>NO MODELS — SET BASE URL + KEY IN SETTINGS</p>}
             {models && models.length > 0 && filtered.length === 0 && <p className={cn(item, "text-os-grey")}>NO MATCHES</p>}
             {filtered.map((m) => (
-              <button
+              <Button
+                variant="bare"
+                size="none"
                 key={m}
-                type="button"
                 role="option"
                 aria-selected={m === model}
                 onClick={() => void pick(m)}
@@ -122,7 +127,7 @@ export function ModelMenu({ model, onChange, onError }: Props) {
                 )}
               >
                 {m}
-              </button>
+              </Button>
             ))}
           </div>
         </div>

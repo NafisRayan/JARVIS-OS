@@ -32,6 +32,7 @@ import {
   StorageSection,
   VoiceInputSection,
 } from "@/components/chat/parity/SettingsSections";
+import { Button } from "@/components/ui/button";
 
 const kit = osKit;
 
@@ -123,9 +124,10 @@ function GroupNav({ active, onJump, variant }: { active: string; onJump: (id: st
   return (
     <>
       {GROUPS.map((g) => (
-        <button
+        <Button
+          variant="bare"
+          size="none"
           key={g.id}
-          type="button"
           onClick={() => onJump(g.id)}
           aria-current={active === g.id ? "true" : undefined}
           className={cn(
@@ -138,7 +140,7 @@ function GroupNav({ active, onJump, variant }: { active: string; onJump: (id: st
           )}
         >
           {g.label}
-        </button>
+        </Button>
       ))}
     </>
   );
@@ -324,14 +326,15 @@ export function SettingsView({ active }: { active: boolean }) {
 
       <header className="mb-8 md:mb-11">
         <div className="mb-3.5 flex items-center gap-3">
-          <button
-            type="button"
+          <Button
+            variant="bare"
+            size="none"
             onClick={() => setDrawerOpen(true)}
             aria-label="Show settings sections"
             className="flex size-10 items-center justify-center rounded-full bg-os-chrome text-os-bright backdrop-blur-md transition-colors hover:bg-os-chrome-hover lg:hidden"
           >
             <Menu className="size-[18px]" />
-          </button>
+          </Button>
           <span className="block font-os-mono text-[11px] tracking-widest text-os-soft">SYSTEM</span>
         </div>
         <h1 className="text-[clamp(36px,5vw,72px)] leading-[0.94] font-medium tracking-[-0.028em] uppercase">Settings</h1>
@@ -342,9 +345,9 @@ export function SettingsView({ active }: { active: boolean }) {
           <Link href="/basic" className={link}>
             BASIC UI <ArrowUpRight aria-hidden className="size-3.5" />
           </Link>
-          <button type="button" onClick={() => void logout()} className={link}>
+          <Button variant="bare" size="none" type="button" onClick={() => void logout()} className={link}>
             LOG OUT <LogOut aria-hidden className="size-3.5" />
-          </button>
+          </Button>
         </nav>
       </header>
 
@@ -353,13 +356,14 @@ export function SettingsView({ active }: { active: boolean }) {
           {load.state === "error" ? (
             <>
               FAILED TO LOAD SETTINGS —{" "}
-              <button
-                type="button"
+              <Button
+                variant="bare"
+                size="none"
                 onClick={() => setLoad({ state: "idle" })}
                 className="text-os-bright underline underline-offset-[3px] hover:text-os-soft"
               >
                 RETRY
-              </button>
+              </Button>
             </>
           ) : (
             "LOADING SETTINGS…"
@@ -398,14 +402,15 @@ export function SettingsView({ active }: { active: boolean }) {
             </Field>
 
             <div className="mt-[18px] flex flex-wrap items-center gap-[22px]">
-              <button
-                type="button"
+              <Button
+                variant="bare"
+                size="none"
                 onClick={() => void fetchModels()}
                 disabled={fetching}
-                className="rounded-full bg-os-bright px-4 py-[9px] font-os-mono text-[11px] font-semibold tracking-[0.04em] text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-105 disabled:opacity-50"
+                className="rounded-full bg-os-bright px-4 py-[9px] font-os-mono text-[11px] font-semibold tracking-[0.04em] text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-105 disabled:pointer-events-auto disabled:opacity-50"
               >
                 {fetching ? "FETCHING…" : "FETCH /MODELS"}
-              </button>
+              </Button>
               <span className="font-os-mono text-[11px] tracking-[0.05em] break-all text-os-soft">
                 CURRENT: {form.model || "NONE"}
               </span>
@@ -417,9 +422,10 @@ export function SettingsView({ active }: { active: boolean }) {
                 <div className="mt-3.5 flex max-h-[260px] flex-col overflow-y-auto rounded-[10px] border border-os-hairline os-scrollbar">
                   {filteredModels.length === 0 && <p className="px-4 py-2.5 font-os-mono text-xs text-os-grey">No models match.</p>}
                   {filteredModels.map((m) => (
-                    <button
+                    <Button
+                      variant="bare"
+                      size="none"
                       key={m}
-                      type="button"
                       onClick={() => pickModel(m)}
                       className={cn(
                         "border-b border-os-bright/[0.08] px-4 py-2.5 text-left font-os-mono text-xs break-all transition-colors",
@@ -427,7 +433,7 @@ export function SettingsView({ active }: { active: boolean }) {
                       )}
                     >
                       {m}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </Field>

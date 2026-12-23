@@ -5,6 +5,7 @@ import { ChevronLeft, Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { ChatSession } from "@/lib/chat-sessions";
 import { SessionRow } from "@/components/chat/parity/SessionActions";
+import { Button } from "@/components/ui/button";
 
 type Props = {
   sessions: ChatSession[];
@@ -31,8 +32,9 @@ export function ChatSidebar(p: Props) {
 
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="bare"
+        size="none"
         aria-label="Close history"
         tabIndex={-1}
         onClick={p.onCloseDrawer}
@@ -60,15 +62,17 @@ export function ChatSidebar(p: Props) {
         )}
       >
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="bare"
+            size="none"
             onClick={pickAndClose(p.onNew)}
             className="flex flex-1 items-center gap-2 rounded-full border border-os-hairline px-[18px] py-3 text-left font-os-mono text-xs tracking-[0.08em] whitespace-nowrap transition-colors duration-250 hover:border-os-bright"
           >
             <Plus aria-hidden className="size-3.5" /> NEW SESSION
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="bare"
+            size="none"
             data-tip="Hide sidebar"
             aria-label="Hide sidebar"
             onClick={() => {
@@ -78,7 +82,7 @@ export function ChatSidebar(p: Props) {
             className="flex size-[38px] shrink-0 items-center justify-center rounded-full border border-os-hairline text-os-grey-2 transition-colors hover:border-os-bright hover:text-os-bright"
           >
             <ChevronLeft className="size-4" />
-          </button>
+          </Button>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto os-scrollbar">
@@ -94,8 +98,9 @@ export function ChatSidebar(p: Props) {
               // sessions can share a title, and legacy rows can share ids.
               <li key={`${s.messages[0]?.id ?? s.title}-${i}`} className="text-os-soft">
                 <SessionRow session={s} onDeleted={(x) => p.onDeleted?.(x)}>
-                <button
-                  type="button"
+                <Button
+                  variant="bare"
+                  size="none"
                   data-tip={s.title || "Untitled"}
                   aria-label={s.title || "Untitled"}
                   aria-current={active ? "true" : undefined}
@@ -106,7 +111,7 @@ export function ChatSidebar(p: Props) {
                   )}
                 >
                   {s.title || "Untitled"}
-                </button>
+                </Button>
                 </SessionRow>
               </li>
             );
@@ -115,8 +120,9 @@ export function ChatSidebar(p: Props) {
         </div>
 
         <div className="shrink-0 border-t border-os-hairline pt-2 lg:mb-2">
-          <button
-            type="button"
+          <Button
+            variant="bare"
+            size="none"
             onClick={() => {
               void fetch("/api/auth/logout", { method: "POST" })
                 .catch(() => {})
@@ -128,7 +134,7 @@ export function ChatSidebar(p: Props) {
             className="w-full rounded-lg px-2.5 py-2 text-left font-os-mono text-[11px] tracking-[0.08em] text-os-grey-2 transition-colors duration-250 hover:text-os-bright"
           >
             LOG OUT
-          </button>
+          </Button>
         </div>
       </aside>
     </>

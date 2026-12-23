@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { Card, Field, TextInput } from "../settings/fields";
 import { deleteInit, formatDate, jsonBody, request, useAction, useList, type Automation, type AutomationRun } from "@/lib/data-api";
 import { Description, FlashLine, GhostButton, IconButton, ListBody, Meta, PrimaryButton, Tag, formClass, rowClass } from "./ui";
+import { Button } from "@/components/ui/button";
 
 type RunResult = { ok?: boolean; result?: string; id: number };
 
@@ -132,8 +133,9 @@ export function AutomationsSection({ active }: { active: boolean }) {
               {r.lastResult && <Meta>LAST: {r.lastResult.slice(0, 160)}</Meta>}
               {r.lastCheckedAt && <Meta>CHECKED {formatDate(r.lastCheckedAt).toUpperCase()}</Meta>}
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
+                <Button
+                  variant="bare"
+                  size="none"
                   role="switch"
                   aria-checked={r.enabled}
                   aria-label={`Enable automation: ${r.name}`}
@@ -145,7 +147,7 @@ export function AutomationsSection({ active }: { active: boolean }) {
                       "Toggle failed",
                     )
                   }
-                  className="inline-flex min-h-10 items-center gap-2.5 rounded-full border border-os-hairline px-4 font-os-mono text-[11px] tracking-[0.06em] text-os-soft transition-colors duration-250 ease-os hover:border-os-bright hover:text-os-bright disabled:opacity-50"
+                  className="inline-flex min-h-10 items-center gap-2.5 rounded-full border border-os-hairline px-4 font-os-mono text-[11px] tracking-[0.06em] text-os-soft transition-colors duration-250 ease-os hover:border-os-bright hover:text-os-bright disabled:pointer-events-auto disabled:opacity-50"
                 >
                   <span
                     aria-hidden
@@ -162,7 +164,7 @@ export function AutomationsSection({ active }: { active: boolean }) {
                     />
                   </span>
                   {r.enabled ? "ON" : "OFF"}
-                </button>
+                </Button>
                 <GhostButton disabled={busy} onClick={() => void runNow(r.id)} aria-label={`Run automation now: ${r.name}`}>
                   <Play aria-hidden className="size-3.5" /> {runningId === r.id ? "RUNNING…" : "RUN NOW"}
                 </GhostButton>

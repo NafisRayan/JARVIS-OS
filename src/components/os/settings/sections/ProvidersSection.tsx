@@ -3,7 +3,9 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { PROVIDER_KINDS, PROVIDER_PRESETS, type ProviderKind } from "@/lib/provider-presets";
 import { useProviderEditor, useProviders } from "@/components/chat/useProviders";
+import { BareLabel } from "../../BareLabel";
 import { Card, Check, Field, Hint, IconPill, List, Pill, Select, Status, TextInput } from "../fields";
+import { Input } from "@/components/ui/input";
 
 /** Provider profiles: list with an active radio, add/edit form. The kind
  * preset fills the base URL. Shared state lives in useProviders. */
@@ -28,8 +30,9 @@ export function ProvidersSection() {
         <List>
           {api.providers.map((p) => (
             <li key={p.id} className="flex items-center gap-3 border-b border-os-bright/[0.08] px-4 py-3 last:border-b-0">
-              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                <input
+              <BareLabel className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                <Input
+                  variant="bare"
                   type="radio"
                   name="activeProvider"
                   checked={p.id === api.activeId}
@@ -44,7 +47,7 @@ export function ProvidersSection() {
                     {p.toolCapable ? " · tools" : ""}
                   </span>
                 </span>
-              </label>
+              </BareLabel>
               <IconPill label={`Edit ${p.name}`} onClick={() => ed.startEdit(p)}>
                 <Pencil aria-hidden className="size-3.5" />
               </IconPill>

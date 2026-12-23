@@ -20,6 +20,7 @@ import {
   parseAdvice,
   ThinkingBlock,
 } from "@/components/chat/parity/ChatExtras";
+import { Button } from "@/components/ui/button";
 
 type Props = {
   messages: UIMessage[];
@@ -77,14 +78,15 @@ function Notice({ children, onDismiss }: { children: React.ReactNode; onDismiss?
     >
       <span>{children}</span>
       {onDismiss && (
-        <button
-          type="button"
+        <Button
+          variant="bare"
+          size="none"
           onClick={onDismiss}
           aria-label="Dismiss notice"
           className="-mr-1.5 rounded-full p-1 text-os-grey-2 transition-colors hover:bg-os-bright/10 hover:text-os-bright"
         >
           <X className="size-3.5" aria-hidden />
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -201,14 +203,15 @@ export function MessageList(p: Props) {
           <ul className="flex flex-col gap-0.5 border-t border-os-hairline pt-2" aria-label="Suggested follow-ups">
             {p.followups.map((f) => (
               <li key={f}>
-                <button
-                  type="button"
+                <Button
+                  variant="bare"
+                  size="none"
                   onClick={() => p.onFollowup(f)}
                   className="flex w-full items-center justify-between gap-4 border-b border-os-bright/10 py-3 text-left text-base font-medium tracking-[-0.015em] transition-colors duration-250 hover:bg-os-bright/[0.045] sm:text-[17px]"
                 >
                   {f}
                   <ArrowRight aria-hidden className="size-5 shrink-0 text-os-soft" />
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

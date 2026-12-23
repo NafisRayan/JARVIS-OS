@@ -1,16 +1,19 @@
 import type { ComponentProps, ReactNode } from "react";
 import { RotateCw } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import type { Flash, ListState } from "@/lib/data-api";
 
 const pillBase =
-  "inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 font-os-mono text-[11px] tracking-[0.06em] whitespace-nowrap transition-[transform,background-color,border-color,color] duration-250 ease-os disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 font-os-mono text-[11px] tracking-[0.06em] whitespace-nowrap transition-[transform,background-color,border-color,color] duration-250 ease-os disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-50";
 
 /** White primary pill (submit / main action). */
-export function PrimaryButton({ className, type = "button", ...props }: ComponentProps<"button">) {
+export function PrimaryButton({ className, ...props }: Omit<ComponentProps<typeof Button>, "variant" | "size" | "asChild">) {
   return (
-    <button
-      type={type}
+    <Button
+      variant="bare"
+      size="none"
       {...props}
       className={cn(pillBase, "bg-os-bright font-semibold text-os-ink enabled:hover:scale-105", className)}
     />
@@ -18,10 +21,11 @@ export function PrimaryButton({ className, type = "button", ...props }: Componen
 }
 
 /** Hairline outline pill (secondary action). */
-export function GhostButton({ className, type = "button", ...props }: ComponentProps<"button">) {
+export function GhostButton({ className, ...props }: Omit<ComponentProps<typeof Button>, "variant" | "size" | "asChild">) {
   return (
-    <button
-      type={type}
+    <Button
+      variant="bare"
+      size="none"
       {...props}
       className={cn(pillBase, "border border-os-hairline text-os-soft enabled:hover:border-os-bright enabled:hover:text-os-bright", className)}
     />
@@ -36,30 +40,32 @@ export function IconButton({
   className,
   children,
   ...props
-}: { label: string } & Omit<ComponentProps<"button">, "type" | "aria-label">) {
+}: { label: string } & Omit<Omit<ComponentProps<typeof Button>, "variant" | "size" | "asChild">, "type" | "aria-label">) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="bare"
+      size="none"
       aria-label={label}
       data-tip={label}
       {...props}
       className={cn(
-        "flex size-10 shrink-0 items-center justify-center rounded-full text-os-grey-2 transition-colors duration-250 ease-os hover:bg-os-bright/[0.08] hover:text-os-bright disabled:opacity-40",
+        "flex size-10 shrink-0 items-center justify-center rounded-full text-os-grey-2 transition-colors duration-250 ease-os hover:bg-os-bright/[0.08] hover:text-os-bright disabled:pointer-events-auto disabled:opacity-40",
         className,
       )}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
 /** Multi-line twin of fields.tsx `TextInput`. */
 export function TextArea({ className, ...props }: ComponentProps<"textarea">) {
   return (
-    <textarea
+    <Textarea
+      variant="bare"
       {...props}
       className={cn(
-        "block w-full resize-y rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none transition-colors duration-250 ease-os focus:border-os-bright disabled:opacity-40 sm:text-[15px]",
+        "block w-full resize-y rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none transition-colors duration-250 ease-os focus:border-os-bright disabled:cursor-auto disabled:opacity-40 sm:text-[15px]",
         className,
       )}
     />
@@ -107,13 +113,14 @@ export function FlashLine({ flash }: { flash: Flash }) {
     <p role="status" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-os-mono text-[11px] tracking-[0.05em] break-words text-os-soft">
       <span>{flash.text.toUpperCase()}</span>
       {flash.undo && (
-        <button
-          type="button"
+        <Button
+          variant="bare"
+          size="none"
           onClick={flash.undo}
           className="rounded-full border border-os-hairline px-3 py-1 tracking-[0.08em] text-os-soft transition-colors duration-250 ease-os hover:border-os-bright hover:text-os-bright"
         >
           UNDO
-        </button>
+        </Button>
       )}
     </p>
   );

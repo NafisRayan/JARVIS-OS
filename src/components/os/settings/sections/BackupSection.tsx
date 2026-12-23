@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { useConfirm } from "@/components/chat/parity/ui";
+import { BareLabel } from "../../BareLabel";
 import { Card, Hint, Status } from "../fields";
 import { JSON_HEADERS, readJson } from "./api";
+import { Input } from "@/components/ui/input";
 
 type RestoreBody = { restored?: Record<string, number>; error?: string };
 
@@ -58,9 +60,10 @@ export function BackupSection() {
         <a href="/api/backup" download className={pill}>
           <Download aria-hidden className="size-3.5" /> DOWNLOAD BACKUP
         </a>
-        <label className={`${pill} has-[:disabled]:pointer-events-none has-[:disabled]:opacity-40 has-[:focus-visible]:border-os-bright`}>
+        <BareLabel className={`${pill} has-[:disabled]:pointer-events-none has-[:disabled]:opacity-40 has-[:focus-visible]:border-os-bright`}>
           <Upload aria-hidden className="size-3.5" /> {busy ? "RESTORING…" : "RESTORE FROM FILE…"}
-          <input
+          <Input
+            variant="bare"
             type="file"
             accept=".json,application/json"
             className="sr-only"
@@ -74,7 +77,7 @@ export function BackupSection() {
               else e.currentTarget.value = "";
             }}
           />
-        </label>
+        </BareLabel>
       </div>
       <Status>{status}</Status>
     </Card>
