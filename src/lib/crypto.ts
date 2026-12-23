@@ -47,6 +47,22 @@ export function decryptSecret(value: string): string {
   return Buffer.concat([decipher.update(Buffer.from(ctB, "base64")), decipher.final()]).toString("utf8");
 }
 
+let warnedDecrypt = false;
+
+/** Decrypt, treating an unreadable value (rotated key / corruption) as unset.
+ * Logs once per process so a rotated key is visible without spamming every request. */
+export function safeDecryptSecret(value: string | undefined | null): string {
+  try {
+    return decryptSecret(value ?? "");
+  } catch (err) {
+    if (!warnedDecrypt) {
+      warnedDecrypt = true;
+      console.error("[crypto] a stored secret could not be decrypted (rotated key or corrupt value); treating it as unset:", err instanceof Error ? err.message : err);
+    }
+    return "";
+  }
+}
+
 /* JSON helpers for secret objects (MCP headers, OAuth tokens). */
 export function encryptJson(value: unknown): string {
   return encryptSecret(JSON.stringify(value ?? null));
