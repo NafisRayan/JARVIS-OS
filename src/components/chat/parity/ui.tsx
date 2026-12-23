@@ -4,23 +4,22 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { createPortal } from "react-dom";
+import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-/* Shared, dependency-free select primitive for both UI skins. Replaces every
- * native <select>: a styled trigger button plus a portal'd listbox popover
- * that flips up near the viewport bottom. The public API mirrors the native
- * element — value, onChange({target:{value}}), disabled, and <option>
- * children — so existing call sites keep their shape while the look comes
- * from the skin via className. */
+/* Shared select / confirm / file-pick adapters for both UI skins, built on the
+ * shadcn/ui primitives (Radix Select, AlertDialog). The public API mirrors the
+ * native controls — value, onChange(value), <option> children — so call sites
+ * keep their shape while the look comes from the skin via className. */
 
 export type SelectOption = { value: string; label: string; disabled?: boolean };
 
@@ -83,6 +82,12 @@ export function SelectMenu({
   );
 }
 
+/* Radix forbids an empty-string item value (it means "clear"), but native
+ * selects use "" for placeholders like "Pick…". Map it to a sentinel. */
+const EMPTY = "__empty__";
+const toRadix = (v: string) => (v === "" ? EMPTY : v);
+const fromRadix = (v: string) => (v === EMPTY ? "" : v);
+
 export function SelectMenuCore({
   value,
   onChange,
@@ -102,204 +107,37 @@ export function SelectMenuCore({
   options: SelectOption[];
   renderLabel: (value: string) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width?: number } | null>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const listboxId = useId();
-
-  const selected = options.find((o) => o.value === value);
-
-  const openMenu = useCallback(() => {
-    if (disabled || options.length === 0) return;
-    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
-    // Position is captured at open time — reading layout during render is
-    // both a lint error and a paint-order hazard.
-    const r = triggerRef.current?.getBoundingClientRect();
-    if (r) {
-      const menuH = Math.min(options.length * 44 + 16, 320);
-      const flip = r.bottom + menuH > window.innerHeight && r.top > menuH;
-      const left = Math.max(8, Math.min(r.left, window.innerWidth - 248));
-      setPos(flip ? { left, bottom: window.innerHeight - r.top + 6, width: r.width } : { left, top: r.bottom + 6, width: r.width });
-    }
-    setOpen(true);
-  }, [disabled, options, value]);
-
-  const commit = useCallback(
-    (v: string) => {
-      setOpen(false);
-      triggerRef.current?.focus();
-      if (v !== value) onChange(v);
-    },
-    [onChange, value],
-  );
-
-  // Close on outside press and Escape; return focus to the trigger.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!(e.target instanceof Node)) return;
-      if (!triggerRef.current?.contains(e.target) && !listRef.current?.contains(e.target)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey, true);
-    };
-  }, [open]);
-
-  // Keyboard listbox navigation while open.
-  const onListKeyDown = (e: React.KeyboardEvent) => {
-    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
-    if (step !== 0) {
-      e.preventDefault();
-      setActive((a) => {
-        for (let i = 1; i <= options.length; i++) {
-          const candidate = (((a + step * i) % options.length) + options.length) % options.length;
-          if (!options[candidate]?.disabled) return candidate;
-        }
-        return a;
-      });
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      setActive(options.findIndex((o) => !o.disabled));
-    } else if (e.key === "End") {
-      e.preventDefault();
-      for (let i = options.length - 1; i >= 0; i--) {
-        if (!options[i]?.disabled) { setActive(i); break; }
-      }
-    } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      const opt = options[active];
-      if (opt && !opt.disabled) commit(opt.value);
-    } else if (e.key === "Tab") {
-      setOpen(false);
-    }
-  };
-
-  // Keep the active option in view.
-  useLayoutEffect(() => {
-    if (!open) return;
-    // Keyboard contract: focus the listbox itself so ArrowDown/Up/Home/End/
-    // Enter land on its onKeyDown. Without this the trigger keeps focus, its
-    // handler early-returns while open, and a keyboard user can open menus
-    // but never change a value.
-    listRef.current?.focus();
-    listRef.current?.querySelector(`[data-idx="${active}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [active, open]);
-
-  const menuStyle: React.CSSProperties = pos ?? {};
-
+  const selected = options.find((o) => o.value === value) ?? options[0];
   return (
-    <>
-      {/* Flex row keeps the label and chevron on one line: as plain inline
-          content the svg could wrap under the label (header trigger bug). */}
-      <button
-        type="button"
-        ref={triggerRef}
-        disabled={disabled}
-        aria-label={ariaLabel}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => (open ? setOpen(false) : openMenu())}
-        onKeyDown={(e) => {
-          if (open) return; // the popover owns the keyboard while open
-          if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            openMenu();
-          }
-        }}
-        className={`inline-flex max-w-full items-center gap-1.5 ${className ?? ""}`}
-      >
-        <span className="min-w-0 truncate">{selected ? renderLabel(selected.value) : options[0] ? renderLabel(options[0].value) : "—"}</span>
-        <svg aria-hidden viewBox="0 0 16 16" className="ml-auto size-3.5 shrink-0 opacity-60">
-          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-
-      {/* `open` can only become true from a client interaction, so the portal
-         render never runs during SSR. */}
-      {open &&
-        createPortal(
-          <div
-            ref={listRef}
-            role="listbox"
-            aria-label={ariaLabel}
-            aria-activedescendant={`${listboxId}-${active}`}
-            tabIndex={0}
-            onKeyDown={onListKeyDown}
-            className={`fixed z-[80] min-w-[176px] max-w-[min(320px,calc(100vw-16px))] ${menuClassName ?? ""}`}
-            style={{ ...menuStyle, maxHeight: 320, overflowY: "auto" }}
-          >
-            {options.map((o, i) => (
-              <SelectItem
-                key={o.value}
-                id={`${listboxId}-${i}`}
-                idx={i}
-                active={active}
-                opt={o}
-                selected={o.value === value}
-                setActive={setActive}
-                commit={commit}
-                label={renderLabel(o.value)}
-              />
-            ))}
-          </div>,
-          document.body,
-        )}
-    </>
-  );
-}
-
-function SelectItem({
-  id,
-  idx,
-  active,
-  opt,
-  selected,
-  setActive,
-  commit,
-  label,
-}: {
-  id: string;
-  idx: number;
-  active: number;
-  opt: SelectOption;
-  selected: boolean;
-  setActive: (i: number) => void;
-  commit: (v: string) => void;
-  label: ReactNode;
-}) {
-  // Distinguish real pointer movement from the scroll-into-view hover storm.
-  const lastMove = useRef(0);
-  return (
-    <div
-      id={id}
-      data-idx={idx}
-      role="option"
-      aria-selected={selected}
-      aria-disabled={opt.disabled || undefined}
-      onPointerMove={() => {
-        const now = Date.now();
-        if (now - lastMove.current < 64) return;
-        lastMove.current = now;
-        setActive(idx);
+    <Select
+      value={toRadix(value)}
+      onValueChange={(v) => {
+        const next = fromRadix(v);
+        if (next !== value) onChange(next);
       }}
-      onClick={() => !opt.disabled && commit(opt.value)}
-      className={`flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left ${opt.disabled ? "cursor-default opacity-40" : ""} ${selected ? "font-semibold" : ""}`}
-      data-highlighted={active === idx || undefined}
+      disabled={disabled || options.length === 0}
     >
-      {label}
-    </div>
+      <SelectTrigger variant="bare" aria-label={ariaLabel} className={className}>
+        <SelectValue>{selected ? renderLabel(selected.value) : "—"}</SelectValue>
+      </SelectTrigger>
+      <SelectContent
+        variant="bare"
+        aria-label={ariaLabel}
+        className={`min-w-[176px] max-w-[min(320px,calc(100vw-16px))] ${menuClassName ?? ""}`}
+      >
+        {options.map((o) => (
+          <SelectItem
+            key={o.value}
+            variant="bare"
+            value={toRadix(o.value)}
+            disabled={o.disabled}
+            className="px-3 py-2 text-left"
+          >
+            {renderLabel(o.value)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -331,7 +169,8 @@ export function ConfirmProvider({
 }) {
   const [state, setState] = useState<{ opts: ConfirmOptions; resolve: (v: string | boolean | null) => void } | null>(null);
   const [inputValue, setInputValue] = useState("");
-  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   // Resolve outside the setState updater: updaters must be pure (StrictMode
   // double-invokes them in dev, which would double-resolve the promise).
   const close = useCallback((v: string | boolean | null) => {
@@ -347,70 +186,59 @@ export function ConfirmProvider({
   return (
     <ConfirmCtx.Provider value={confirm}>
       {children}
-      {state && (
-        createPortal(
-          <>
-            {/* Backdrop cancels with null, matching the Cancel button — one
-                consistent "cancelled" value for every dismiss path. */}
-            <div className="fixed inset-0 z-[90] bg-black/55 backdrop-blur-[2px]" onPointerDown={() => close(null)} />
-            <div
-              ref={dialogRef}
-              role="alertdialog"
-              aria-modal="true"
-              aria-label={state.opts.title}
-              onKeyDown={(e) => {
-                // Modal contract: Escape cancels; Tab stays inside the dialog
-                // (native confirm/prompt trapped all keyboard focus).
-                if (e.key === "Escape") {
-                  e.stopPropagation();
-                  close(null);
-                } else if (e.key === "Tab") {
-                  const focusables = dialogRef.current?.querySelectorAll<HTMLElement>("button, input, [tabindex]:not([tabindex='-1'])");
-                  if (!focusables?.length) return;
-                  const first = focusables[0];
-                  const last = focusables[focusables.length - 1];
-                  if (e.shiftKey && document.activeElement === first) {
-                    e.preventDefault();
-                    last.focus();
-                  } else if (!e.shiftKey && document.activeElement === last) {
-                    e.preventDefault();
-                    first.focus();
-                  }
-                }
-              }}
-              className={`fixed left-1/2 top-1/2 z-[95] w-[min(92vw,420px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl p-5 ${panelClassName}`}
-            >
-              <h3 className="text-[15px] font-semibold">{state.opts.title}</h3>
-              {state.opts.body && <p className="mt-2 text-[14px] leading-relaxed opacity-75">{state.opts.body}</p>}
-              {state.opts.input && (
-                <input
-                  autoFocus
-                  value={inputValue}
-                  placeholder={state.opts.input.placeholder}
-                  aria-label={state.opts.input.label ?? state.opts.title}
-                  onChange={(e) => setInputValue(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && close(inputValue.trim() === "" ? null : inputValue)}
-                  className="mt-3 w-full rounded-xl border border-white/20 bg-black/30 px-3 py-2 text-[14px] text-white outline-none placeholder:text-white/35 focus:border-white/50"
-                />
-              )}
-              <div className="mt-4 flex justify-end gap-2">
-                <button type="button" className="rounded-full border border-white/20 px-4 py-1.5 text-[13px] text-white/85 hover:text-white" onClick={() => close(null)}>
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  autoFocus={!state.opts.input}
-                  className={`rounded-full px-4 py-1.5 text-[13px] font-semibold ${state.opts.danger ? confirmClassName : "bg-white text-black hover:bg-white/90"}`}
-                  onClick={() => close(state.opts.input ? (inputValue.trim() === "" ? null : inputValue) : true)}
-                >
-                  {state.opts.confirmLabel ?? (state.opts.input ? "Save" : "Confirm")}
-                </button>
-              </div>
+      <AlertDialog open={state !== null} onOpenChange={(o) => !o && close(null)}>
+        {state && (
+          <AlertDialogContent
+            aria-label={state.opts.title}
+            // Backdrop cancels with null, matching the Cancel button — one
+            // consistent "cancelled" value for every dismiss path.
+            onOverlayPointerDown={() => close(null)}
+            // Radix focuses Cancel first; keep the original contract: the
+            // confirm button (or the text input) takes initial focus.
+            onOpenAutoFocus={(e) => {
+              e.preventDefault();
+              (state.opts.input ? inputRef.current : confirmRef.current)?.focus();
+            }}
+            className={panelClassName}
+          >
+            <AlertDialogTitle className="text-[15px] font-semibold">{state.opts.title}</AlertDialogTitle>
+            {state.opts.body && (
+              <AlertDialogDescription className="mt-2 text-[14px] leading-relaxed opacity-75">{state.opts.body}</AlertDialogDescription>
+            )}
+            {state.opts.input && (
+              <Input
+                ref={inputRef}
+                variant="bare"
+                value={inputValue}
+                placeholder={state.opts.input.placeholder}
+                aria-label={state.opts.input.label ?? state.opts.title}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && close(inputValue.trim() === "" ? null : inputValue)}
+                className="mt-3 w-full rounded-xl border border-white/20 bg-black/30 px-3 py-2 text-[14px] text-white placeholder:text-white/35 focus:border-white/50"
+              />
+            )}
+            <div className="mt-4 flex justify-end gap-2">
+              <Button
+                variant="bare"
+                size="none"
+                className="rounded-full border border-white/20 px-4 py-1.5 text-[13px] text-white/85 hover:text-white"
+                onClick={() => close(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                ref={confirmRef}
+                variant="bare"
+                size="none"
+                className={`rounded-full px-4 py-1.5 text-[13px] font-semibold ${state.opts.danger ? confirmClassName : "bg-white text-black hover:bg-white/90"}`}
+                onClick={() => close(state.opts.input ? (inputValue.trim() === "" ? null : inputValue) : true)}
+              >
+                {state.opts.confirmLabel ?? (state.opts.input ? "Save" : "Confirm")}
+              </Button>
             </div>
-          </>,
-          document.body,
-        )
-      )}
+          </AlertDialogContent>
+        )}
+      </AlertDialog>
     </ConfirmCtx.Provider>
   );
 }
@@ -446,8 +274,9 @@ export function FilePick({
   const id = useId();
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="bare"
+        size="none"
         disabled={disabled}
         aria-label={ariaLabel}
         aria-haspopup="dialog"
@@ -455,11 +284,12 @@ export function FilePick({
         className={className}
       >
         {label}
-      </button>
+      </Button>
       {/* focusable input kept for keyboard/picker semantics; visually hidden */}
-      <input
+      <Input
         ref={inputRef}
         id={id}
+        variant="bare"
         type="file"
         accept={accept}
         multiple={multiple}

@@ -14,10 +14,14 @@ function AlertDialogTrigger(props: React.ComponentProps<typeof AlertDialogPrimit
 function AlertDialogOverlay({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Overlay>) {
   return <AlertDialogPrimitive.Overlay data-slot="alert-dialog-overlay" className={cn("fixed inset-0 z-[90] bg-black/55 backdrop-blur-[2px]", className)} {...props} />;
 }
-function AlertDialogContent({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
+function AlertDialogContent({
+  className,
+  onOverlayPointerDown,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive.Content> & { onOverlayPointerDown?: React.PointerEventHandler<HTMLDivElement> }) {
   return (
     <AlertDialogPrimitive.Portal>
-      <AlertDialogOverlay />
+      <AlertDialogOverlay onPointerDown={onOverlayPointerDown} />
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
         className={cn(

@@ -27,7 +27,7 @@ function SelectTrigger({ className, children, variant = "default", ...props }: R
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDown className="size-3.5 shrink-0 opacity-60" />
+        <ChevronDown className="ml-auto size-3.5 shrink-0 opacity-60" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
