@@ -3,8 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { startAuthentication } from "@simplewebauthn/browser";
+import { toast } from "sonner";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import { CenteredCard, CenteredPage } from "@/components/CenteredCard";
+import { Field, Notice } from "@/components/shared/kit";
 import { applyLang, useT } from "@/lib/i18n";
 import { THEME_STORAGE } from "./prefs-boot";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 function applyTheme(theme: string) {
   document.documentElement.dataset.theme = theme;
@@ -63,6 +69,8 @@ export function AppPrefs() {
       // Real lock: drop the session cookie so the APIs are closed too (and a
       // reload lands on /login). Unlocking signs back in.
       void fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
+      // Toasts stack above the lock and may quote private content.
+      toast.dismiss();
       setLocked(true);
     }, idleMin * 60_000);
   }, [idleMin, locked]);
@@ -112,31 +120,42 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={t("lock.title")} className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 p-6 text-white backdrop-blur">
-      <form onSubmit={withPass} className="w-full max-w-sm">
-        <h2 className="mb-6 text-3xl font-medium uppercase tracking-tight">{t("lock.title")}</h2>
-        <input
-          type="password"
-          autoFocus
-          value={pass}
-          onChange={(e) => setPass(e.target.value)}
-          aria-label="Passphrase"
-          className="w-full rounded-xl border border-white/20 bg-black px-4 py-3 outline-none focus:border-white"
-        />
-        {err && (
-          <p role="alert" className="mt-3 text-sm text-red-400">
-            {err}
-          </p>
-        )}
-        <div className="mt-5 flex gap-3">
-          <button type="submit" className="flex-1 rounded-full bg-white px-5 py-2.5 font-medium text-black">
-            {t("lock.unlock")}
-          </button>
-          <button type="button" onClick={() => void withPasskey()} className="flex-1 rounded-full border border-white/30 px-5 py-2.5">
-            {t("lock.passkey")}
-          </button>
-        </div>
-      </form>
-    </div>
+    // Not dismissible: `open` is fixed and there is no onOpenChange, so Escape
+    // and outside clicks do nothing. Radix traps focus and makes the app inert.
+    <DialogPrimitive.Root open>
+      <DialogPrimitive.Portal>
+        {/* Not the shared DialogContent: that one is a floating panel over a
+            translucent backdrop that fades in. A lock must hide the app
+            completely from the first frame, so this is one opaque layer above
+            everything else. */}
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          className="fixed inset-0 z-[9999] overflow-y-auto bg-background outline-none"
+        >
+          <CenteredPage>
+            <CenteredCard
+              title={
+                <DialogPrimitive.Title asChild>
+                  <span>{t("lock.title")}</span>
+                </DialogPrimitive.Title>
+              }
+            >
+              <form onSubmit={withPass} className="grid gap-4">
+                <Field label="Passphrase">
+                  {(id) => <Input id={id} type="password" autoFocus value={pass} onChange={(e) => setPass(e.target.value)} />}
+                </Field>
+                {err && <Notice>{err}</Notice>}
+                <div className="grid gap-2">
+                  <Button type="submit">{t("lock.unlock")}</Button>
+                  <Button variant="outline" onClick={() => void withPasskey()}>
+                    {t("lock.passkey")}
+                  </Button>
+                </div>
+              </form>
+            </CenteredCard>
+          </CenteredPage>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

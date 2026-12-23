@@ -1,8 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Option, SelectMenu } from "./ui";
-import { CheckCircle2, Circle, HelpCircle, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { useOsView } from "@/components/os/hooks/useOsView";
+import { CheckField, Field, Hint, IconButton, SectionCard, Status, SubHeading } from "@/components/shared/kit";
+import { Option, SelectMenu } from "@/components/shared/select-menu";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { CheckCircle2, Circle, HelpCircle, Play, X } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { PROVIDER_PRESETS, PROVIDER_KINDS, type ProviderKind } from "@/lib/provider-presets";
 import { useT } from "@/lib/i18n";
 import { refreshProviders } from "../providers-store";
@@ -24,10 +33,13 @@ const PICKS: Array<[string, string]> = [
   ["code", "💻 Running code"],
 ];
 
-const card = "max-h-[calc(100dvh-32px)] w-full max-w-lg overflow-auto rounded-2xl border border-white/15 bg-neutral-950 p-6 text-white shadow-2xl";
-const input = "mt-1 w-full rounded-xl border border-white/20 bg-black px-3 py-2.5 text-sm outline-none focus:border-white";
-const btn = "rounded-full bg-white px-5 py-2 text-sm font-medium text-black disabled:opacity-40";
-const ghost = "rounded-full border border-white/25 px-5 py-2 text-sm";
+/** /os keeps the chat view mounted but hidden behind the other views. Dialogs
+ * are portalled out of that hidden pane, so they must check it themselves. */
+function useChatVisible() {
+  const pathname = usePathname() ?? "";
+  const [view] = useOsView();
+  return !pathname.startsWith("/os") || view === "chat";
+}
 
 export function useSetup() {
   const [setup, setSetup] = useState<Setup | null>(null);
@@ -45,6 +57,7 @@ export function useSetup() {
 /** First-run wizard: provider → "what you use" → voice test (Task 8.5). */
 export function SetupWizard({ setup, onClose }: { setup: Setup; onClose: () => void }) {
   const t = useT();
+  const visible = useChatVisible();
   const [step, setStep] = useState(0);
   const [kind, setKind] = useState<ProviderKind>("openrouter");
   const [form, setForm] = useState({ baseUrl: PROVIDER_PRESETS.openrouter.baseUrl, apiKey: "", model: "" });
@@ -101,120 +114,110 @@ export function SetupWizard({ setup, onClose }: { setup: Setup; onClose: () => v
     else setMsg("Voice test failed — check Settings → Voice.");
   }
 
+  const titles = [t("setup.provider"), t("setup.picks"), t("setup.voice")];
+  const descriptions = [
+    "Any OpenAI-compatible API works. Your key is encrypted at rest.",
+    "Pick as many as you like.",
+    "JARVIS speaks every reply. Change the voice any time in Settings.",
+  ];
+
   return (
-    <div role="dialog" aria-modal="true" aria-label={t("setup.title")} className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-4 backdrop-blur">
-      <div className={card}>
-        <div className="mb-5 flex items-center justify-between">
-          <span className="font-mono text-[11px] tracking-[0.2em] opacity-60">
-            {t("setup.title").toUpperCase()} · {step + 1}/3
-          </span>
-          <button type="button" aria-label={t("setup.skip")} onClick={() => void finish()} className="opacity-60 hover:opacity-100">
-            <X className="size-4" />
-          </button>
-        </div>
+    // No onOpenChange on purpose: Escape or a stray outside click must not
+    // throw away a half-typed key. The only way out is Skip or Done.
+    <Dialog open={visible}>
+      <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <DialogHeader>
+          <Hint>
+            {t("setup.title")} · {step + 1}/3
+          </Hint>
+          <DialogTitle>{titles[step]}</DialogTitle>
+          <DialogDescription>{descriptions[step]}</DialogDescription>
+        </DialogHeader>
         {step === 0 && (
           <>
-            <h2 className="text-2xl font-medium">{t("setup.provider")}</h2>
-            <p className="mt-1 text-sm opacity-70">Any OpenAI-compatible API works. Your key is encrypted at rest.</p>
-            <label className="mt-4 block text-xs opacity-70">
-              Provider
-              <SelectMenu
-                className={input}
-                menuClassName="min-w-[220px] rounded-xl border border-white/20 bg-neutral-950 py-1.5 text-sm text-white shadow-xl [&_[data-highlighted]]:bg-white/10"
-                value={kind}
-                onChange={(v) => {
-                  const k = v as ProviderKind;
-                  setKind(k);
-                  setForm({ ...form, baseUrl: PROVIDER_PRESETS[k].baseUrl });
-                }}
-              >
-                {PROVIDER_KINDS.map((k) => (
-                  <Option key={k} value={k}>
-                    {PROVIDER_PRESETS[k].label ?? k}
-                  </Option>
-                ))}
-              </SelectMenu>
-            </label>
-            <label className="mt-3 block text-xs opacity-70">
-              Base URL
-              <input className={input} value={form.baseUrl} onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} />
-            </label>
-            <label className="mt-3 block text-xs opacity-70">
-              API key
-              <input className={input} type="password" value={form.apiKey} onChange={(e) => setForm({ ...form, apiKey: e.target.value })} />
-            </label>
-            {models.length > 0 && (
-              <label className="mt-3 block text-xs opacity-70">
-                Model
+            <Field label="Provider">
+              {(id) => (
                 <SelectMenu
-                  className={input}
-                  menuClassName="min-w-[220px] rounded-xl border border-white/20 bg-neutral-950 py-1.5 text-sm text-white shadow-xl [&_[data-highlighted]]:bg-white/10"
-                  value={form.model}
-                  onChange={(v) => setForm({ ...form, model: v })}
+                  id={id}
+                  className="w-full"
+                  value={kind}
+                  onChange={(v) => {
+                    const k = v as ProviderKind;
+                    setKind(k);
+                    setForm({ ...form, baseUrl: PROVIDER_PRESETS[k].baseUrl });
+                  }}
                 >
-                  <Option value="">Pick a model…</Option>
-                  {models.map((m) => (
-                    <Option key={m} value={m}>
-                      {m}
+                  {PROVIDER_KINDS.map((k) => (
+                    <Option key={k} value={k}>
+                      {PROVIDER_PRESETS[k].label ?? k}
                     </Option>
                   ))}
                 </SelectMenu>
-              </label>
+              )}
+            </Field>
+            <Field label="Base URL">
+              {(id) => <Input id={id} value={form.baseUrl} onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} />}
+            </Field>
+            <Field label="API key">
+              {(id) => <Input id={id} type="password" value={form.apiKey} onChange={(e) => setForm({ ...form, apiKey: e.target.value })} />}
+            </Field>
+            {models.length > 0 && (
+              <Field label="Model">
+                {(id) => (
+                  <SelectMenu id={id} className="w-full" value={form.model} onChange={(v) => setForm({ ...form, model: v })}>
+                    {/* One flat array: SelectMenu does not read nested children. */}
+                    {["", ...models].map((m) => (
+                      <Option key={m} value={m}>
+                        {m || "Pick a model…"}
+                      </Option>
+                    ))}
+                  </SelectMenu>
+                )}
+              </Field>
             )}
-            {msg && <p className="mt-3 text-sm opacity-80">{msg}</p>}
-            <div className="mt-5 flex gap-2">
-              <button type="button" className={ghost} disabled={busy || !form.baseUrl} onClick={() => void test()}>
-                Test
-              </button>
-              <button type="button" className={btn} disabled={busy || !form.model} onClick={() => void saveProvider()}>
-                Continue
-              </button>
-            </div>
           </>
         )}
         {step === 1 && (
-          <>
-            <h2 className="text-2xl font-medium">{t("setup.picks")}</h2>
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              {PICKS.map(([id, label]) => {
-                const on = picks.includes(id);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setPicks(on ? picks.filter((p) => p !== id) : [...picks, id])}
-                    className={`rounded-xl border px-3 py-3 text-left text-sm ${on ? "border-white bg-white/10" : "border-white/15"}`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-5 flex gap-2">
-              <button type="button" className={btn} onClick={() => setStep(2)}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {PICKS.map(([id, label]) => (
+              <CheckField
+                key={id}
+                label={label}
+                checked={picks.includes(id)}
+                onCheckedChange={(on) => setPicks(on ? [...picks, id] : picks.filter((p) => p !== id))}
+              />
+            ))}
+          </div>
+        )}
+        <Status>{msg}</Status>
+        <DialogFooter>
+          {step < 2 && (
+            <Button variant="ghost" className="sm:mr-auto" onClick={() => void finish()}>
+              {t("setup.skip")}
+            </Button>
+          )}
+          {step === 0 && (
+            <>
+              <Button variant="outline" disabled={busy || !form.baseUrl} onClick={() => void test()}>
+                Test
+              </Button>
+              <Button disabled={busy || !form.model} onClick={() => void saveProvider()}>
                 Continue
-              </button>
-            </div>
-          </>
-        )}
-        {step === 2 && (
-          <>
-            <h2 className="text-2xl font-medium">{t("setup.voice")}</h2>
-            <p className="mt-1 text-sm opacity-70">JARVIS speaks every reply. Change the voice any time in Settings.</p>
-            {msg && <p className="mt-3 text-sm opacity-80">{msg}</p>}
-            <div className="mt-5 flex gap-2">
-              <button type="button" className={ghost} onClick={() => void testVoice()}>
-                ▶ Play
-              </button>
-              <button type="button" className={btn} onClick={() => void finish()}>
-                {t("setup.done")}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+              </Button>
+            </>
+          )}
+          {step === 1 && <Button onClick={() => setStep(2)}>Continue</Button>}
+          {step === 2 && (
+            <>
+              <Button variant="outline" onClick={() => void testVoice()}>
+                <Play aria-hidden /> Play
+              </Button>
+              <Button onClick={() => void finish()}>{t("setup.done")}</Button>
+            </>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -223,30 +226,30 @@ export function Checklist({ setup, onOpenWizard }: { setup: Setup; onOpenWizard?
   const [hidden, setHidden] = useState(false);
   if (hidden || setup.progress >= 100) return null;
   return (
-    <div className="rounded-2xl border border-current/15 p-4 text-sm">
-      <div className="mb-2 flex items-center justify-between">
-        <strong>Getting started · {setup.progress}%</strong>
-        <button type="button" aria-label="Hide checklist" onClick={() => setHidden(true)} className="opacity-60">
-          <X className="size-4" />
-        </button>
-      </div>
-      <div className="mb-3 h-1 overflow-hidden rounded-full bg-current/10">
-        <div className="h-full bg-current/60" style={{ width: `${setup.progress}%` }} />
-      </div>
-      <ul className="flex flex-col gap-1.5">
+    <SectionCard
+      title="Getting started"
+      description={`${setup.progress}% complete`}
+      action={
+        <IconButton label="Hide checklist" size="icon-sm" onClick={() => setHidden(true)}>
+          <X aria-hidden />
+        </IconButton>
+      }
+    >
+      <Progress aria-label="Setup progress" value={setup.progress} />
+      <ul className="grid gap-2 text-sm">
         {setup.checklist.map((c) => (
-          <li key={c.id} className={`flex items-center gap-2 ${c.done ? "opacity-50 line-through" : ""}`}>
-            {c.done ? <CheckCircle2 className="size-4" /> : <Circle className="size-4" />}
+          <li key={c.id} className={cn("flex items-center gap-2", c.done && "text-muted-foreground line-through")}>
+            {c.done ? <CheckCircle2 className="size-4 shrink-0" role="img" aria-label="Done" /> : <Circle className="size-4 shrink-0" role="img" aria-label="To do" />}
             {c.label}
           </li>
         ))}
       </ul>
       {onOpenWizard && (
-        <button type="button" onClick={onOpenWizard} className="mt-3 text-xs underline opacity-70">
+        <Button variant="outline" size="sm" className="self-start" onClick={onOpenWizard}>
           Run setup again
-        </button>
+        </Button>
       )}
-    </div>
+    </SectionCard>
   );
 }
 
@@ -282,42 +285,42 @@ export function GuideButton() {
   }
   return (
     <>
-      <button type="button" aria-label={t("guide.title")} data-tip={t("guide.title")} onClick={() => setOpen(true)} className="inline-flex size-8 items-center justify-center rounded-full opacity-70 hover:opacity-100">
-        <HelpCircle className="size-4" />
-      </button>
-      {open && (
-        <div role="dialog" aria-modal="true" aria-label={t("guide.title")} className="fixed inset-0 z-[85] flex items-center justify-center bg-black/80 p-4" onClick={() => setOpen(false)}>
-          <div className={`${card} max-h-[85vh] max-w-2xl overflow-auto`} onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-2xl font-medium">{t("guide.title")}</h2>
-              <button type="button" aria-label="Close" onClick={() => setOpen(false)}>
-                <X className="size-4" />
-              </button>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {TILES.map(([title, body]) => (
-                <div key={title} className="rounded-xl border border-white/10 p-3">
-                  <strong className="text-sm">{title}</strong>
-                  <p className="mt-1 text-xs opacity-70">{body}</p>
-                </div>
-              ))}
-            </div>
-            <form onSubmit={ask} className="mt-5 flex gap-2">
-              <input className={input} placeholder={t("guide.ask")} value={q} onChange={(e) => setQ(e.target.value)} />
-              <button type="submit" className={btn} disabled={busy}>
-                {busy ? "…" : "Ask"}
-              </button>
-            </form>
-            {a && <p className="mt-3 text-sm whitespace-pre-wrap opacity-85">{a}</p>}
-          </div>
-        </div>
-      )}
+      <IconButton label={t("guide.title")} size="icon-sm" onClick={() => setOpen(true)}>
+        <HelpCircle aria-hidden />
+      </IconButton>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent aria-describedby={undefined} className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{t("guide.title")}</DialogTitle>
+          </DialogHeader>
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {TILES.map(([title, body]) => (
+              <li key={title} className="grid content-start gap-1">
+                <SubHeading>{title}</SubHeading>
+                <Hint>{body}</Hint>
+              </li>
+            ))}
+          </ul>
+          <form onSubmit={ask} className="flex gap-2">
+            <Input className="flex-1" aria-label={t("guide.ask")} placeholder={t("guide.ask")} value={q} onChange={(e) => setQ(e.target.value)} />
+            <Button type="submit" disabled={busy}>
+              {busy && <Spinner />} Ask
+            </Button>
+          </form>
+          {a && (
+            <p role="status" className="text-sm break-words whitespace-pre-wrap">
+              {a}
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
 
 /** Share-target landing: /os?shared=<inboxId> → Improve / Ask / Save note. */
 export function SharedSheet({ onAsk, onImprove }: { onAsk: (text: string) => void; onImprove: (text: string) => void }) {
+  const visible = useChatVisible();
   const [item, setItem] = useState<{ id: number; content: string; name: string; kind: string } | null>(null);
   const [msg, setMsg] = useState("");
   useEffect(() => {
@@ -340,24 +343,22 @@ export function SharedSheet({ onAsk, onImprove }: { onAsk: (text: string) => voi
     setMsg("");
   };
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-x-0 bottom-0 z-[80] flex justify-center p-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
-      <div className={card}>
-        {msg ? (
-          <p>{msg}</p>
-        ) : (
-          <>
-            <span className="font-mono text-[11px] tracking-[0.2em] opacity-60">SHARED TO JARVIS</span>
-            <p className="mt-2 line-clamp-4 text-sm whitespace-pre-wrap">{text}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" className={btn} onClick={() => (onImprove(text), close())}>
-                Improve
-              </button>
-              <button type="button" className={ghost} onClick={() => (onAsk(text), close())}>
-                Ask JARVIS
-              </button>
-              <button
-                type="button"
-                className={ghost}
+    // No onOpenChange on purpose: the shared item is only reachable once, so
+    // Escape or an outside click must not drop it.
+    <Dialog open={visible}>
+      <DialogContent showCloseButton={false} aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>Shared to JARVIS</DialogTitle>
+        </DialogHeader>
+        {msg ? <Status>{msg}</Status> : <p className="line-clamp-4 text-sm break-words whitespace-pre-wrap">{text}</p>}
+        <DialogFooter>
+          <Button variant="ghost" className="sm:mr-auto" onClick={close}>
+            Close
+          </Button>
+          {!msg && (
+            <>
+              <Button
+                variant="outline"
                 onClick={() =>
                   void fetch("/api/data/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: text.slice(0, 60) || "Shared", body: text }) }).then(() =>
                     setMsg("Saved as a note."),
@@ -365,14 +366,15 @@ export function SharedSheet({ onAsk, onImprove }: { onAsk: (text: string) => voi
                 }
               >
                 Save note
-              </button>
-              <button type="button" className={ghost} onClick={close}>
-                Close
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+              </Button>
+              <Button variant="outline" onClick={() => (onAsk(text), close())}>
+                Ask JARVIS
+              </Button>
+              <Button onClick={() => (onImprove(text), close())}>Improve</Button>
+            </>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

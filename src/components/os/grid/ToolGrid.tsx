@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { InfiniteGrid, WebGLUnsupportedError, type GridCard } from "./infinite-grid";
 import { buildToolCards, gridOptionsFor } from "./tool-tiles";
 
@@ -78,17 +79,17 @@ export function ToolGrid({ active, onPick }: { active: boolean; onPick: (title: 
         <div className="absolute inset-0 flex items-center overflow-x-auto os-scrollbar">
           <div className="flex w-max gap-6 px-6">
             {fallbackCards.map((c) => (
-              <button
+              <Button
                 key={c.title}
-                type="button"
+                variant="osTile"
+                size="none"
                 onClick={() => onPick(c.title)}
-                className="shrink-0 overflow-hidden rounded-md"
                 aria-label={c.title}
               >
                 {/* Baked data-URL canvas art: next/image adds nothing here. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={c.image} alt="" className="h-56 w-56 object-cover" />
-              </button>
+              </Button>
             ))}
           </div>
         </div>

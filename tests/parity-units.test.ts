@@ -11,7 +11,7 @@ import { DICTS, en } from "@/lib/i18n/dict";
 import { translate, dirFor } from "@/lib/i18n";
 import { replyLanguageInstruction } from "@/lib/i18n/reply-language";
 import { attachVersions, selectVersion, approvalExpired, stampApprovals, APPROVAL_TTL_MS } from "@/components/chat/parity/ChatExtras";
-import { diffWords } from "@/components/chat/parity/DataPanels";
+import { diffWords } from "@/components/data/diff-words";
 
 const msg = (id: string, role: "user" | "assistant", text: string, metadata?: unknown): UIMessage => ({
   id,
@@ -155,31 +155,46 @@ describe("i18n (9.2)", () => {
   });
 });
 
-describe("light theme contrast (9.1)", () => {
+describe("theme contrast (9.1)", () => {
   const css = readFileSync("src/app/globals.css", "utf8");
-  const block = css.slice(css.indexOf(':root[data-theme="light"]'));
-  const v = (name: string) => block.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`))?.[1];
-  const lum = (hex: string) => {
-    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const lightAt = css.indexOf(':root[data-theme="light"] {');
+  const dark = css.slice(0, lightAt);
+  const light = css.slice(lightAt);
+  /** Relative luminance of a `#rrggbb` or `oklch(L C H)` token. */
+  const lum = (block: string, name: string): number => {
+    const raw = block.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1] ?? "";
+    if (raw.startsWith("#")) {
+      const c = [1, 3, 5].map((i) => parseInt(raw.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+    const ok = raw.match(/^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/);
+    if (!ok) throw new Error(`no opaque colour for ${name}: "${raw}"`);
+    const [L, C, H] = ok.slice(1).map(Number);
+    const a = C * Math.cos((H * Math.PI) / 180);
+    const b = C * Math.sin((H * Math.PI) / 180);
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map((x) => Math.min(1, Math.max(0, x)));
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
   };
-  const ratio = (a: string, b: string) => {
-    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-    return (x + 0.05) / (y + 0.05);
-  };
-  it.each([
+  const PAIRS = [
     ["--foreground", "--background"],
-    ["--foreground-muted", "--background"],
-    ["--foreground", "--surface"],
+    ["--muted-foreground", "--background"],
+    ["--muted-foreground", "--card"],
+    ["--card-foreground", "--card"],
+    ["--primary-foreground", "--primary"],
+    ["--secondary-foreground", "--secondary"],
+    ["--destructive", "--background"],
     ["--color-os-bright", "--color-os-bg"],
     ["--color-os-grey", "--color-os-bg"],
     ["--color-os-soft", "--color-os-panel"],
     ["--color-os-ink", "--color-os-bright"],
-  ])("%s on %s ≥ 4.5:1", (fg, bg) => {
-    const a = v(fg);
-    const b = v(bg);
-    expect(a && b).toBeTruthy();
-    expect(ratio(a!, b!)).toBeGreaterThanOrEqual(4.5);
+  ] as const;
+  it.each(PAIRS.flatMap(([fg, bg]) => [["dark", fg, bg], ["light", fg, bg]] as const))("%s: %s on %s ≥ 4.5:1", (theme, fg, bg) => {
+    const block = theme === "dark" ? dark : light;
+    const [x, y] = [lum(block, fg), lum(block, bg)].sort((p, q) => q - p);
+    expect((x + 0.05) / (y + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

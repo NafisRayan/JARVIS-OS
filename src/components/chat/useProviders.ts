@@ -10,7 +10,7 @@ import {
   setProvidersState,
   subscribeProviders,
 } from "./providers-store";
-import { useConfirm } from "@/components/chat/parity/ui";
+import { useConfirm } from "@/components/shared/confirm";
 
 export type { PublicProvider };
 

@@ -1,0 +1,255 @@
+"use client";
+
+import { useId, type ComponentProps, type ComponentType, type ReactNode } from "react";
+import { RotateCw } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { RadioGroupItem } from "@/components/ui/radio-group";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { ListState } from "@/lib/data-api";
+import { cn } from "@/lib/cn";
+
+/* Compositions of the shadcn primitives that both UIs repeat. Views import
+ * from here or from components/ui and only pass layout classes. */
+
+/** Titled card: the unit of every settings / data page. */
+export function SectionCard({
+  title,
+  description,
+  action,
+  children,
+  className,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <Card className={cn("min-w-0", className)}>
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2}>
+          {title}
+        </CardTitle>
+        {description && <CardDescription>{description}</CardDescription>}
+        {action && <CardAction>{action}</CardAction>}
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">{children}</CardContent>
+    </Card>
+  );
+}
+
+/** Label above a control. `children` receives the id to put on the control,
+ * so the label is always associated. */
+export function Field({
+  label,
+  hint,
+  children,
+  className,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  children: (id: string) => ReactNode;
+  className?: string;
+}) {
+  const id = useId();
+  return (
+    <div className={cn("grid min-w-0 gap-2", className)}>
+      <Label htmlFor={id}>{label}</Label>
+      {children(id)}
+      {hint && <Hint>{hint}</Hint>}
+    </div>
+  );
+}
+
+/** Checkbox with its label. */
+export function CheckField({
+  label,
+  className,
+  onCheckedChange,
+  ...props
+}: { label: ReactNode; onCheckedChange?: (checked: boolean) => void } & Omit<ComponentProps<typeof Checkbox>, "id" | "onCheckedChange">) {
+  const id = useId();
+  return (
+    <div className={cn("flex min-w-0 items-center gap-2", className)}>
+      <Checkbox id={id} onCheckedChange={(v) => onCheckedChange?.(v === true)} {...props} />
+      <Label htmlFor={id} className="min-w-0 leading-normal font-normal">
+        {label}
+      </Label>
+    </div>
+  );
+}
+
+/** Switch row: label (and optional help) left, switch right. */
+export function SwitchField({
+  label,
+  hint,
+  className,
+  ...props
+}: { label: ReactNode; hint?: ReactNode } & Omit<ComponentProps<typeof Switch>, "id">) {
+  const id = useId();
+  return (
+    <div className={cn("flex items-center justify-between gap-4", className)}>
+      <div className="grid min-w-0 gap-1">
+        <Label htmlFor={id}>{label}</Label>
+        {hint && <Hint>{hint}</Hint>}
+      </div>
+      <Switch id={id} {...props} />
+    </div>
+  );
+}
+
+/** One labelled option inside a RadioGroup. */
+export function RadioField({ label, className, ...props }: { label: ReactNode } & Omit<ComponentProps<typeof RadioGroupItem>, "id">) {
+  const id = useId();
+  return (
+    <div className={cn("flex min-w-0 items-center gap-2", className)}>
+      <RadioGroupItem id={id} {...props} />
+      <Label htmlFor={id} className="min-w-0 leading-normal font-normal">
+        {label}
+      </Label>
+    </div>
+  );
+}
+
+/** Small explanatory copy. */
+export function Hint({ className, ...props }: ComponentProps<"p">) {
+  return <p className={cn("text-sm text-muted-foreground", className)} {...props} />;
+}
+
+/** Inline status text, announced politely. Renders nothing when empty. */
+export function Status({ children, className }: { children: ReactNode; className?: string }) {
+  if (!children) return null;
+  return (
+    <p role="status" className={cn("text-sm break-words text-muted-foreground", className)}>
+      {children}
+    </p>
+  );
+}
+
+/** Error message box. */
+export function Notice({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <Alert variant="destructive" className={className}>
+      <AlertDescription className="break-words">{children}</AlertDescription>
+    </Alert>
+  );
+}
+
+/** Sub-heading inside a card. */
+export function SubHeading({ className, ...props }: ComponentProps<"h3">) {
+  return <h3 className={cn("text-sm font-medium", className)} {...props} />;
+}
+
+/** Wrap any control that needs a hover/focus tooltip. */
+export function Tip({ label, side, children }: { label: ReactNode; side?: ComponentProps<typeof TooltipContent>["side"]; children: ReactNode }) {
+  return (
+    <Tooltip>
+      {/* Only keyboard focus opens it: closing a dialog hands focus back to its
+          trigger, and the tooltip would pop up uninvited. */}
+      <TooltipTrigger asChild onFocus={(e) => !e.currentTarget.matches(":focus-visible") && e.preventDefault()}>
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side={side}>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Icon-only button; `label` is both the accessible name and the tooltip. */
+export function IconButton({
+  label,
+  variant = "ghost",
+  size = "icon",
+  side,
+  ...props
+}: { label: string; side?: ComponentProps<typeof TooltipContent>["side"] } & Omit<ComponentProps<typeof Button>, "aria-label">) {
+  return (
+    <Tip label={label} side={side}>
+      <Button variant={variant} size={size} aria-label={label} {...props} />
+    </Tip>
+  );
+}
+
+/** Tab strip whose panels the caller renders itself. */
+export function SegmentedTabs<T extends string>({
+  items,
+  active,
+  onSelect,
+  className,
+  "aria-label": ariaLabel,
+}: {
+  items: readonly { id: T; label: string; icon?: ComponentType<{ className?: string }> }[];
+  active: T;
+  onSelect: (id: T) => void;
+  className?: string;
+  "aria-label"?: string;
+}) {
+  return (
+    <Tabs value={active} onValueChange={(v) => onSelect(v as T)} className={cn("max-w-full min-w-0", className)}>
+      <TabsList aria-label={ariaLabel} className="max-w-full justify-start overflow-x-auto no-scrollbar">
+        {items.map(({ id, label, icon: Icon }) => (
+          <TabsTrigger key={id} value={id}>
+            {Icon && <Icon aria-hidden />}
+            {label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  );
+}
+
+/** Bordered, scrollable list. */
+export function List({ className, ...props }: ComponentProps<"ul">) {
+  return <ul className={cn("max-h-90 divide-y overflow-y-auto rounded-md border", className)} {...props} />;
+}
+
+/** List row: content grows, trailing actions stay put. */
+export function ListRow({ className, ...props }: ComponentProps<"li">) {
+  return <li className={cn("flex items-center gap-2 px-3 py-2 text-sm", className)} {...props} />;
+}
+
+/** Loading / error / empty states around a section's list. */
+export function ListBody<T>({
+  state,
+  loading,
+  retry,
+  noun,
+  empty,
+  children,
+}: {
+  state: ListState<T>;
+  loading: boolean;
+  retry: () => void;
+  noun: string;
+  empty: ReactNode;
+  children: (items: T[]) => ReactNode;
+}) {
+  if (state.status === "error") {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <Notice>Failed to load {noun} — your session may have expired.</Notice>
+        <Button variant="outline" size="sm" onClick={retry}>
+          <RotateCw aria-hidden /> Retry
+        </Button>
+      </div>
+    );
+  }
+  if (state.status === "idle") {
+    if (!loading) return null;
+    return (
+      <div role="status" aria-label={`Loading ${noun}`} className="grid gap-2">
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-9 w-2/3" />
+      </div>
+    );
+  }
+  if (state.items.length === 0) return <Hint>{empty}</Hint>;
+  return <List>{children(state.items)}</List>;
+}

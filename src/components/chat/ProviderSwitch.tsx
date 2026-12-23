@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Option, SelectMenu } from "./parity/ui";
+import { Option, SelectMenu } from "@/components/shared/select-menu";
 import { useProviders } from "./useProviders";
 import { watchActiveProvider, type ActiveProviderInfo } from "./providers-store";
 
@@ -10,16 +10,14 @@ type Props = {
    * edited or deleted in Settings (both stay mounted in /os). */
   onSwitched: (active: ActiveProviderInfo) => void;
   onError?: (message: string) => void;
+  /** Layout only. */
   className?: string;
-  menuClassName?: string;
 };
 
-/** Composer-header quick switch between provider profiles. A shared SelectMenu
- * listbox (custom popover, keyboard + screen-reader friendly) themed by each
- * skin via className/menuClassName. Renders nothing until there are at least
- * two profiles to switch between, but keeps the header in sync with the
- * active provider either way. */
-export function ProviderSwitch({ onSwitched, onError, className, menuClassName }: Props) {
+/** Composer-header quick switch between provider profiles. Renders
+ * nothing until there are at least two profiles to switch between, but keeps
+ * the header in sync with the active provider either way. */
+export function ProviderSwitch({ onSwitched, onError, className }: Props) {
   const { providers, activeId, activate } = useProviders();
   const onSwitchedRef = useRef(onSwitched);
   useEffect(() => {
@@ -39,7 +37,6 @@ export function ProviderSwitch({ onSwitched, onError, className, menuClassName }
       value={activeId != null ? String(activeId) : ""}
       onChange={(v) => void pick(Number(v))}
       className={className}
-      menuClassName={menuClassName}
     >
       {providers.map((p) => (
         <Option key={p.id} value={String(p.id)}>
