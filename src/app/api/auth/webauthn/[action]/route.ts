@@ -1,5 +1,5 @@
 import { NextResponse, connection } from "next/server";
-import { expectedSessionToken, SESSION_COOKIE } from "@/lib/auth";
+import { issueSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { recordSuccess } from "@/lib/auth-guard";
 import { ownerOnly, requireOwner, requireSession, unauthorized } from "@/lib/route-auth";
 import {
@@ -54,7 +54,7 @@ export async function POST(request: Request, ctx: Ctx) {
         if (!ok) return NextResponse.json({ error: "Passkey not recognised." }, { status: 401 });
         await recordSuccess();
         const res = NextResponse.json({ ok: true });
-        res.cookies.set(SESSION_COOKIE, await expectedSessionToken(), {
+        res.cookies.set(SESSION_COOKIE, await issueSessionToken(), {
           httpOnly: true,
           sameSite: "lax",
           secure: process.env.NODE_ENV === "production",

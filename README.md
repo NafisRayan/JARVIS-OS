@@ -149,7 +149,7 @@ See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for the full production checklist.
 <details>
 <summary><strong>Scheduled Agents & Free 5-Minute Cron</strong></summary>
 
-- `GET/POST /api/cron` runs due digests, monitors, and reminders using a session cookie or `x-jarvis-key: <JARVIS_PASSPHRASE>`.
+- `GET/POST /api/cron` runs due digests, monitors, and reminders using `Authorization: Bearer <CRON_SECRET>` (or `x-jarvis-key: <CRON_SECRET>`); a session cookie works for `POST` only. The login passphrase is not accepted. Set `CRON_SECRET` on the app.
 - `vercel.json` schedules a daily cron on Hobby; enable `.github/workflows/cron.yml` with `JARVIS_CRON_URL` and `JARVIS_CRON_KEY` secrets for free 5-minute ticks.
 
 </details>

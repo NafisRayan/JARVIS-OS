@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { expectedSessionToken, passphrase, safeEqual, SESSION_COOKIE } from "@/lib/auth";
+import { issueSessionToken, passphrase, safeEqual, SESSION_COOKIE } from "@/lib/auth";
 import { lockedFor, recordFailure, recordSuccess } from "@/lib/auth-guard";
 
 /** Delay every failed attempt so an internet-reachable deployment can't be
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "wrong passphrase" }, { status: 401 });
   }
   await recordSuccess();
-  const token = await expectedSessionToken();
+  const token = await issueSessionToken();
   const res = NextResponse.json({ ok: true });
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,

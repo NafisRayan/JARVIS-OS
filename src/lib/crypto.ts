@@ -1,15 +1,27 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
 /* Secrets at rest: AES-256-GCM. Format `v1:<iv>:<tag>:<ct>` (base64 parts).
- * Key = SHA-256(JARVIS_SECRET_KEY || JARVIS_PASSPHRASE || "jarvis").
+ * Key = SHA-256(JARVIS_SECRET_KEY || JARVIS_PASSPHRASE); the "jarvis" default is dev-only.
  * Legacy plaintext values are passed through by decryptSecret. */
 
 const PREFIX = "v1:";
 
+let warnedFallback = false;
+
 function key(): Buffer {
-  const material =
-    process.env.JARVIS_SECRET_KEY || process.env.JARVIS_PASSPHRASE || "jarvis";
-  return createHash("sha256").update(material).digest();
+  const explicit = process.env.JARVIS_SECRET_KEY?.trim();
+  const passphrase = process.env.JARVIS_PASSPHRASE?.trim();
+  const production = process.env.NODE_ENV === "production";
+  // The well-known "jarvis" default is dev-only: in production a missing key
+  // must fail loudly rather than encrypt with a guessable value.
+  if (!explicit && !passphrase && production) {
+    throw new Error("JARVIS_SECRET_KEY (or JARVIS_PASSPHRASE) must be set to encrypt secrets in production.");
+  }
+  if (!explicit && production && !warnedFallback) {
+    warnedFallback = true;
+    console.warn("[crypto] JARVIS_SECRET_KEY is not set; deriving the secrets key from JARVIS_PASSPHRASE. Set JARVIS_SECRET_KEY so a passphrase change does not orphan stored secrets.");
+  }
+  return createHash("sha256").update(explicit || passphrase || "jarvis").digest();
 }
 
 export function isEncrypted(value: string): boolean {
@@ -43,7 +55,10 @@ export function decryptJson<T>(value: string | null | undefined, fallback: T): T
   if (!value) return fallback;
   try {
     return JSON.parse(decryptSecret(value)) as T;
-  } catch {
+  } catch (err) {
+    // Wrong/rotated key or corrupt value: surface it instead of silently
+    // pretending the secret never existed.
+    console.error("[crypto] decryptJson failed; using fallback:", err instanceof Error ? err.message : err);
     return fallback;
   }
 }

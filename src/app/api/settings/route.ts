@@ -8,7 +8,11 @@ export async function GET() {
   const s = await getSettings();
   // Display-only: whether the Telegram bridge env vars are present (not persisted).
   const telegramConfigured = Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_WEBHOOK_SECRET);
-  return NextResponse.json({ ...toPublicSettings(s), telegramConfigured });
+  const pub = toPublicSettings(s);
+  // The hook secret authorises automations: only the owner device may read it,
+  // not a paired (possibly lost) device.
+  if (!(await requireOwner())) pub.hookSecret = "";
+  return NextResponse.json({ ...pub, telegramConfigured });
 }
 
 const SettingsPatch = z
