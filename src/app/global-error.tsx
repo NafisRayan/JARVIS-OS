@@ -1,5 +1,12 @@
 "use client";
 
+import { CenteredCard, CenteredPage } from "@/components/CenteredCard";
+import { Button } from "@/components/ui/button";
+import { jakarta, plexMono } from "./fonts";
+// This file replaces the root layout, so it brings its own styles and fonts
+// and may only use primitives that need no provider (no tooltips or confirm).
+import "./globals.css";
+
 export default function GlobalError({
   error,
   reset,
@@ -8,19 +15,15 @@ export default function GlobalError({
   reset: () => void;
 }) {
   return (
-    <html lang="en">
-      <body className="flex min-h-[100dvh] flex-col items-center justify-center bg-neutral-950 px-6 text-center text-neutral-100 antialiased">
-        <h1 className="text-xl font-semibold tracking-tight">Application error</h1>
-        <p className="mt-2 max-w-md text-sm text-neutral-400">
-          {error.message || "A critical error occurred. Reload or try again."}
-        </p>
-        <button
-          type="button"
-          onClick={() => reset()}
-          className="mt-6 rounded-full bg-white px-5 py-2 text-sm font-medium text-neutral-950 transition hover:bg-neutral-200"
-        >
-          Reload
-        </button>
+    <html lang="en" className={`${jakarta.variable} ${plexMono.variable} antialiased`}>
+      <body>
+        <CenteredPage>
+          <CenteredCard title="Application error" description={error.message || "A critical error occurred. Reload or try again."}>
+            <Button className="w-full" onClick={() => reset()}>
+              Reload
+            </Button>
+          </CenteredCard>
+        </CenteredPage>
       </body>
     </html>
   );

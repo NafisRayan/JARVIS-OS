@@ -2,6 +2,10 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
+import { CenteredCard, CenteredPage } from "@/components/CenteredCard";
+import { Field, Notice } from "@/components/shared/kit";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 /** Landing page for a scanned pairing QR (/pair/<code>). Public: it trades the
  * single-use code for this device's own revocable session. */
@@ -45,36 +49,27 @@ function PairForm() {
   }
 
   return (
-    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-os-bg px-4 font-os-sans text-os-bright">
-      <form onSubmit={pair} className="w-full max-w-[420px] py-10">
-        <span className="mb-3.5 block font-os-mono text-[11px] tracking-widest text-os-grey">PAIR DEVICE</span>
-        <h1 className="text-[clamp(32px,6vw,56px)] leading-[0.94] font-medium tracking-[-0.028em] uppercase">Jarvis</h1>
-        <p className="mt-3 text-[15px] text-os-grey-2">
-          Code <span className="font-os-mono text-os-bright">{code}</span>. Name this device to finish pairing.
-        </p>
-        <label className="mt-8 block">
-          <span className="mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-os-soft">DEVICE NAME</span>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Pixel 9"
-            maxLength={64}
-            className="w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none focus:border-os-bright"
-          />
-        </label>
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-red-400">
-            {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={busy}
-          className="mt-6 w-full rounded-full bg-os-bright px-6 py-3 font-medium text-os-bg disabled:opacity-50"
-        >
-          {busy ? "Pairing…" : "Pair this device"}
-        </button>
-      </form>
-    </div>
+    <CenteredPage>
+      <CenteredCard
+        title="Pair with Jarvis"
+        description={
+          <>
+            Code <span className="font-mono text-foreground">{code}</span>. Name this device to finish pairing.
+          </>
+        }
+      >
+        <form onSubmit={pair} className="grid gap-4">
+          <Field label="Device name">
+            {(id) => (
+              <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Pixel 9" maxLength={64} />
+            )}
+          </Field>
+          {error && <Notice>{error}</Notice>}
+          <Button type="submit" disabled={busy}>
+            {busy ? "Pairing…" : "Pair this device"}
+          </Button>
+        </form>
+      </CenteredCard>
+    </CenteredPage>
   );
 }

@@ -1,15 +1,17 @@
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
 
 /** "SOUND [ON|OFF]" with a 4-bar equalizer — gates spoken replies. */
 export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle: () => void; className?: string }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="osText"
+      size="none"
       onClick={onToggle}
       aria-pressed={on}
       className={cn(
         // Text-only control was ~20px tall — far under the 40px touch floor.
-        "flex min-h-10 items-center gap-2.5 px-1 py-1 font-os-mono text-xs tracking-[0.04em] whitespace-nowrap text-os-soft hover:text-os-bright sm:min-h-0 sm:px-0 sm:py-0 sm:text-[13px]",
+        "flex min-h-10 items-center gap-2.5 px-1 py-1 text-xs tracking-[0.04em] whitespace-nowrap sm:min-h-0 sm:px-0 sm:py-0 sm:text-[13px]",
         className,
       )}
     >
@@ -23,6 +25,6 @@ export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle
         ))}
       </span>
       SOUND [{on ? "ON" : "OFF"}]
-    </button>
+    </Button>
   );
 }

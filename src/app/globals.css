@@ -1,80 +1,80 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
-/*
- * "Neon noir" theme: near-black canvas, pink→magenta→violet brand gradient.
- * bg #070709 · surface #16161c · accent #ec4899 · violet #a855f7
- * pill radii · glass/glow/orb utilities · 250ms ease motion
- */
+/* Dark is the default theme. Light is opt-in: <html data-theme="light">, or
+ * data-theme="system" with a light OS preference. */
+@custom-variant dark {
+  &:where(:root:not([data-theme="light"], [data-theme="system"]) *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root[data-theme="system"] *) {
+      @slot;
+    }
+  }
+}
+
+/* Stock shadcn/ui neutral theme. */
 :root {
-  /* The default theme is dark; without this Firefox renders native light
-   * scrollbars, autofills and form controls against it. */
   color-scheme: dark;
-  --background: #070709;
-  --surface: #16161c;         /* composer, cards, menus */
-  --surface-hover: #1f1f27;   /* hover value shift */
-  --foreground: #f4f4f6;      /* primary text */
-  --foreground-muted: #9a9aa5;/* secondary text */
-  --border: #23232b;
-  --input: #16161c;
-  --accent: #ec4899;          /* brand pink */
-  --accent-hover: #f472b6;    /* hover */
-  --accent-deep: #db2777;     /* AA-safe pink under white text (≥4.5:1) */
-  --accent-soft: #ffd7ee;     /* tonal container */
-  --on-accent-soft: #4a0e2e;
-  --link: #f0abfc;            /* pink links/focus */
-  --success: #34d399;
-  --danger: #f87171;
-  --warning: #fbbf24;
-  --grad-brand: linear-gradient(135deg, #ff8ae0 0%, #ec4899 45%, #a855f7 100%);
-  /* Text sitting on brand gradients/solid accents — white, tokenized so it
-   * can't drift from the gradient definition. */
-  --on-brand: #ffffff;
-  /* Solid control knobs (voice FABs): white circle, near-black icon. */
-  --knob: #ffffff;
-  --on-knob: #000000;
-  /* Decorative gradient (orbs, halos). Not safe for white text. */
-  --grad-brand-deep: linear-gradient(135deg, #db2777 0%, #c026d3 50%, #7c3aed 100%); /* AA-safe under white text */
-  --glow: 0 10px 40px -12px rgba(236, 72, 153, 0.5);
+  --radius: 0.625rem;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  /* Status colours shadcn does not define. */
+  --success: oklch(0.765 0.177 163.223);
+  --warning: oklch(0.828 0.189 84.429);
 }
 
 @theme inline {
   --color-background: var(--background);
-  --color-surface: var(--surface);
-  --color-surface-hover: var(--surface-hover);
   --color-foreground: var(--foreground);
-  --color-muted: var(--foreground-muted);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-accent-deep: var(--accent-deep);
-  --color-accent-soft: var(--accent-soft);
-  --color-on-accent-soft: var(--on-accent-soft);
-  --color-on-brand: var(--on-brand);
-  --color-knob: var(--knob);
-  --color-on-knob: var(--on-knob);
-  --color-link: var(--link);
+  --color-ring: var(--ring);
   --color-success: var(--success);
-  --color-danger: var(--danger);
   --color-warning: var(--warning);
 
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 
-  /* Generous, smooth radius scale. */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-2xl: 24px;
-  --radius-3xl: 28px;
-
-  /* Uniform motion: every transition is 250ms ease. */
-  --default-transition-duration: 250ms;
-  --default-transition-timing-function: ease;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 /*
- * /os theme: near-black canvas, white type, hairlines, pill chrome.
+ * Tools-page theme (/os#/tools and the floating /os nav). Everything else uses
+ * the shadcn tokens above. Near-black canvas, white type, hairlines, pills.
  * Utilities: bg-os-bg, text-os-grey, border-os-hairline, bg-os-pill,
  * font-os-sans / font-os-mono, ease-os, animate-os-eq / animate-os-pulse.
  */
@@ -95,6 +95,7 @@
   /* Pure-white accents (primary pills, bright borders) — tokenized so the
    * 100+ components using them follow one definition. */
   --color-os-bright: #ffffff;
+  --color-os-focus: #f0abfc;
 
   --font-os-sans: -apple-system, "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
   --font-os-mono: var(--font-plex-mono), "Courier New", monospace;
@@ -139,29 +140,10 @@
   scrollbar-color: #3a3a3a transparent;
 }
 
-/* Type scale. */
-@utility text-display {
-  font-size: clamp(2rem, 6vw, 3rem);
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-@utility text-heading {
-  font-size: clamp(1.375rem, 4vw, 2rem);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
 @utility content-auto {
   content-visibility: auto;
   contain-intrinsic-size: auto 120px;
 }
-@utility text-body {
-  font-size: 16px;
-  font-weight: 400;
-  line-height: 1.5;
-}
-
 html,
 body {
   height: 100%;
@@ -172,46 +154,23 @@ body {
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground); /* default text */
   font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.5;
 }
 
 @layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
   button,
   a,
   input,
   select,
   textarea {
     touch-action: manipulation;
-    transition:
-      background-color 250ms ease,
-      border-color 250ms ease,
-      color 250ms ease,
-      opacity 250ms ease;
   }
-
-  input[type="checkbox"],
-  input[type="radio"] {
-    accent-color: var(--accent);
-  }
-
-  /* 2px focus indicator, 2px offset. */
-  :focus-visible {
-    outline: 2px solid var(--link);
-    outline-offset: 2px;
-  }
-}
-
-/* ---- Brand gradient & surface treatments ---- */
-
-@utility grad-brand {
-  background-image: var(--grad-brand);
-}
-@utility grad-brand-deep {
-  background-image: var(--grad-brand-deep);
 }
 
 /* Horizontal/vertical scrollers: scrollable but chrome-less. */
@@ -228,13 +187,13 @@ body {
   position: absolute;
   inset: 0;
   border-radius: 9999px;
-  background-image: var(--grad-brand);
+  background-image: linear-gradient(135deg, #ff8ae0 0%, #ec4899 45%, #a855f7 100%);
   filter: blur(28px);
   opacity: 0.45;
 }
 .orb {
   background: radial-gradient(circle at 32% 28%, #ff8ae0, #ec4899 48%, #7c3aed 95%);
-  box-shadow: var(--glow);
+  box-shadow: 0 10px 40px -12px rgba(236, 72, 153, 0.5);
 }
 .orb-idle {
   animation: orb-breathe 4.5s ease-in-out infinite;
@@ -271,94 +230,6 @@ textarea {
   field-sizing: content;
 }
 
-/* Material Symbols Rounded glyph mechanics */
-.material-symbols-rounded {
-  font-family: "Material Symbols Rounded";
-  font-weight: normal;
-  font-style: normal;
-  display: inline-block;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  font-feature-settings: "liga";
-  -webkit-font-smoothing: antialiased;
-  overflow: hidden;
-}
-
-/* Styled tooltip replacing the native title= bubble. Any element with
- * data-tip shows it on hover and keyboard focus; phones never hover, so the
- * attribute is purely additive there (labels/aria carry the semantics). */
-[data-tip] {
-  position: relative;
-}
-[data-tip]:hover::after,
-[data-tip]:focus-visible::after {
-  content: attr(data-tip);
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(240px, 80vw);
-  padding: 5px 9px;
-  border-radius: 8px;
-  background: rgb(10 10 12 / 0.94);
-  border: 1px solid rgb(255 255 255 / 0.14);
-  color: #f4f4f6;
-  font-size: 11px;
-  line-height: 1.35;
-  white-space: normal;
-  width: max-content;
-  text-align: center;
-  pointer-events: none;
-  z-index: 90;
-}
-:root[data-theme="light"] [data-tip]:hover::after,
-:root[data-theme="light"] [data-tip]:focus-visible::after {
-  background: rgb(20 20 24 / 0.94);
-}
-@media screen and (prefers-color-scheme: light) {
-  :root[data-theme="system"] [data-tip]:hover::after,
-  :root[data-theme="system"] [data-tip]:focus-visible::after {
-    background: rgb(20 20 24 / 0.94);
-  }
-}
-
-/* Styled range input replacing the native track/thumb (generation params). */
-input[type="range"] {
-  appearance: none;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--border);
-  outline: none;
-}
-input[type="range"]::-webkit-slider-thumb {
-  appearance: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  background: var(--foreground);
-  border: 2px solid var(--background);
-  cursor: pointer;
-}
-input[type="range"]::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  background: var(--foreground);
-  border: 2px solid var(--background);
-  cursor: pointer;
-}
-
-/* Menu elevation */
-.menu-elevated {
-  box-shadow:
-    0 2px 6px 2px rgba(0, 0, 0, 0.4),
-    0 1px 2px rgba(0, 0, 0, 0.6);
-}
-
 ::-webkit-scrollbar {
   width: 8px;
 }
@@ -373,20 +244,29 @@ input[type="range"]::-moz-range-thumb {
 /*
  * Light theme (Task 9.1). Opt-in via <html data-theme="light"> (or
  * data-theme="system" + a light OS preference). Dark stays the default.
- * Token pairs are checked for WCAG AA in tests/theme.test.ts.
  */
 :root[data-theme="light"] {
-  --background: #fafafa;
-  --surface: #ffffff;
-  --surface-hover: #f0f0f3;
-  --foreground: #111114;
-  --foreground-muted: #55555f;
-  --border: #dcdce3;
-  --input: #ffffff;
-  --accent-deep: #be185d;
-  --link: #a21caf;
-  --knob: #111114;
-  --on-knob: #ffffff;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --success: oklch(0.596 0.145 163.225);
+  --warning: oklch(0.666 0.179 58.318);
+  --color-os-focus: #a21caf;
   --color-os-bg: #f7f7f7;
   --color-os-panel: #ffffff;
   --color-os-field: #f2f2f2;
@@ -404,17 +284,27 @@ input[type="range"]::-moz-range-thumb {
 }
 @media (prefers-color-scheme: light) {
   :root[data-theme="system"] {
-    --background: #fafafa;
-    --surface: #ffffff;
-    --surface-hover: #f0f0f3;
-    --foreground: #111114;
-    --foreground-muted: #55555f;
-    --border: #dcdce3;
-    --input: #ffffff;
-    --accent-deep: #be185d;
-    --link: #a21caf;
-    --knob: #111114;
-    --on-knob: #ffffff;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --success: oklch(0.596 0.145 163.225);
+    --warning: oklch(0.666 0.179 58.318);
+    --color-os-focus: #a21caf;
     --color-os-bg: #f7f7f7;
     --color-os-panel: #ffffff;
     --color-os-field: #f2f2f2;

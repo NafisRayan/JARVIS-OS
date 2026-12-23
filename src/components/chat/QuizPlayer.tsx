@@ -1,13 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { Check, X } from "lucide-react";
 import type { QuizData } from "@/lib/chat-sessions";
-import { QUIZ_SKINS, type QuizSkinName } from "@/lib/quiz-skins";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { cn } from "@/lib/cn";
 
 const LETTERS = ["A", "B", "C", "D"];
 
-export default function QuizPlayer({ quiz, variant = "basic" }: { quiz: QuizData; variant?: QuizSkinName }) {
-  const t = QUIZ_SKINS[variant];
+/** Playable quiz, shared by both chat UIs. */
+export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
   const [index, setIndex] = useState(0);
   // One chosen option per question index: navigating Back shows the earlier
   // answer and can never re-count it (score is derived, not incremented).
@@ -56,113 +61,95 @@ export default function QuizPlayer({ quiz, variant = "basic" }: { quiz: QuizData
     const total = quiz.questions.length;
     const perfect = score.right === total;
     return (
-      <div className={`flex flex-col items-center gap-5 ${t.finished} text-center`}>
-        <p className="text-4xl">{perfect ? "🏆" : score.right >= total / 2 ? "👏" : "📚"}</p>
-        <p className={`text-xl font-semibold ${t.finishedScore}`}>
-          {score.right} / {total} correct
-        </p>
-        <p className={`text-sm ${t.finishedSub}`}>
-          {perfect ? "Flawless, sir." : score.right >= total / 2 ? "Solid work." : "Keep practising, sir."}
-        </p>
-        <button
-          onClick={restart}
-          className={`rounded-full ${t.again}`}
-        >
-          Try again
-        </button>
-      </div>
+      <Card>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia className="text-4xl">{perfect ? "🏆" : score.right >= total / 2 ? "👏" : "📚"}</EmptyMedia>
+            <EmptyTitle>
+              {score.right} / {total} correct
+            </EmptyTitle>
+            <EmptyDescription>
+              {perfect ? "Flawless, sir." : score.right >= total / 2 ? "Solid work." : "Keep practising, sir."}
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={restart}>Try again</Button>
+          </EmptyContent>
+        </Empty>
+      </Card>
     );
   }
 
   return (
-    <div className={t.card}>
-      {/* progress dashes + score chips */}
-      <div className="flex items-center gap-3">
-        <div className="flex flex-1 gap-1.5">
-          {quiz.questions.map((_, i) => (
-            <span
-              key={i}
-              className={`h-1 flex-1 rounded-full ${i <= index ? t.progressDone : t.progressTodo}`}
-            />
-          ))}
+    <Card>
+      <CardContent className="flex flex-col gap-4">
+        {/* progress dashes + score */}
+        <div className="flex items-center gap-3">
+          <div className="flex flex-1 gap-1.5" aria-hidden>
+            {quiz.questions.map((_, i) => (
+              <span key={i} className={cn("h-1 flex-1 rounded-sm", i <= index ? "bg-primary" : "bg-muted")} />
+            ))}
+          </div>
+          <span className="text-sm text-muted-foreground">
+            {index + 1} / {quiz.questions.length}
+          </span>
+          {score.wrong > 0 && (
+            <Badge variant="outline">
+              <X aria-label="Wrong" /> {score.wrong}
+            </Badge>
+          )}
+          {score.right > 0 && (
+            <Badge variant="secondary">
+              <Check aria-label="Right" /> {score.right}
+            </Badge>
+          )}
         </div>
-        <span className={t.counter}>
-          {index + 1} / {quiz.questions.length}
-        </span>
-        {score.wrong > 0 && (
-          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${t.scoreWrong}`}>✕ {score.wrong}</span>
-        )}
-        {score.right > 0 && (
-          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${t.scoreRight}`}>✓ {score.right}</span>
-        )}
-      </div>
 
-      {/* question */}
-      <p className={`mt-5 ${t.question}`}>
-        <span className="mr-3">{index + 1}.</span>
-        {q.question}
-      </p>
+        <p className="font-medium">
+          {index + 1}. {q.question}
+        </p>
 
-      {/* options */}
-      <div className="mt-4 space-y-3">
-        {q.options.map((opt, i) => {
-          const isAnswer = i === q.answerIndex;
-          const isPicked = picked === i;
-          let ring = "";
-          const cls = t.option;
-          if (answered && isAnswer) {
-            ring = t.optionCorrectRing;
-          } else if (answered && isPicked) {
-            ring = t.optionPickedRing;
-          }
-          return (
-            <button
-              key={i}
-              onClick={() => pick(i)}
-              disabled={answered}
-              className={`w-full rounded-xl border px-5 py-4 text-left ${cls} ${ring}`}
-            >
-              <span className="flex gap-3">
-                <span className="font-semibold">{LETTERS[i]}.</span>
-                <span className="text-base leading-6">{opt}</span>
-              </span>
-              {answered && isPicked && i !== q.answerIndex && (
-                <span className={`mt-3 flex items-start gap-2 text-sm ${t.wrongLabel}`}>
-                  <span>✕</span>
-                  <span className="font-medium">Not quite</span>
-                </span>
-              )}
-              {answered && isAnswer && (
-                <span className={`mt-3 flex items-start gap-2 text-sm ${t.rightLabel}`}>
-                  <span>✓</span>
-                  <span className="font-medium">Right answer</span>
-                </span>
-              )}
-              {answered && (isAnswer || isPicked) && q.explanation && (
-                <p className={`mt-2 text-sm leading-6 ${t.explanation}`}>{q.explanation}</p>
-              )}
-            </button>
-          );
-        })}
-      </div>
+        <div className="grid gap-3">
+          {q.options.map((opt, i) => {
+            const right = answered && i === q.answerIndex;
+            const wrong = answered && picked === i && i !== q.answerIndex;
+            return (
+              <div key={i} className="grid min-w-0 gap-2">
+                <Button
+                  variant={right ? "secondary" : "outline"}
+                  onClick={() => pick(i)}
+                  // The right and the picked answer stay at full strength; the
+                  // rest dim. pick() ignores clicks once answered.
+                  disabled={answered && !right && !wrong}
+                  aria-disabled={answered}
+                  // Options can run over several lines.
+                  className="h-auto w-full items-start justify-start text-left whitespace-normal"
+                >
+                  <span>{LETTERS[i]}.</span>
+                  <span className="min-w-0 flex-1 font-normal">{opt}</span>
+                  {right && <Check aria-hidden className="text-success" />}
+                  {wrong && <X aria-hidden className="text-destructive" />}
+                </Button>
+                {(right || wrong) && (
+                  <div role="status" className="grid gap-1 px-4 text-sm">
+                    <p className="font-medium">{right ? "Right answer" : "Not quite"}</p>
+                    {q.explanation && <p className="text-muted-foreground">{q.explanation}</p>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
 
-      {/* controls */}
-      <div className="mt-6 flex justify-between gap-3">
-        <button
-          onClick={back}
-          disabled={index === 0}
-          className={`flex-1 rounded-full border disabled:opacity-40 ${t.back}`}
-        >
-          Back
-        </button>
-        <button
-          onClick={next}
-          disabled={!answered}
-          className={`flex-1 rounded-full disabled:opacity-40 ${t.next}`}
-        >
-          {index + 1 >= quiz.questions.length ? "Finish" : "Next"}
-        </button>
-      </div>
-    </div>
+        <div className="flex justify-between gap-3">
+          <Button variant="outline" className="flex-1" onClick={back} disabled={index === 0}>
+            Back
+          </Button>
+          <Button className="flex-1" onClick={next} disabled={!answered}>
+            {index + 1 >= quiz.questions.length ? "Finish" : "Next"}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

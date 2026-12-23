@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
 import { OS_VIEWS, type OsView } from "../hooks/useOsView";
 import { useSlidingIndicator } from "../hooks/useSlidingIndicator";
 import { DataSettingsPill } from "./TopChrome";
@@ -62,20 +63,22 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
       {OS_VIEWS.map((v) => {
         const active = v.id === view;
         return (
-          <a
+          <Button
+            asChild
             key={v.id}
-            href={`#/${v.id}`}
-            data-active={active}
-            aria-current={active ? "page" : undefined}
+            variant="osNav"
+            size="none"
             className={cn(
               compact
-                ? "relative z-10 rounded-full px-[14px] text-[12px] leading-[34px] font-medium transition-colors duration-300"
-                : "relative z-10 rounded-full px-[clamp(10px,2vw,26px)] text-[clamp(12px,1.4vw,16px)] leading-[clamp(34px,3.6vw,52px)] font-medium transition-colors duration-300",
+                ? "relative z-10 px-[14px] text-[12px] leading-[34px] duration-300 ease-[ease]"
+                : "relative z-10 px-[clamp(10px,2vw,26px)] text-[clamp(12px,1.4vw,16px)] leading-[clamp(34px,3.6vw,52px)] duration-300 ease-[ease]",
               active ? "text-os-ink" : "text-os-bright",
             )}
           >
-            {v.label}
-          </a>
+            <a href={`#/${v.id}`} data-active={active} aria-current={active ? "page" : undefined}>
+              {v.label}
+            </a>
+          </Button>
         );
       })}
       </nav>

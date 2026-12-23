@@ -1,18 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { History } from "lucide-react";
+import { PanelLeft, Volume2, VolumeX } from "lucide-react";
+import { DOCKED, useCloseOnLeave, useCloseWhenDocked } from "@/hooks/useCloseOnLeave";
 import { cn } from "@/lib/cn";
+import { ModelPicker } from "@/components/chat/ModelPicker";
+import { ContextPicker } from "@/components/chat/parity/ChatExtras";
+import { GuideButton, SetupWizard, SharedSheet, useSetup } from "@/components/chat/parity/Onboarding";
 import { ProviderSwitch } from "@/components/chat/ProviderSwitch";
 import { refreshProviders } from "@/components/chat/providers-store";
+import { IconButton } from "@/components/shared/kit";
 import type { OsChat } from "../hooks/useOsChat";
-import { SoundToggle } from "../chrome/SoundToggle";
 import { ChatSidebar } from "./ChatSidebar";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
-import { ModelMenu } from "./ModelMenu";
-import { ContextPicker } from "@/components/chat/parity/ChatExtras";
-import { GuideButton, SetupWizard, SharedSheet, useSetup } from "@/components/chat/parity/Onboarding";
 
 type Props = {
   chat: OsChat;
@@ -28,13 +29,17 @@ type Props = {
 export function ChatView({ chat, initialModel, storageError, visionCapable: initialVision, soundOn, onToggleSound, desktopSidebar, onDesktopSidebar }: Props) {
   const [model, setModel] = useState(initialModel);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [modelError, setModelError] = useState("");
+  const [providerError, setProviderError] = useState("");
   // Follow the active provider profile: the quick switch updates both.
   const [visionCapable, setVisionCapable] = useState(initialVision);
-  // Active profile id (null = legacy); keys ModelMenu so its cached list resets.
-  const [providerKey, setProviderKey] = useState<number | null>(null);
   const [setup, reloadSetup] = useSetup();
   const [wizardClosed, setWizardClosed] = useState(false);
+
+  // The Sheet is portalled out of this view, so close it when the view is
+  // left (hash navigation) or the window grows to the docked layout.
+  const closeDrawer = () => setDrawerOpen(false);
+  useCloseOnLeave(drawerOpen, closeDrawer);
+  useCloseWhenDocked(drawerOpen, closeDrawer);
 
   return (
     <div className="flex h-full min-h-0">
@@ -51,56 +56,43 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
       />
 
       <div className="relative flex h-full min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2.5 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-1 font-os-mono text-xs tracking-[0.08em] text-os-soft lg:px-11 lg:pt-[26px] lg:pb-2">
-          <button
-            type="button"
-            onClick={() => {
-              setDrawerOpen(true);
-              onDesktopSidebar(true);
-            }}
-            aria-label="Show chat history"
-            className={cn(
-              "flex size-10 shrink-0 items-center justify-center rounded-full bg-os-chrome text-os-bright backdrop-blur-md transition-colors hover:bg-os-chrome-hover lg:size-11",
-              desktopSidebar && "lg:hidden",
-            )}
-          >
-            <History className="size-[18px]" />
-          </button>
-          <span aria-hidden className="size-[7px] shrink-0 rounded-full bg-os-bright" />
-          <span className="hidden sm:inline">CHAT —</span>
-          <ProviderSwitch
-            onSwitched={(p) => {
-              setModel(p.model);
-              setVisionCapable(p.visionCapable);
-              setModelError("");
-              setProviderKey(p.id); // new id remounts ModelMenu: its cached list was the old provider's
-            }}
-            onError={setModelError}
-            className="max-w-[9rem] shrink-0 truncate border-b border-dashed border-os-bright/40 bg-transparent pb-px font-os-mono text-xs tracking-[0.08em] text-os-bright uppercase outline-none hover:border-solid focus-visible:border-solid"
-            menuClassName="min-w-[220px] rounded-[12px] border border-os-hairline bg-os-panel py-1.5 text-xs tracking-[0.08em] uppercase text-os-bright shadow-2xl shadow-black/50 [&_[data-highlighted]]:bg-os-bright/10"
-          />
-          <ModelMenu
-            key={providerKey ?? "legacy"}
-            model={model}
-            onChange={(m) => {
-              setModel(m);
-              void refreshProviders(); // Settings shows the profile's new model
-            }}
-            onError={setModelError}
-          />
-          <span className="hidden shrink-0 sm:inline">— {chat.mode.toUpperCase()}</span>
-          <span className="ml-auto flex shrink-0 items-center gap-1 text-os-soft">
-            <ContextPicker className="md:hidden" />
-            <GuideButton />
-          </span>
-          <SoundToggle on={soundOn} onToggle={onToggleSound} className="shrink-0" />
+        <header className="flex flex-col gap-2 border-b px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 lg:px-6">
+          <div className="flex items-center gap-2">
+            <IconButton
+              label="Show chat history"
+              onClick={() => {
+                if (window.matchMedia(DOCKED).matches) onDesktopSidebar(true);
+                else setDrawerOpen(true);
+              }}
+              className={cn(desktopSidebar && "lg:hidden")}
+            >
+              <PanelLeft />
+            </IconButton>
+            <ProviderSwitch
+              onSwitched={(p) => {
+                setModel(p.model);
+                setVisionCapable(p.visionCapable);
+                setProviderError("");
+              }}
+              onError={setProviderError}
+              className="max-w-28 sm:max-w-40"
+            />
+            <ModelPicker model={model} onChange={setModel} settingsHref="#/settings" className="max-w-80" />
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              <GuideButton />
+              <IconButton label={soundOn ? "Sound on: replies are spoken" : "Sound off: replies are text only"} aria-pressed={soundOn} onClick={onToggleSound}>
+                {soundOn ? <Volume2 /> : <VolumeX />}
+              </IconButton>
+            </div>
+          </div>
+          <ContextPicker className="md:hidden" />
         </header>
 
         <MessageList
           messages={chat.messages}
           streaming={chat.streaming}
           storageError={storageError}
-          error={chat.error || modelError}
+          error={chat.error || providerError}
           followups={chat.followups}
           onFollowup={(f) => chat.send(f)}
           onRegenerate={(id) => chat.regenerate(id)}
@@ -109,7 +101,10 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
           onEdit={chat.editMessage}
           onDelete={chat.deleteMessage}
           onApprove={chat.respondApproval}
-          onDismissError={chat.clearError}
+          onDismissError={() => {
+            setProviderError("");
+            chat.clearError();
+          }}
         />
 
         <Composer chat={chat} clearNav={!desktopSidebar} visionCapable={visionCapable} />
