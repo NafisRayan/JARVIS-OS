@@ -58,7 +58,8 @@ type Row = typeof providers.$inferSelect;
 function safeDecrypt(v: string): string {
   try {
     return decryptSecret(v);
-  } catch {
+  } catch (err) {
+    console.error("[providers] decryptSecret failed (rotated key or corrupt value); treating as unset:", err instanceof Error ? err.message : err);
     return "";
   }
 }
