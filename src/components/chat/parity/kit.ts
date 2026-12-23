@@ -13,8 +13,3 @@ export async function api<T = unknown>(url: string, init?: RequestInit & { json?
   if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
   return data;
 }
-
-/** PUT a partial settings patch (autosave). */
-export function saveSettings(patch: Record<string, unknown>) {
-  return api("/api/settings", { method: "PUT", json: patch });
-}

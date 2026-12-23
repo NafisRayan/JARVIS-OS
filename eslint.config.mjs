@@ -28,17 +28,17 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  // The os* variants reproduce the /os#/tools chrome and belong to it alone.
+  // The tools* variants style the Tools page and floating nav, and belong to it alone.
   {
     files: ["src/app/**/*.tsx", "src/components/**/*.tsx"],
-    ignores: ["src/components/ui/**", "src/components/shared/file-pick.tsx", "src/components/os/{tools,chrome,grid}/**"],
+    ignores: ["src/components/ui/**", "src/components/shared/file-pick.tsx", "src/components/{tools,shell}/**"],
     rules: {
       "no-restricted-syntax": [
         "error",
         ...rawControls,
         {
-          selector: "JSXAttribute[name.name='variant'][value.value=/^os[A-Z]/]",
-          message: "os* variants are reserved for the /os#/tools chrome.",
+          selector: "JSXAttribute[name.name='variant'][value.value=/^tools[A-Z]/]",
+          message: "tools* variants are reserved for the Tools page and floating nav.",
         },
       ],
     },

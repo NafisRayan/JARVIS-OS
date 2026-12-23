@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 
-/* Chat context shared by both UIs: the active project and persona travel
+/* Chat context shared across the app: the active project and persona travel
  * with every /api/chat request (including automatic re-sends after a tool
  * approval), together with non-secret client device details. */
 
@@ -53,7 +53,7 @@ export function useChatContext(): ChatContext {
 }
 
 /** Message ids the active chat view holds (bootstrap + live merges), synced
- * from both UIs on every history/messages change and sent with each request
+ * from the chat view on every history/messages change and sent with each request
  * so the server's save reconcile can tell "this client dropped the id"
  * (delete) from "this client is viewing a different session" (spare). Module
  * state like ChatContext — never persisted to localStorage. */
@@ -89,7 +89,7 @@ export function clientDevice() {
   };
 }
 
-/** Options to spread into useChat in both skins. */
+/** Options to spread into useChat. */
 export function parityChatOptions() {
   return {
     transport: new DefaultChatTransport({

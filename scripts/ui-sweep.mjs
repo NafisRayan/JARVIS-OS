@@ -1,4 +1,4 @@
-// Screenshots every /os and /basic view (desktop + mobile, dark + light) and
+// Screenshots every view (desktop + mobile, dark + light) and
 // fails on page errors, failing API calls, error notices or horizontal
 // overflow. Seeds sample data, so it refuses any database that isn't throwaway.
 //
@@ -13,8 +13,8 @@ if (!baseUrl || !outDir) throw new Error("usage: ui-sweep.mjs <baseUrl> <outDir>
 mkdirSync(outDir, { recursive: true });
 
 const PAGES = {
-  "os-chat": "/os#/chat", "os-data": "/os#/data", "os-settings": "/os#/settings", "os-code": "/os#/code", "os-browser": "/os#/browser",
-  "basic-chat": "/basic", "basic-data": "/basic/data", "basic-settings": "/basic/settings", "basic-code": "/basic/code", "basic-browser": "/basic/browser",
+  chat: "/#/chat", tools: "/#/tools", data: "/#/data", settings: "/#/settings", code: "/#/code", browser: "/#/browser",
+  "old-link": "/basic/settings",
   "not-found": "/nope",
 };
 const SIZES = { desktop: [1440, 900], mobile: [390, 844] };

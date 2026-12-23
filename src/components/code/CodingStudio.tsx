@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Code2, ExternalLink, FolderOpen, GitCompare, Menu, Terminal } from "lucide-react";
 import { IconButton, SegmentedTabs } from "@/components/shared/kit";
-import { StudioBanner, StudioHeader, StudioShell, type StudioTheme } from "@/components/studio/StudioShell";
+import { StudioBanner, StudioHeader, StudioShell } from "@/components/studio/StudioShell";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useCloseOnLeave, useCloseWhenDocked } from "@/hooks/useCloseOnLeave";
 import { cn } from "@/lib/cn";
@@ -22,16 +22,7 @@ const INSPECTOR_TABS = [
 ] as const;
 const MOBILE_TABS = [{ id: "chat", label: "Agent", icon: Code2 }, ...INSPECTOR_TABS] as const;
 
-export default function CodingStudio({
-  theme = "os",
-  active = true,
-  backHref,
-}: {
-  /** Layout only: "os" keeps room for the floating nav. */
-  theme?: StudioTheme;
-  active?: boolean;
-  backHref?: string;
-}) {
+export default function CodingStudio({ active }: { active: boolean }) {
   const { chatEndRef, ...s } = useCodingStudio(active);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("terminal");
   const [mobilePane, setMobilePane] = useState<MobilePane>("chat");
@@ -62,10 +53,8 @@ export default function CodingStudio({
   useCloseWhenDocked(s.drawerOpen, closeDrawer);
 
   return (
-    <StudioShell theme={theme}>
+    <StudioShell>
       <StudioHeader
-        theme={theme}
-        backHref={backHref}
         leading={
           <IconButton label="Open workspaces" variant="outline" className="lg:hidden" onClick={() => s.setDrawerOpen(true)}>
             <Menu aria-hidden />

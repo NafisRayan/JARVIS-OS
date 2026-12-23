@@ -47,7 +47,7 @@ export async function addInboxItem(input: {
     .returning({ id: inboxItems.id, kind: inboxItems.kind, createdAt: inboxItems.createdAt });
   const label = input.kind === "image" ? "Image" : input.kind === "file" ? "File" : input.kind === "url" ? "Link" : "Clipboard";
   await sendPushToAll(`${label} from ${input.fromDeviceName || "another device"}`, content.slice(0, 120) || input.name || "", {
-    url: "/os#/data",
+    url: "/#/data",
     excludeDeviceId: input.fromDeviceId ?? null,
   }).catch(() => {});
   return row;

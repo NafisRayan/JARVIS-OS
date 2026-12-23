@@ -1,4 +1,7 @@
-# shadcn/ui rebuild of /os and /basic
+# shadcn/ui rebuild
+
+> Update: `/basic` has since been removed. The app is served at `/`, `components/os/*` moved into `shell`,
+> `tools`, `chat`, `data` and `settings`, and the `os*` tokens and variants are now `tools*`.
 
 ## Decision
 Everything uses the default shadcn/ui look (new-york, neutral, dark and light). The one exception is

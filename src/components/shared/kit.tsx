@@ -15,7 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { ListState } from "@/lib/data-api";
 import { cn } from "@/lib/cn";
 
-/* Compositions of the shadcn primitives that both UIs repeat. Views import
+/* Compositions of the shadcn primitives that views repeat. Views import
  * from here or from components/ui and only pass layout classes. */
 
 /** Titled card: the unit of every settings / data page. */

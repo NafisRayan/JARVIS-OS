@@ -1,6 +1,5 @@
-/* The sound-on/off preference is one product-wide setting shared by /os
- * (SoundToggle) and /basic (header speaker + voice overlay mute). Both go
- * through these helpers so no call site can diverge on the key or format. */
+/* The saved sound on/off preference. Every reader and writer goes through
+ * these helpers so no call site can diverge on the key or format. */
 
 const KEY = "jarvis-sound";
 

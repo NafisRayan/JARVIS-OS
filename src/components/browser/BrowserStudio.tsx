@@ -2,29 +2,22 @@
 
 import { useState } from "react";
 import { SegmentedTabs } from "@/components/shared/kit";
-import { StudioBanner, StudioHeader, StudioShell, type StudioTheme } from "@/components/studio/StudioShell";
+import { StudioBanner, StudioHeader, StudioShell } from "@/components/studio/StudioShell";
 import { cn } from "@/lib/cn";
 import { BrowserAgentPane } from "./BrowserAgentPane";
 import { BrowserToolbar, BrowserViewport, ManualInputBar } from "./BrowserViewport";
 import { SessionBar } from "./SessionBar";
 import { useBrowserStudio } from "./useBrowserStudio";
 
-type Props = {
-  /** Layout only: "os" keeps room for the floating nav. */
-  theme: StudioTheme;
-  active?: boolean;
-  backHref?: string;
-};
-
-export default function BrowserStudio({ theme, active = true, backHref }: Props) {
+export default function BrowserStudio({ active }: { active: boolean }) {
   const { imgRef, messagesEndRef, ...s } = useBrowserStudio(active);
   const [mobilePane, setMobilePane] = useState<"agent" | "viewport">("agent");
   const { selected, status } = s;
   const working = s.busyAction || s.streaming;
 
   return (
-    <StudioShell theme={theme}>
-      <StudioHeader theme={theme} backHref={backHref} title="Agent Browser" subtitle={status && (status.model || "No model")}>
+    <StudioShell>
+      <StudioHeader title="Agent Browser" subtitle={status && (status.model || "No model")}>
         {selected && (
           // The fieldset disables the tabs while a turn streams.
           <fieldset disabled={s.streaming} className="flex min-w-0 flex-wrap gap-2">

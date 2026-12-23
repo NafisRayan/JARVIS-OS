@@ -8,7 +8,7 @@ export function useVoiceOut() {
   const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  // Sound on/off is one product-wide preference, shared with the /os
+  // Sound on/off is one product-wide preference, shared with the
   // SoundToggle via sound-pref. Restored on mount; changed only through
   // `setSound`, which writes storage directly — no effect, so no mount-time
   // clobber.

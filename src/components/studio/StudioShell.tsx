@@ -1,25 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft, TriangleAlert, X } from "lucide-react";
-import { IconButton, Tip } from "@/components/shared/kit";
+import { TriangleAlert, X } from "lucide-react";
+import { IconButton } from "@/components/shared/kit";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
 
-/* Frame shared by the Code and Browser studios. `theme` is a layout switch
- * only: under /os the floating nav sits bottom-center on phones and docks
- * inside the studio header at top-right on md+, so both spots stay free. */
-export type StudioTheme = "os" | "basic";
+/* Frame shared by the Code and Browser studios. The floating nav sits
+ * bottom-center on phones and docks inside the studio header at top-right on
+ * md+, so both spots stay free. */
 
-export function StudioShell({ theme, children }: { theme: StudioTheme; children: ReactNode }) {
+export function StudioShell({ children }: { children: ReactNode }) {
   return (
     <div
-      className={cn(
-        "flex h-dvh w-full flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] text-foreground",
-        theme === "os" ? "pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-0" : "pb-[env(safe-area-inset-bottom)]",
-      )}
+      className="flex h-dvh w-full flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pb-[calc(76px+env(safe-area-inset-bottom))] text-foreground md:pb-0"
     >
       {children}
     </div>
@@ -27,16 +20,12 @@ export function StudioShell({ theme, children }: { theme: StudioTheme; children:
 }
 
 export function StudioHeader({
-  theme,
-  backHref,
   leading,
   title,
   badge,
   subtitle,
   children,
 }: {
-  theme: StudioTheme;
-  backHref?: string;
   /** Controls before the title (e.g. the drawer button). */
   leading?: ReactNode;
   title: ReactNode;
@@ -47,22 +36,10 @@ export function StudioHeader({
 }) {
   return (
     <header
-      className={cn(
-        "flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-3",
-        theme === "os" && "md:min-h-20 md:pr-[330px]",
-      )}
+      className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-3 md:min-h-20 md:pr-[330px]"
     >
       <div className="flex max-w-full min-w-0 items-center gap-2">
         {leading}
-        {backHref && (
-          <Tip label="Back to chat">
-            <Button asChild variant="ghost" size="icon">
-              <Link href={backHref} aria-label="Back to chat">
-                <ArrowLeft aria-hidden />
-              </Link>
-            </Button>
-          </Tip>
-        )}
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-2xl font-semibold tracking-tight">{title}</h1>

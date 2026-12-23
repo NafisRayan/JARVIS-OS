@@ -8,7 +8,7 @@ import {
 } from "@/components/chat/providers-store";
 import { draftPayload, emptyDraft, errorMessage } from "@/components/chat/useProviders";
 
-// Pure store logic behind the shared provider state: /os keeps the chat
+// Pure store logic behind the shared provider state: the shell keeps the chat
 // header and Settings mounted together, so both must see every change.
 
 const profile = (id: number, model: string, visionCapable = false) => ({

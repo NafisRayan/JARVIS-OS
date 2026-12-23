@@ -11,8 +11,7 @@
 - Works with any OpenAI-compatible provider (OpenAI, OpenRouter, Ollama). Everything is configurable in Settings; single-user auth via passphrase.
 
 ## Surfaces
-- `/os` (default): full-screen "OS" interface — WebGL tools grid, chat, "My data" management, Settings; hash-routed views (#/tools #/chat #/data #/settings), pill chrome, clocks.
-- `/basic`: classic chat UI with sidebar (recent chats, logout) and its own settings/data pages.
+- One app at `/`: WebGL tools grid, chat, Code Studio, Agent Browser, "My data" and Settings; hash-routed views (#/tools #/chat #/code #/browser #/data #/settings) with a floating nav.
 
 ## Tone & Personality
 - Competent butler: addresses the user as "sir", terse answers, quiet confidence. Voice replies are the signature moment.

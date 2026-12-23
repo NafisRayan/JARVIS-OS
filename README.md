@@ -20,7 +20,7 @@ Voice assistant · Pi Coding Studio (Vercel Sandbox) · Deep Research · MCP & S
 
 </div>
 
-> **Add your hero visual:** Drop a screenshot or 15-second screen recording of `/os` and **Code Studio** into `public/preview.png` and embed it right above this line for maximum GitHub impact.
+> **Add your hero visual:** Drop a screenshot or 15-second screen recording of the tools grid and **Code Studio** into `public/preview.png` and embed it right above this line for maximum GitHub impact.
 
 ---
 
@@ -31,10 +31,9 @@ Most open-source AI assistants are either a thin chat wrapper or a fragile local
 ### Features
 
 - **Autonomous Code Studio (Pi + Vercel Sandbox):** Dedicated coding mode powered by `@ai-sdk/harness-pi` and persistent `@vercel/sandbox` microVMs. Create/switch workspaces, stream live agent reasoning and tool calls, run terminal commands, inspect files and color-coded git diffs, expose live preview URLs, and control tool approvals (`Safe` / `Auto` / `Strict`).
-- **Dual Responsive Interfaces:**
-  - `/os` *(default)* — Full-screen monochrome OS shell with a WebGL tools grid, chat, Code Studio (`#/code`), My Data (`#/data`), and Settings (`#/settings`).
-  - `/basic` — Classic sidebar chat interface with `/basic/code`, `/basic/data`, and `/basic/settings`.
-  - Dynamically responsive across 320px phones, tablets, desktops, PWA install, and Capacitor Android/iOS.
+- **One Responsive Interface:**
+  - A full-screen shell with a WebGL tools grid (`#/tools`), chat (`#/chat`), Code Studio (`#/code`), Agent Browser (`#/browser`), My Data (`#/data`), and Settings (`#/settings`), built on shadcn/ui with dark and light themes.
+  - Responsive across 320px phones, tablets, desktops, PWA install, and Capacitor Android/iOS.
 - **Any Model, Zero Vendor Lock-In:** Connect any OpenAI-compatible API (**OpenAI**, **OpenRouter**, **Ollama**, **Groq**, or custom endpoints). Manage multiple provider profiles with quick-switch, per-profile generation parameters, reasoning/thinking blocks, reply stats (tokens/s, TTFT, context %), and automatic context compaction.
 - **Tools, Deep Research, MCP & Skills:**
   - Built-in tools for web search (DuckDuckGo, Brave, Tavily), page reading, weather, RSS news, notes/todos/reminders, calculator, and sandboxed code execution.
@@ -63,7 +62,7 @@ Most open-source AI assistants are either a thin chat wrapper or a fragile local
 
 ```mermaid
 flowchart TB
-  UI["Next.js 16 Dual UI<br/>/os (WebGL OS) · /basic (Classic) · PWA / Capacitor"] --> API["API Layer (Route Auth + Owner Guards)"]
+  UI["Next.js 16 UI<br/>WebGL tools · Chat · Studios · PWA / Capacitor"] --> API["API Layer (Route Auth + Owner Guards)"]
   API --> CHAT["AI SDK 7 Orchestrator<br/>Chat · Deep Research · Streaming · Approvals"]
   API --> CODE["Standalone Pi Coding Engine<br/>@ai-sdk/harness-pi + Checkpoint Resume"]
   CHAT --> TOOLS["Tools & Integrations<br/>RAG · Gmail/Calendar · MCP · Skills · Media"]
@@ -87,11 +86,11 @@ npm run dev
 ```
 
 1. Open **http://localhost:3000** and sign in with the default local passphrase `jarvis` (set `JARVIS_PASSPHRASE` in `.env.local` — **required in production**).
-2. Open **Settings** (`/os#/settings` or `/basic/settings`) and add any provider profile:
+2. Open **Settings** (`/#/settings`) and add any provider profile:
    - **OpenAI:** `https://api.openai.com/v1`
    - **OpenRouter:** `https://openrouter.ai/api/v1`
    - **Ollama (local, free):** `http://localhost:11434/v1`
-3. Click **Fetch models**, choose your model, and start chatting or open **Code** (`/os#/code` or `/basic/code`).
+3. Click **Fetch models**, choose your model, and start chatting or open **Code** (`/#/code`).
 
 ---
 

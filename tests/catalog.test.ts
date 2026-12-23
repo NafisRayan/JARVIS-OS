@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterTools, groupByCategory, toolSeed, TOOLS } from "@/components/os/tools/catalog";
+import { filterTools, groupByCategory, toolSeed, TOOLS } from "@/components/tools/catalog";
 
 describe("tool catalog", () => {
   it("filters by title, category and tag, case-insensitively", () => {

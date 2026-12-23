@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronsUpDown, Settings } from "lucide-react";
 import { toast } from "sonner";
@@ -18,16 +17,13 @@ export type ModelPickerProps = {
   model: string;
   /** Called after the server accepted the pick. */
   onChange: (model: string) => void;
-  /** Shows a "Change provider in Settings" link. A "#/..." value is a plain
-   * hash link (/os views listen to hashchange, which next/link skips). */
-  settingsHref?: string;
   /** Layout only. */
   className?: string;
 };
 
-/** Searchable model switcher for both UIs. Lists the active provider's models,
+/** Searchable model switcher. Lists the active provider's models,
  * saves the pick, and keeps the shared provider list in step. */
-export function ModelPicker({ model, onChange, settingsHref, className }: ModelPickerProps) {
+export function ModelPicker({ model, onChange, className }: ModelPickerProps) {
   const [open, setOpen] = useState(false);
   const [models, setModels] = useState<string[] | null>(null);
   const [error, setError] = useState("");
@@ -81,12 +77,6 @@ export function ModelPicker({ model, onChange, settingsHref, className }: ModelP
     void refreshProviders(); // Settings shows the profile's new model
   }
 
-  const settingsLabel = (
-    <>
-      <Settings aria-hidden /> Change provider in Settings
-    </>
-  );
-
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <Tip label={model || "Choose a model"}>
@@ -124,22 +114,15 @@ export function ModelPicker({ model, onChange, settingsHref, className }: ModelP
             )}
           </CommandList>
         </Command>
-        {settingsHref && (
-          // Outside Command: cmdk turns Enter into "select the highlighted item".
-          <div className="border-t p-1">
-            <Button asChild variant="ghost" size="sm" className="w-full justify-start">
-              {settingsHref.startsWith("#") ? (
-                <a href={settingsHref} onClick={() => setOpen(false)}>
-                  {settingsLabel}
-                </a>
-              ) : (
-                <Link href={settingsHref} onClick={() => setOpen(false)}>
-                  {settingsLabel}
-                </Link>
-              )}
-            </Button>
-          </div>
-        )}
+        {/* Outside Command: cmdk turns Enter into "select the highlighted item". */}
+        <div className="border-t p-1">
+          <Button asChild variant="ghost" size="sm" className="w-full justify-start">
+            {/* A plain hash link: views listen to hashchange, which next/link skips. */}
+            <a href="#/settings" onClick={() => setOpen(false)}>
+              <Settings aria-hidden /> Change provider in Settings
+            </a>
+          </Button>
+        </div>
       </PopoverContent>
     </Popover>
   );

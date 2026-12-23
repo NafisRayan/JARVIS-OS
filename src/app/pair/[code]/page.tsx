@@ -39,7 +39,7 @@ function PairForm() {
         setError(data.error ?? "Pairing failed.");
         return;
       }
-      router.push("/os");
+      router.push("/");
       router.refresh();
     } catch {
       setError("Could not reach the server.");

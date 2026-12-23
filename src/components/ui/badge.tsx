@@ -17,9 +17,9 @@ const badgeVariants = cva(
         outline: [base, "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground"],
         ghost: [base, "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground"],
         link: [base, "text-primary underline-offset-4 [a&]:hover:underline"],
-        /* /os#/tools mono tag. */
-        osTag:
-          "rounded-full bg-os-tag px-2.5 pt-1 pb-[5px] font-os-mono text-[10px] tracking-[0.05em] whitespace-nowrap text-os-soft",
+        /* /#/tools mono tag. */
+        toolsTag:
+          "rounded-full bg-tools-tag px-2.5 pt-1 pb-[5px] font-tools-mono text-[10px] tracking-[0.05em] whitespace-nowrap text-tools-soft",
       },
     },
     defaultVariants: {

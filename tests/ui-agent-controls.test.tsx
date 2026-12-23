@@ -2,12 +2,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ChatSidebar } from "@/components/basic/chat/ChatSidebar";
 import { GuideButton } from "@/components/chat/parity/Onboarding";
 import { CodingControls } from "@/components/code/CodingControls";
+import { useCloseWhenDocked } from "@/hooks/useCloseOnLeave";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/os", useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
 
 function controls() {
   const props = { onRuntimeMode: vi.fn(), onApprovalMode: vi.fn(), onThinkingLevel: vi.fn(), onSnapshot: vi.fn() };
@@ -63,13 +63,13 @@ describe("overlays do not outlive their page", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("closes the history drawer once the sidebar docks", () => {
+  it("closes a drawer once the sidebar docks", () => {
     let grow = () => {};
     const media = { matches: false, addEventListener: (_: string, fn: () => void) => (grow = fn), removeEventListener: vi.fn() };
     vi.stubGlobal("matchMedia", () => media);
     const onClose = vi.fn();
-    const props = { sidebarOpen: true, railCollapsed: false, onToggleRail: vi.fn(), onClose, sessions: [], activeSessionId: null, onNewChat: vi.fn(), onOpenSession: vi.fn() };
-    render(<TooltipProvider><ChatSidebar {...(props as unknown as Parameters<typeof ChatSidebar>[0])} /></TooltipProvider>);
+    const Drawer = () => (useCloseWhenDocked(true, onClose), null);
+    render(<Drawer />);
     grow();
     expect(onClose).not.toHaveBeenCalled();
     media.matches = true;

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps, type Rea
 import type { UIMessage } from "ai";
 import {
   Brain,
-  Camera,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -240,7 +239,6 @@ export function MessageActions({
   onDelete,
   onReadAloud,
   onSelectVersion,
-  hideCopy = false,
 }: {
   message: UIMessage;
   question?: string;
@@ -250,8 +248,6 @@ export function MessageActions({
   onDelete?: () => void;
   onReadAloud?: () => void;
   onSelectVersion?: (i: number) => void;
-  /** The caller already shows its own copy button. */
-  hideCopy?: boolean;
 }) {
   const t = useT();
   const text = message.parts
@@ -278,11 +274,9 @@ export function MessageActions({
   return (
     <div className="flex flex-wrap items-center gap-0.5 text-muted-foreground">
       {onSelectVersion && <VersionSwitcher message={message} onSelect={onSelectVersion} />}
-      {!hideCopy && (
-        <IconButton label={t("action.copy")} size="icon-sm" onClick={() => void navigator.clipboard.writeText(text)}>
-          <Copy />
-        </IconButton>
-      )}
+      <IconButton label={t("action.copy")} size="icon-sm" onClick={() => void navigator.clipboard.writeText(text)}>
+        <Copy />
+      </IconButton>
       {isAssistant && onReadAloud && (
         <IconButton label={t("action.readAloud")} size="icon-sm" onClick={onReadAloud}>
           <Volume2 />
@@ -518,45 +512,6 @@ export function FileIconButton({
         }}
       />
     </>
-  );
-}
-
-export function AttachButtons({ onFile, onPhoto, disabled }: { onFile: (a: Attachment) => void; onPhoto?: (dataUrl: string) => void; disabled?: boolean }) {
-  const t = useT();
-  const [err, setErr] = useState("");
-  async function attempt(fn: () => Promise<void>) {
-    setErr("");
-    try {
-      await fn();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Attach failed");
-    }
-  }
-  return (
-    <span className="inline-flex items-center gap-1">
-      <FileIconButton
-        label={t("attach.file")}
-        icon={FileText}
-        accept={ATTACHMENT_ACCEPT}
-        disabled={disabled}
-        onFiles={([file]) => attempt(async () => onFile(await uploadAttachment(file)))}
-      />
-      {onPhoto && (
-        <FileIconButton
-          label={t("attach.camera")}
-          icon={Camera}
-          accept="image/*"
-          capture="environment"
-          disabled={disabled}
-          onFiles={([file]) => attempt(async () => onPhoto(await readAsDataUrl(file)))}
-        />
-      )}
-      {err && (
-        <span role="alert" className="text-sm text-destructive">
-          {err}
-        </span>
-      )}
-    </span>
   );
 }
 

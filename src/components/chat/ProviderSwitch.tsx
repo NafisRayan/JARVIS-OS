@@ -7,7 +7,7 @@ import { watchActiveProvider, type ActiveProviderInfo } from "./providers-store"
 
 type Props = {
   /** Called whenever the active provider changes — picked here, or switched,
-   * edited or deleted in Settings (both stay mounted in /os). */
+   * edited or deleted in Settings (both views stay mounted). */
   onSwitched: (active: ActiveProviderInfo) => void;
   onError?: (message: string) => void;
   /** Layout only. */

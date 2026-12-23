@@ -203,7 +203,7 @@ The result is rendered directly in the chat and stored (gallery API: `/api/image
 
 ## 16. My data — manage everything
 
-The **My data** page (`/os#/data`, or `/basic/data` from the classic sidebar) is your control panel:
+The **My data** page (`/#/data`) is your control panel:
 **To-dos** (add/complete/delete) · **Notes** (add/delete) · **JARVIS's memory** (view/add/**Forget** — forgotten memories stop influencing replies immediately) · **Reminders** · **Events** · **Chat history search + export** · **Automations**.
 
 ![My data page](qa-evidence/features/data/screens/01-data-page.png)
