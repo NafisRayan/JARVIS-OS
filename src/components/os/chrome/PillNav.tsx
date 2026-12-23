@@ -66,12 +66,12 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
           <Button
             asChild
             key={v.id}
-            variant="bare"
+            variant="osNav"
             size="none"
             className={cn(
               compact
-                ? "relative z-10 rounded-full px-[14px] text-[12px] leading-[34px] font-medium transition-colors duration-300"
-                : "relative z-10 rounded-full px-[clamp(10px,2vw,26px)] text-[clamp(12px,1.4vw,16px)] leading-[clamp(34px,3.6vw,52px)] font-medium transition-colors duration-300",
+                ? "relative z-10 px-[14px] text-[12px] leading-[34px] duration-300 ease-[ease]"
+                : "relative z-10 px-[clamp(10px,2vw,26px)] text-[clamp(12px,1.4vw,16px)] leading-[clamp(34px,3.6vw,52px)] duration-300 ease-[ease]",
               active ? "text-os-ink" : "text-os-bright",
             )}
           >

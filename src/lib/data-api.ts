@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 export type Todo = { id: number; text: string; done: boolean; createdAt: string; completedAt: string | null };
 export type Note = { id: number; title: string; body: string; createdAt: string };
@@ -60,6 +61,10 @@ async function loadList<T>(url: string, key: string, signal?: AbortSignal): Prom
 
 export type ListState<T> = { status: "idle" } | { status: "error" } | { status: "ready"; items: T[] };
 
+/** Mounted lists by URL. An Undo toast outlives the section that raised it, so
+ * its reload has to reach whichever instance is on screen now. */
+const mounted = new Map<string, Set<(items: unknown[]) => void>>();
+
 /**
  * One section's list: fetched the first time the view is active, refreshed
  * on demand after a mutation. Loading is derived (`active` + idle), so the
@@ -85,12 +90,22 @@ export function useList<T>(url: string, key: string, active: boolean) {
     return () => ctrl.abort();
   }, [loading, url, key]);
 
+  useEffect(() => {
+    const receive = (items: unknown[]) => {
+      ++seq.current; // drop any older in-flight response
+      setState({ status: "ready", items: items as T[] });
+    };
+    const peers = mounted.get(url) ?? new Set();
+    mounted.set(url, peers.add(receive));
+    return () => void peers.delete(receive);
+  }, [url]);
+
   /** Re-fetch after a mutation. Keeps the current items if the refresh fails. */
   const reload = useCallback(async (): Promise<boolean> => {
     const id = ++seq.current;
     try {
       const items = await loadList<T>(url, key);
-      if (id === seq.current) setState({ status: "ready", items });
+      if (id === seq.current) mounted.get(url)?.forEach((receive) => receive(items));
       return true;
     } catch {
       return false;
@@ -103,12 +118,16 @@ export function useList<T>(url: string, key: string, active: boolean) {
   return { state, loading, reload, retry };
 }
 
-export type Flash = { tone: "ok" | "error"; text: string; undo?: () => void } | null;
+/** Report a finished mutation as a toast. `undo` adds an UNDO action. */
+export function notify(tone: "ok" | "error", text: string, undo?: () => void) {
+  if (tone === "error") toast.error(text);
+  else toast.success(text, undo ? { duration: 8000, action: { label: "Undo", onClick: undo } } : undefined);
+}
 
-/** Message for a finished mutation, noting a failed follow-up refresh. */
-export function flashFor(r: Result<unknown>, okText: string, failText: string, refreshed = true): Flash {
-  if (!r.ok) return { tone: "error", text: `${failText} — ${r.error}` };
-  return refreshed ? { tone: "ok", text: okText } : { tone: "error", text: `${okText} — refresh failed` };
+function notifyResult(r: Result<unknown>, okText: string, failText: string, refreshed: boolean, undo?: () => void) {
+  if (!r.ok) notify("error", `${failText} — ${r.error}`);
+  else if (!refreshed) notify("error", `${okText} — refresh failed`);
+  else notify("ok", okText, undo);
 }
 
 /** Synchronous double-submit guard (QA-15): React state (`busy`) updates one
@@ -128,16 +147,12 @@ export function useSubmitGuard() {
 }
 
 /**
- * Busy flag + status line for a section's mutations. On success the section's
- * list (only) is re-fetched; `quiet` skips the success message. A successful
- * flash shows for 8s (so its UNDO doesn't linger forever) and may carry an
- * `undo` action rendered by FlashLine.
+ * Busy flag for a section's mutations. On success the section's list (only)
+ * is re-fetched and the outcome is toasted; `quiet` skips the success toast.
+ * `undo` is offered as an action on that toast.
  */
 export function useAction(reload: () => Promise<boolean>) {
   const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
-  const flashTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => clearTimeout(flashTimer.current), []);
 
   const run = useCallback(
     async <T,>(
@@ -151,23 +166,13 @@ export function useAction(reload: () => Promise<boolean>) {
       const res = await pending;
       const refreshed = res.ok ? await reload() : true;
       setBusy(false);
-      if (quiet && res.ok && refreshed) {
-        setFlash(null);
-        return res;
-      }
-      const next = flashFor(res, okText, failText, refreshed);
-      if (next?.tone === "ok" && undo) {
-        next.undo = () => void Promise.resolve(undo()).then(() => setFlash(null));
-      }
-      setFlash(next);
-      clearTimeout(flashTimer.current);
-      flashTimer.current = window.setTimeout(() => setFlash(null), 8000);
+      if (!(quiet && res.ok && refreshed)) notifyResult(res, okText, failText, refreshed, undo && (() => void undo()));
       return res;
     },
     [reload],
   );
 
-  return { busy, flash, setFlash, run };
+  return { busy, run };
 }
 
 export function formatDate(iso: string): string {

@@ -1,154 +1,168 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ChatSession } from "@/lib/chat-sessions";
-import { Code2, Globe } from "lucide-react";
-import { Icon } from "./icons";
+import {
+  ArrowUpRight,
+  Code2,
+  Database,
+  Globe,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  Sparkle,
+  SquarePen,
+  type LucideIcon,
+} from "lucide-react";
 import { SessionRow } from "@/components/chat/parity/SessionActions";
+import { IconButton } from "@/components/shared/kit";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import type { ChatSession } from "@/lib/chat-sessions";
+import { cn } from "@/lib/cn";
 
-type Props = {
+type PanelProps = {
   sessions: ChatSession[];
-  sidebarOpen: boolean;
-  railCollapsed: boolean;
-  onToggleRail: () => void;
   onNewChat: () => void;
   onOpenSession: (s: ChatSession) => void;
   onClose: () => void;
   onDeleted?: (s: ChatSession) => void;
 };
 
-/** History rail: new chat, recent sessions, links, logout. Fixed drawer on
- * mobile, collapsible rail on desktop. */
-export function ChatSidebar({ sessions, sidebarOpen, railCollapsed, onToggleRail, onNewChat, onOpenSession, onClose, onDeleted }: Props) {
+type Props = PanelProps & {
+  sidebarOpen: boolean;
+  railCollapsed: boolean;
+  onToggleRail: () => void;
+};
+
+const LINKS: ReadonlyArray<{ href: string; label: string; icon: LucideIcon }> = [
+  { href: "/basic/code", label: "Code Studio", icon: Code2 },
+  { href: "/basic/browser", label: "Agent Browser", icon: Globe },
+  { href: "/os", label: "OS UI", icon: ArrowUpRight },
+  { href: "/basic/data", label: "My data", icon: Database },
+  { href: "/basic/settings", label: "Settings & help", icon: Settings },
+];
+
+/** New chat, recent sessions, links and logout: the body of both the desktop
+ * rail and the mobile sheet. Collapsed shows icons only. */
+function SidebarPanel({ sessions, onNewChat, onOpenSession, onClose, onDeleted, collapsed = false }: PanelProps & { collapsed?: boolean }) {
   const router = useRouter();
+
+  function logout() {
+    // Navigate regardless: a network failure during logout must still
+    // return the user to the login screen.
+    void fetch("/api/auth/logout", { method: "POST" })
+      .catch(() => {})
+      .finally(() => {
+        router.replace("/login");
+        router.refresh();
+      });
+  }
+
   return (
-    <nav
-      // Docking breakpoint aligned with the os skin (lg, not md) so tablet
-      // widths behave identically in both UIs.
-      className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[88vw] flex-col bg-background transition-all lg:static lg:translate-x-0 ${
-        railCollapsed ? "lg:w-16" : "lg:w-72"
-      } border-r border-border ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
-    >
-      <div className="flex h-14 items-center gap-1 px-3 pt-3">
-        <Button variant="bare" size="none"
-          onClick={onToggleRail}
-          className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-hover lg:flex"
-          data-tip={railCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-label={railCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          <Icon.Panel className="h-5 w-5" />
-        </Button>
-        {!railCollapsed && (
-          <span className="flex items-center gap-2 pl-1 text-lg font-medium text-foreground">
-            <Icon.Spark className="h-6 w-6 text-accent" />
-            JARVIS
-          </span>
+    <>
+      <div className={cn("flex px-3 pb-3", collapsed && "justify-center")}>
+        {collapsed ? (
+          <IconButton label="New chat" side="right" variant="outline" onClick={onNewChat}>
+            <SquarePen aria-hidden />
+          </IconButton>
+        ) : (
+          <Button variant="outline" className="w-full justify-start" onClick={onNewChat}>
+            <SquarePen aria-hidden /> New chat
+          </Button>
         )}
       </div>
-      <Button variant="bare" size="none"
-        onClick={onNewChat}
-        data-tip="New chat"
-        aria-label="New chat"
-        className={`mx-3 mt-2 flex h-10 items-center gap-3 rounded-full border border-border px-4 text-sm font-medium text-foreground hover:bg-surface-hover ${
-          railCollapsed ? "lg:mx-auto lg:w-10 lg:justify-center lg:px-0" : ""
-        }`}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3">
+        {!collapsed && sessions.length > 0 && (
+          <>
+            <p className="px-3 py-2 text-xs font-medium text-muted-foreground">Recent</p>
+            <ul className="grid gap-1">
+              {sessions.slice(0, 8).map((s) => (
+                <li key={s.title} className="min-w-0">
+                  <SessionRow session={s} onDeleted={(x) => onDeleted?.(x)}>
+                    <Button variant="ghost" className="w-full justify-start" title={s.title} onClick={() => onOpenSession(s)}>
+                      <span className="truncate">{s.title}</span>
+                    </Button>
+                  </SessionRow>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      <Separator />
+      <div className={cn("flex flex-col gap-1 p-3", collapsed && "items-center")}>
+        {LINKS.map(({ href, label, icon: Icon }) =>
+          collapsed ? (
+            <IconButton key={href} label={label} side="right" asChild>
+              <Link href={href} onClick={onClose}>
+                <Icon aria-hidden />
+              </Link>
+            </IconButton>
+          ) : (
+            <Button key={href} variant="ghost" className="justify-start" asChild>
+              <Link href={href} onClick={onClose}>
+                <Icon aria-hidden /> {label}
+              </Link>
+            </Button>
+          ),
+        )}
+        {collapsed ? (
+          <IconButton label="Logout" side="right" onClick={logout}>
+            <LogOut aria-hidden />
+          </IconButton>
+        ) : (
+          <Button variant="ghost" className="justify-start" onClick={logout}>
+            <LogOut aria-hidden /> Logout
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Brand() {
+  return (
+    <span className="flex items-center gap-2">
+      <Sparkle className="size-5" aria-hidden /> JARVIS
+    </span>
+  );
+}
+
+/** History sidebar: a Sheet on mobile, a collapsible rail on desktop. */
+export function ChatSidebar({ sidebarOpen, railCollapsed, onToggleRail, ...panel }: Props) {
+  return (
+    <>
+      <Sheet open={sidebarOpen} onOpenChange={(open) => !open && panel.onClose()}>
+        <SheetContent side="left" className="gap-0" aria-describedby={undefined}>
+          <SheetHeader>
+            <SheetTitle>
+              <Brand />
+            </SheetTitle>
+          </SheetHeader>
+          <SidebarPanel {...panel} />
+        </SheetContent>
+      </Sheet>
+      <nav
+        // Docking breakpoint aligned with the os skin (lg, not md) so tablet
+        // widths behave identically in both UIs.
+        aria-label="Chat sidebar"
+        className={cn("hidden shrink-0 flex-col border-r transition-[width] lg:flex", railCollapsed ? "w-16" : "w-72")}
       >
-        <Icon.Compose className="h-5 w-5 shrink-0" />
-        {!railCollapsed && "New chat"}
-      </Button>
-      <div className={`mt-6 flex-1 overflow-y-auto px-3 ${railCollapsed ? "lg:hidden" : ""}`}>
-        {sessions.length > 0 && (
-          <p className="mb-2 ml-3 text-sm font-medium text-muted">Recent</p>
-        )}
-        <ul>
-          {sessions.slice(0, 8).map((s) => (
-            <li key={s.title} className="text-muted">
-              <SessionRow session={s} onDeleted={(x) => onDeleted?.(x)}>
-                <Button variant="bare" size="none"
-                  onClick={() => onOpenSession(s)}
-                  className="mb-1 w-full truncate rounded-full px-3 py-2 text-left text-sm text-foreground hover:bg-surface-hover"
-                  data-tip={s.title}
-                  aria-label={s.title}
-                >
-                  {s.title}
-                </Button>
-              </SessionRow>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className={`border-t border-border p-3 ${railCollapsed ? "lg:px-2" : ""}`}>
-        <Link
-          href="/basic/code"
-          className={`flex items-center gap-3 rounded-full px-3 py-2.5 text-sm text-foreground hover:bg-surface-hover ${
-            railCollapsed ? "lg:justify-center" : ""
-          }`}
-          onClick={onClose}
-        >
-          <Code2 className="h-5 w-5 shrink-0 text-accent" />
-          {!railCollapsed && "Code Studio"}
-        </Link>
-        <Link
-          href="/basic/browser"
-          className={`flex items-center gap-3 rounded-full px-3 py-2.5 text-sm text-foreground hover:bg-surface-hover ${
-            railCollapsed ? "md:justify-center" : ""
-          }`}
-          onClick={onClose}
-        >
-          <Globe className="h-5 w-5 shrink-0 text-emerald-400" />
-          {!railCollapsed && "Agent Browser"}
-        </Link>
-        <Link
-          href="/os"
-          className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
-            railCollapsed ? "lg:justify-center" : ""
-          }`}
-          onClick={onClose}
-        >
-          <Icon.ArrowUpRight className="h-5 w-5 shrink-0 text-muted" />
-          {!railCollapsed && "OS UI"}
-        </Link>
-        <Link
-          href="/basic/data"
-          className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
-            railCollapsed ? "lg:justify-center" : ""
-          }`}
-          onClick={onClose}
-        >
-          <Icon.Database className="h-5 w-5 shrink-0 text-muted" />
-          {!railCollapsed && "My data"}
-        </Link>
-        <Link
-          href="/basic/settings"
-          className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm text-foreground hover:bg-surface-hover ${
-            railCollapsed ? "lg:justify-center" : ""
-          }`}
-          onClick={onClose}
-        >
-          <Icon.Settings className="h-5 w-5 shrink-0 text-muted" />
-          {!railCollapsed && "Settings & help"}
-        </Link>
-        <Button variant="bare" size="none"
-          onClick={() => {
-            // Navigate regardless: a network failure during logout must still
-            // return the user to the login screen.
-            void fetch("/api/auth/logout", { method: "POST" })
-              .catch(() => {})
-              .finally(() => {
-                router.replace("/login");
-                router.refresh();
-              });
-          }}
-          className={`flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm text-muted hover:bg-surface-hover hover:text-foreground ${
-            railCollapsed ? "lg:justify-center" : ""
-          }`}
-        >
-          <Icon.Close className="h-5 w-5 shrink-0 text-muted" />
-          {!railCollapsed && "Logout"}
-        </Button>
-      </div>
-    </nav>
+        <div className={cn("flex h-14 items-center px-3", railCollapsed ? "justify-center" : "justify-between")}>
+          {!railCollapsed && (
+            <span className="font-semibold">
+              <Brand />
+            </span>
+          )}
+          <IconButton label={railCollapsed ? "Expand sidebar" : "Collapse sidebar"} side="right" onClick={onToggleRail}>
+            {railCollapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
+          </IconButton>
+        </div>
+        <SidebarPanel {...panel} collapsed={railCollapsed} />
+      </nav>
+    </>
   );
 }

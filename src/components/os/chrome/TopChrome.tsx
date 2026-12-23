@@ -14,23 +14,23 @@ type Props = {
 export function DataSettingsPill({ activeView }: { activeView?: "data" | "settings" }) {
   const linkClass = (active: boolean) =>
     cn(
-      "rounded-full px-4 text-[13px] leading-[38px] font-medium transition-colors duration-250 ease-os sm:px-5 sm:text-[15px] sm:leading-[44px] 2xl:px-6 2xl:text-[16px] 2xl:leading-[52px]",
+      "px-4 text-[13px] leading-[38px] duration-250 ease-os sm:px-5 sm:text-[15px] sm:leading-[44px] 2xl:px-6 2xl:text-[16px] 2xl:leading-[52px]",
       active ? "bg-os-bright text-os-ink" : "text-os-bright hover:bg-os-bright hover:text-os-ink",
     );
 
   return (
     <div className="flex shrink-0 items-center rounded-full bg-os-pill p-1 backdrop-blur-[10px]">
       {activeView && (
-        <Button asChild variant="bare" size="none" className={linkClass(false)}>
+        <Button asChild variant="osNav" size="none" className={linkClass(false)}>
           <a href="#/tools">Tools</a>
         </Button>
       )}
-      <Button asChild variant="bare" size="none" className={linkClass(activeView === "data")}>
+      <Button asChild variant="osNav" size="none" className={linkClass(activeView === "data")}>
         <a href="#/data" aria-current={activeView === "data" ? "page" : undefined}>
           Data
         </a>
       </Button>
-      <Button asChild variant="bare" size="none" className={linkClass(activeView === "settings")}>
+      <Button asChild variant="osNav" size="none" className={linkClass(activeView === "settings")}>
         <a href="#/settings" aria-current={activeView === "settings" ? "page" : undefined}>
           Settings
         </a>

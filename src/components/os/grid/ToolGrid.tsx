@@ -81,10 +81,9 @@ export function ToolGrid({ active, onPick }: { active: boolean; onPick: (title: 
             {fallbackCards.map((c) => (
               <Button
                 key={c.title}
-                variant="bare"
+                variant="osTile"
                 size="none"
                 onClick={() => onPick(c.title)}
-                className="shrink-0 overflow-hidden rounded-md"
                 aria-label={c.title}
               >
                 {/* Baked data-URL canvas art: next/image adds nothing here. */}

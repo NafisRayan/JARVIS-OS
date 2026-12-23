@@ -1,5 +1,5 @@
 import type { AgentMode } from "@/lib/jarvis-agent";
-import { Icon } from "./icons";
+import { Bell, CircleHelp, Database, Image, Lightbulb, Newspaper, type LucideIcon } from "lucide-react";
 
 /** Live activity labels per tool (streamed tool parts → progress rows). */
 export const STATUS_LABELS: Record<string, string> = {
@@ -37,49 +37,51 @@ export const STATUS_LABELS: Record<string, string> = {
 
 /* Home tool cards: the six most-used entry points. The full catalog lives in
  * the /os tools grid; everything here is also reachable by just asking. */
-export const TOOLS: ReadonlyArray<
-  | { kind: "prefill"; icon: typeof Icon.Image; title: string; subtitle: string; prefill: string }
-  | { kind: "mode"; icon: typeof Icon.Idea; title: string; subtitle: string; mode: AgentMode }
-  | { kind: "prompt"; icon: typeof Icon.News; title: string; subtitle: string; prompt: string }
-> = [
+export type HomeTool = { icon: LucideIcon; title: string; subtitle: string } & (
+  | { kind: "prefill"; prefill: string }
+  | { kind: "mode"; mode: AgentMode }
+  | { kind: "prompt"; prompt: string }
+);
+
+export const TOOLS: readonly HomeTool[] = [
   {
     kind: "prefill",
-    icon: Icon.Image,
+    icon: Image,
     title: "Image studio",
     subtitle: "pictures from a description",
     prefill: "Generate an image of ",
   },
   {
     kind: "mode",
-    icon: Icon.Idea,
+    icon: Lightbulb,
     title: "Deep Research",
     subtitle: "multi-hop, cited answers",
     mode: "research",
   },
   {
     kind: "prompt",
-    icon: Icon.News,
+    icon: Newspaper,
     title: "News briefing",
     subtitle: "headlines from your feeds",
     prompt: "Give me the latest news headlines",
   },
   {
     kind: "prefill",
-    icon: Icon.Refresh,
+    icon: Bell,
     title: "Reminders",
     subtitle: "with push notifications",
     prefill: "Remind me to ",
   },
   {
     kind: "prompt",
-    icon: Icon.Database,
+    icon: Database,
     title: "Memory",
     subtitle: "remembers across sessions",
     prompt: "What do you remember about me?",
   },
   {
     kind: "prefill",
-    icon: Icon.Quiz,
+    icon: CircleHelp,
     title: "Quiz me",
     subtitle: "playable, any topic",
     prefill: "Make me a quiz about ",

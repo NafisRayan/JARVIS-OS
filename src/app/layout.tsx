@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import RegisterSW from "@/components/RegisterSW";
 import { AppPrefs } from "@/components/chat/parity/AppPrefs";
 import { PREFS_BOOT_SCRIPT } from "@/components/chat/parity/prefs-boot";
+import { ConfirmProvider } from "@/components/shared/confirm";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { jakarta, plexMono } from "./fonts";
@@ -28,7 +29,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: PREFS_BOOT_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
-        <TooltipProvider>{children}</TooltipProvider>
+        <TooltipProvider>
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </TooltipProvider>
         <Toaster />
         <RegisterSW />
         <Suspense fallback={null}>

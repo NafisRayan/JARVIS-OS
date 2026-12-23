@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ConfirmProvider, useConfirm } from "@/components/chat/parity/ui";
+import { ConfirmProvider, useConfirm } from "@/components/shared/confirm";
 
 function Probe({ onResult }: { onResult: (v: string | boolean | null) => void }) {
   const confirm = useConfirm();
@@ -18,7 +18,7 @@ describe("ConfirmProvider", () => {
   it("traps Tab, Escape cancels with null, Enter commits", async () => {
     const user = userEvent.setup();
     const onResult = vi.fn();
-    render(<ConfirmProvider panelClassName="" confirmClassName=""><Probe onResult={onResult} /></ConfirmProvider>);
+    render(<ConfirmProvider><Probe onResult={onResult} /></ConfirmProvider>);
     await user.click(screen.getByText("open"));
     const dlg = screen.getByRole("alertdialog");
     // Initial focus lands on the confirm button (autoFocus), not the panel.
@@ -36,11 +36,11 @@ describe("ConfirmProvider", () => {
   it("input mode: Enter on empty cancels null, Enter on text commits value", async () => {
     const user = userEvent.setup();
     const onResult = vi.fn();
-    render(<ConfirmProvider panelClassName="" confirmClassName=""><Probe onResult={onResult} /></ConfirmProvider>);
+    render(<ConfirmProvider><Probe onResult={onResult} /></ConfirmProvider>);
     await user.click(screen.getByText("open-input"));
     await user.keyboard("{Enter}");
     expect(onResult).toHaveBeenNthCalledWith(1, null);
-    render(<ConfirmProvider panelClassName="" confirmClassName=""><Probe onResult={onResult} /></ConfirmProvider>);
+    render(<ConfirmProvider><Probe onResult={onResult} /></ConfirmProvider>);
     await user.click(screen.getAllByText("open-input")[0]);
     await user.keyboard("new-name");
     await user.keyboard("{Enter}");

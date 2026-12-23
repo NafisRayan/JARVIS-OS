@@ -1,10 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, rowCls, type Kit } from "./kit";
-import { VOICE_OPTIONS } from "@/lib/voices";
-import { useConfirm } from "./ui";
+import { useConfirm } from "@/components/shared/confirm";
+import { CheckField, Field, List, ListRow, SectionCard, Status, SubHeading } from "@/components/shared/kit";
+import { Option, SelectMenu } from "@/components/shared/select-menu";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { VOICE_OPTIONS } from "@/lib/voices";
+import { api } from "./kit";
 
 type Project = { id: number; name: string; systemPrompt: string; providerId: number | null; personaId: number | null };
 type Persona = {
@@ -36,9 +40,50 @@ function useList<T>(url: string, key: string) {
   return [items, reload] as const;
 }
 
+/** Provider a project or persona answers with; null follows the active one. */
+function ProviderField({ value, providers, onChange }: { value: number | null | undefined; providers: ProviderLite[]; onChange: (id: number | null) => void }) {
+  return (
+    <Field label="Provider">
+      {(id) => (
+        <SelectMenu id={id} className="w-full" value={String(value ?? "")} onChange={(v) => onChange(v ? Number(v) : null)}>
+          {/* One flat array: SelectMenu does not look inside nested ones. */}
+          {[{ id: "", name: "Active provider" }, ...providers].map((p) => (
+            <Option key={p.id} value={String(p.id)}>
+              {p.name}
+            </Option>
+          ))}
+        </SelectMenu>
+      )}
+    </Field>
+  );
+}
+
+function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
+  return (
+    <>
+      <Button variant="outline" size="sm" aria-label={`Edit ${name}`} onClick={onEdit}>
+        Edit
+      </Button>
+      <Button variant="ghost" size="sm" aria-label={`Delete ${name}`} onClick={onDelete}>
+        Delete
+      </Button>
+    </>
+  );
+}
+
+function SaveCancel({ onSave, onCancel }: { onSave: () => void; onCancel: () => void }) {
+  return (
+    <div className="flex gap-2">
+      <Button onClick={onSave}>Save</Button>
+      <Button variant="outline" onClick={onCancel}>
+        Cancel
+      </Button>
+    </div>
+  );
+}
+
 /** Projects: own instructions, provider, persona and knowledge (Task 3.2). */
-export function ProjectsSection({ kit }: { kit: Kit }) {
-  const { Card, Field, TextInput, TextArea, Select, Hint, Status, Pill, List, SubLabel } = kit;
+export function ProjectsSection() {
   const confirm = useConfirm();
   const [projects, reload] = useList<Project>("/api/projects", "projects");
   const [personas] = useList<Persona>("/api/personas", "personas");
@@ -103,127 +148,116 @@ export function ProjectsSection({ kit }: { kit: Kit }) {
   const globalDocs = docs.filter((d) => d.projectId === null);
 
   return (
-    <Card title="Projects">
-      <Hint>Each project has its own instructions, provider, persona and knowledge. Pick one from the chat header.</Hint>
+    <SectionCard
+      title="Projects"
+      description="Each project has its own instructions, provider, persona and knowledge. Pick one from the chat header."
+    >
       <List>
-        {projects.length === 0 && <li className="px-4 py-3 text-sm opacity-60">No projects yet.</li>}
+        {projects.length === 0 && <ListRow className="text-muted-foreground">No projects yet.</ListRow>}
         {projects.map((p) => (
-          <li key={p.id} className={rowCls}>
-            <span className="min-w-0 truncate">{p.name}</span>
-            <span className="flex gap-2">
-              <Pill onClick={() => setEdit(p)}>Edit</Pill>
-              <Pill onClick={() => void remove(p)}>Delete</Pill>
-            </span>
-          </li>
+          <ListRow key={p.id}>
+            <span className="min-w-0 flex-1 truncate">{p.name}</span>
+            <RowActions name={p.name} onEdit={() => setEdit(p)} onDelete={() => void remove(p)} />
+          </ListRow>
         ))}
       </List>
       {!edit && (
-        <div className="mt-4">
-          <Pill variant="primary" onClick={() => setEdit({ name: "", systemPrompt: "" })}>
-            New project
-          </Pill>
-        </div>
+        <Button className="self-start" onClick={() => setEdit({ name: "", systemPrompt: "" })}>
+          New project
+        </Button>
       )}
       {edit && (
-        <div className="mt-6">
-          <Field label="NAME">
-            <TextInput value={edit.name ?? ""} maxLength={128} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+        <>
+          <Field label="Name">
+            {(id) => <Input id={id} value={edit.name ?? ""} maxLength={128} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />}
           </Field>
-          <Field label="INSTRUCTIONS">
-            <TextArea
-              rows={4}
-              value={edit.systemPrompt ?? ""}
-              placeholder="e.g. You are helping me plan the house renovation. Keep budgets in BDT."
-              onChange={(e) => setEdit({ ...edit, systemPrompt: e.target.value })}
-            />
+          <Field label="Instructions">
+            {(id) => (
+              <Textarea
+                id={id}
+                rows={4}
+                value={edit.systemPrompt ?? ""}
+                placeholder="e.g. You are helping me plan the house renovation. Keep budgets in BDT."
+                onChange={(e) => setEdit({ ...edit, systemPrompt: e.target.value })}
+              />
+            )}
           </Field>
-          <Field label="PROVIDER">
-            <Select
-              value={edit.providerId ?? ""}
-              onChange={(e) => setEdit({ ...edit, providerId: e.target.value ? Number(e.target.value) : null })}
-            >
-              <option value="">Active provider</option>
-              {providers.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
+          <ProviderField value={edit.providerId} providers={providers} onChange={(providerId) => setEdit({ ...edit, providerId })} />
+          <Field label="Persona">
+            {(id) => (
+              <SelectMenu
+                id={id}
+                className="w-full"
+                value={String(edit.personaId ?? "")}
+                onChange={(v) => setEdit({ ...edit, personaId: v ? Number(v) : null })}
+              >
+                {[{ id: "", name: "JARVIS" }, ...personas].map((p) => (
+                  <Option key={p.id} value={String(p.id)}>
+                    {p.name}
+                  </Option>
+                ))}
+              </SelectMenu>
+            )}
           </Field>
-          <Field label="PERSONA">
-            <Select
-              value={edit.personaId ?? ""}
-              onChange={(e) => setEdit({ ...edit, personaId: e.target.value ? Number(e.target.value) : null })}
-            >
-              <option value="">JARVIS</option>
-              {personas.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <div className="mt-4 flex gap-2">
-            <Pill variant="primary" onClick={() => void save()}>
-              Save
-            </Pill>
-            <Pill onClick={() => setEdit(null)}>Cancel</Pill>
-          </div>
+          <SaveCancel onSave={() => void save()} onCancel={() => setEdit(null)} />
           {edit.id && (
             <>
-              <SubLabel>PROJECT KNOWLEDGE</SubLabel>
+              <SubHeading>Project knowledge</SubHeading>
               <List>
-                {projectDocs.length === 0 && <li className="px-4 py-3 text-sm opacity-60">No documents in this project.</li>}
+                {projectDocs.length === 0 && <ListRow className="text-muted-foreground">No documents in this project.</ListRow>}
                 {projectDocs.map((d) => (
-                  <li key={d.id} className={rowCls}>
-                    <Button variant="bare" size="none" type="button" className="min-w-0 truncate text-left underline-offset-2 hover:underline" onClick={() => void openPreview(d)}>
-                      {d.name}
+                  <ListRow key={d.id}>
+                    <Button variant="link" size="sm" className="min-w-0 flex-1 justify-start" onClick={() => void openPreview(d)}>
+                      <span className="truncate">{d.name}</span>
                     </Button>
-                    <Pill onClick={() => void moveDoc(d, null)}>Make global</Pill>
-                  </li>
+                    <Button variant="outline" size="sm" onClick={() => void moveDoc(d, null)}>
+                      Make global
+                    </Button>
+                  </ListRow>
                 ))}
                 {globalDocs.slice(0, 50).map((d) => (
-                  <li key={`g${d.id}`} className={rowCls}>
-                    <span className="min-w-0 truncate opacity-60">{d.name} (global)</span>
-                    <Pill onClick={() => void moveDoc(d, edit.id ?? null)}>Add</Pill>
-                  </li>
+                  <ListRow key={`g${d.id}`}>
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">{d.name} (global)</span>
+                    <Button variant="outline" size="sm" onClick={() => void moveDoc(d, edit.id ?? null)}>
+                      Add
+                    </Button>
+                  </ListRow>
                 ))}
               </List>
-              <SubLabel>PASTE A NOTE INTO THIS PROJECT</SubLabel>
-              <TextInput placeholder="Title" value={note.title} onChange={(e) => setNote({ ...note, title: e.target.value })} />
-              <TextArea
+              <SubHeading>Paste a note into this project</SubHeading>
+              <Input aria-label="Note title" placeholder="Title" value={note.title} onChange={(e) => setNote({ ...note, title: e.target.value })} />
+              <Textarea
+                aria-label="Note text"
                 rows={4}
-                className="mt-2"
                 placeholder="Paste text…"
                 value={note.body}
                 onChange={(e) => setNote({ ...note, body: e.target.value })}
               />
-              <div className="mt-2">
-                <Pill onClick={() => void pasteNote()} disabled={!note.body.trim()}>
-                  Save note
-                </Pill>
-              </div>
+              <Button variant="outline" className="self-start" onClick={() => void pasteNote()} disabled={!note.body.trim()}>
+                Save note
+              </Button>
             </>
           )}
-        </div>
+        </>
       )}
       {preview && (
-        <div className="mt-6 rounded-xl border border-white/15 p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <strong className="truncate">{preview.name}</strong>
-            <Pill onClick={() => setPreview(null)}>Close</Pill>
+        <div className="grid min-w-0 gap-2 rounded-md border p-4">
+          <div className="flex items-center justify-between gap-2">
+            <SubHeading className="truncate">{preview.name}</SubHeading>
+            <Button variant="outline" size="sm" onClick={() => setPreview(null)}>
+              Close
+            </Button>
           </div>
-          <pre className="max-h-80 overflow-auto text-xs whitespace-pre-wrap opacity-80">{preview.text}</pre>
+          <pre className="max-h-80 overflow-auto font-mono text-xs break-words whitespace-pre-wrap text-muted-foreground">{preview.text}</pre>
         </div>
       )}
       <Status>{status}</Status>
-    </Card>
+    </SectionCard>
   );
 }
 
 /** Personas: own prompt, voice, provider and optionally isolated memory (Task 3.3). */
-export function PersonasSection({ kit }: { kit: Kit }) {
-  const { Card, Field, TextInput, TextArea, Select, Hint, Status, Pill, List, Check } = kit;
+export function PersonasSection() {
   const confirm = useConfirm();
   const [personas, reload] = useList<Persona>("/api/personas", "personas");
   const [providers] = useList<ProviderLite>("/api/providers", "providers");
@@ -257,82 +291,61 @@ export function PersonasSection({ kit }: { kit: Kit }) {
   }
 
   return (
-    <Card title="Personas">
-      <Hint>JARVIS is the built-in default. Custom personas can speak with their own voice and keep their own memories.</Hint>
+    <SectionCard
+      title="Personas"
+      description="JARVIS is the built-in default. Custom personas can speak with their own voice and keep their own memories."
+    >
       <List>
-        <li className={rowCls}>
-          <span>🤵 JARVIS (default)</span>
-        </li>
+        <ListRow>🤵 JARVIS (default)</ListRow>
         {personas.map((p) => (
-          <li key={p.id} className={rowCls}>
-            <span className="min-w-0 truncate">
+          <ListRow key={p.id}>
+            <span className="min-w-0 flex-1 truncate">
               {p.avatar || "◆"} {p.name}
               {p.memoryScope === "own" ? " · own memory" : ""}
             </span>
-            <span className="flex gap-2">
-              <Pill onClick={() => setEdit(p)}>Edit</Pill>
-              <Pill onClick={() => void remove(p)}>Delete</Pill>
-            </span>
-          </li>
+            <RowActions name={p.name} onEdit={() => setEdit(p)} onDelete={() => void remove(p)} />
+          </ListRow>
         ))}
       </List>
       {!edit && (
-        <div className="mt-4">
-          <Pill variant="primary" onClick={() => setEdit({ name: "", memoryScope: "shared" })}>
-            New persona
-          </Pill>
-        </div>
+        <Button className="self-start" onClick={() => setEdit({ name: "", memoryScope: "shared" })}>
+          New persona
+        </Button>
       )}
       {edit && (
-        <div className="mt-6">
-          <Field label="NAME">
-            <TextInput value={edit.name ?? ""} maxLength={64} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+        <>
+          <Field label="Name">
+            {(id) => <Input id={id} value={edit.name ?? ""} maxLength={64} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />}
           </Field>
-          <Field label="AVATAR (EMOJI)">
-            <TextInput value={edit.avatar ?? ""} maxLength={4} onChange={(e) => setEdit({ ...edit, avatar: e.target.value })} />
+          <Field label="Avatar (emoji)">
+            {(id) => <Input id={id} value={edit.avatar ?? ""} maxLength={4} onChange={(e) => setEdit({ ...edit, avatar: e.target.value })} />}
           </Field>
-          <Field label="PERSONALITY & INSTRUCTIONS">
-            <TextArea rows={4} value={edit.systemPrompt ?? ""} onChange={(e) => setEdit({ ...edit, systemPrompt: e.target.value })} />
+          <Field label="Personality and instructions">
+            {(id) => (
+              <Textarea id={id} rows={4} value={edit.systemPrompt ?? ""} onChange={(e) => setEdit({ ...edit, systemPrompt: e.target.value })} />
+            )}
           </Field>
-          <Field label="VOICE">
-            <Select value={edit.ttsVoice ?? ""} onChange={(e) => setEdit({ ...edit, ttsVoice: e.target.value })}>
-              <option value="">Default voice</option>
-              {VOICE_OPTIONS.map((v) => (
-                <option key={v.value} value={v.value}>
-                  {v.name} — {v.desc}
-                </option>
-              ))}
-            </Select>
+          <Field label="Voice">
+            {(id) => (
+              <SelectMenu id={id} className="w-full" value={edit.ttsVoice ?? ""} onChange={(ttsVoice) => setEdit({ ...edit, ttsVoice })}>
+                {[{ value: "", label: "Default voice" }, ...VOICE_OPTIONS.map((v) => ({ value: v.value, label: `${v.name} — ${v.desc}` }))].map((v) => (
+                  <Option key={v.value} value={v.value}>
+                    {v.label}
+                  </Option>
+                ))}
+              </SelectMenu>
+            )}
           </Field>
-          <Field label="PROVIDER">
-            <Select
-              value={edit.providerId ?? ""}
-              onChange={(e) => setEdit({ ...edit, providerId: e.target.value ? Number(e.target.value) : null })}
-            >
-              <option value="">Active provider</option>
-              {providers.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <div className="mt-4">
-            <Check
-              label="Own memory (isolated from JARVIS)"
-              checked={edit.memoryScope === "own"}
-              onChange={(e) => setEdit({ ...edit, memoryScope: e.target.checked ? "own" : "shared" })}
-            />
-          </div>
-          <div className="mt-4 flex gap-2">
-            <Pill variant="primary" onClick={() => void save()}>
-              Save
-            </Pill>
-            <Pill onClick={() => setEdit(null)}>Cancel</Pill>
-          </div>
-        </div>
+          <ProviderField value={edit.providerId} providers={providers} onChange={(providerId) => setEdit({ ...edit, providerId })} />
+          <CheckField
+            label="Own memory (isolated from JARVIS)"
+            checked={edit.memoryScope === "own"}
+            onCheckedChange={(own) => setEdit({ ...edit, memoryScope: own ? "own" : "shared" })}
+          />
+          <SaveCancel onSave={() => void save()} onCancel={() => setEdit(null)} />
+        </>
       )}
       <Status>{status}</Status>
-    </Card>
+    </SectionCard>
   );
 }

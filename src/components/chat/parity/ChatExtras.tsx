@@ -1,12 +1,38 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Option, SelectMenu } from "./ui";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { UIMessage } from "ai";
-import { Brain, Camera, ChevronLeft, ChevronRight, Copy, FileText, Pencil, RefreshCw, Share2, SlidersHorizontal, StickyNote, Trash2, Volume2, X } from "lucide-react";
+import {
+  Brain,
+  Camera,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Ellipsis,
+  FileText,
+  Pencil,
+  RefreshCw,
+  Share2,
+  SlidersHorizontal,
+  StickyNote,
+  Trash2,
+  Volume2,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Hint, IconButton, SectionCard } from "@/components/shared/kit";
+import { Option, SelectMenu } from "@/components/shared/select-menu";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Slider } from "@/components/ui/slider";
+import { Spinner } from "@/components/ui/spinner";
+import { cn } from "@/lib/cn";
 import { formatMeta, type GenMeta } from "@/lib/gen-meta";
 import { renderShareCard, shareOrDownload } from "@/lib/share-card";
 import { shortcutFor } from "@/lib/shortcuts";
@@ -18,12 +44,6 @@ import { refreshProviders } from "../providers-store";
 type Meta = { gen?: GenMeta; personaName?: string | null; versions?: Array<{ parts: UIMessage["parts"]; metadata?: unknown }>; versionIndex?: number };
 const metaOf = (m: UIMessage) => (m.metadata ?? {}) as Meta;
 
-const chip =
-  "inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1.5 text-[11px] opacity-80 transition-opacity hover:opacity-100 disabled:opacity-30";
-// 28px on pointer devices (dense desktop rows); 40px on touch where these
-// are the primary per-message controls.
-const iconBtn = "inline-flex size-10 items-center justify-center rounded-full opacity-60 transition-opacity hover:opacity-100 disabled:opacity-25 sm:size-7";
-
 /* ---------------- 2.3 Thinking ---------------- */
 export function ThinkingBlock({ message, streaming }: { message: UIMessage; streaming?: boolean }) {
   const t = useT();
@@ -34,12 +54,13 @@ export function ThinkingBlock({ message, streaming }: { message: UIMessage; stre
   const meta = metaOf(message).gen;
   const secs = meta ? Math.max(0.1, meta.ttftMs / 1000).toFixed(1) : null;
   return (
-    <div className="mb-2 text-[13px]">
-      <Button variant="bare" size="none" type="button" onClick={() => setOpen((o) => !o)} className={chip} aria-expanded={open}>
-        <Brain className="size-3.5" aria-hidden />
+    <div className="flex flex-col items-start gap-2">
+      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <Brain aria-hidden />
         {streaming && !meta ? t("thinking.live") : t("thinking.label", { s: secs ?? "?" })}
+        <ChevronDown aria-hidden className={cn("transition-transform", open && "rotate-180")} />
       </Button>
-      {open && <p className="mt-2 border-l-2 border-current/20 pl-3 whitespace-pre-wrap opacity-60">{text}</p>}
+      {open && <p className="border-l-2 pl-3 text-sm break-words whitespace-pre-wrap text-muted-foreground">{text}</p>}
     </div>
   );
 }
@@ -49,7 +70,7 @@ export function GenerationMetaLine({ message }: { message: UIMessage }) {
   const m = metaOf(message);
   if (!m.gen) return null;
   return (
-    <p className="mt-1.5 font-mono text-[10.5px] tracking-wide opacity-45">
+    <p className="text-xs text-muted-foreground">
       {m.personaName ? `${m.personaName} · ` : ""}
       {formatMeta(m.gen)}
     </p>
@@ -63,14 +84,14 @@ export function VersionSwitcher({ message, onSelect }: { message: UIMessage; onS
   if (n < 2) return null;
   const i = m.versionIndex ?? n - 1;
   return (
-    <span className="inline-flex items-center gap-0.5 font-mono text-[11px] opacity-70">
-      <Button variant="bare" size="none" type="button" aria-label="Previous version" className={iconBtn} disabled={i === 0} onClick={() => onSelect(i - 1)}>
-        <ChevronLeft className="size-3.5" />
-      </Button>
+    <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground tabular-nums">
+      <IconButton label="Previous version" size="icon-sm" disabled={i === 0} onClick={() => onSelect(i - 1)}>
+        <ChevronLeft />
+      </IconButton>
       {i + 1}/{n}
-      <Button variant="bare" size="none" type="button" aria-label="Next version" className={iconBtn} disabled={i >= n - 1} onClick={() => onSelect(i + 1)}>
-        <ChevronRight className="size-3.5" />
-      </Button>
+      <IconButton label="Next version" size="icon-sm" disabled={i >= n - 1} onClick={() => onSelect(i + 1)}>
+        <ChevronRight />
+      </IconButton>
     </span>
   );
 }
@@ -161,44 +182,31 @@ export function ApprovalCards({
   if (!parts.length) return null;
   const expired = !isLast || approvalExpired(message);
   return (
-    <div className="my-2 flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       {parts.map((p) => {
         const name = p.type === "dynamic-tool" ? "tool" : p.type.slice(5);
         const pending = p.state === "approval-requested";
         return (
-          <div key={p.toolCallId} className="rounded-xl border border-amber-400/40 bg-amber-400/5 p-3 text-[13px]">
-            <div className="mb-2 font-mono text-[11px] tracking-wider text-amber-300 uppercase">
-              {t("approval.title")} · {name.replaceAll("_", " ")}
-            </div>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          <SectionCard key={p.toolCallId} title={t("approval.title")} description={name.replaceAll("_", " ")}>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
               {Object.entries(p.input ?? {}).map(([k, v]) => (
                 <div key={k} className="contents">
-                  <dt className="opacity-60">{k}</dt>
-                  <dd className="break-words whitespace-pre-wrap">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="min-w-0 break-words whitespace-pre-wrap">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
                 </div>
               ))}
             </dl>
             {pending && !expired && (
-              <div className="mt-3 flex gap-2">
-                <Button variant="bare" size="none" type="button" className="rounded-full bg-amber-300 px-4 py-1.5 font-medium text-black" onClick={() => respond({ id: p.approval!.id, approved: true })}>
-                  {t("approval.approve")}
-                </Button>
-                <Button
-                  variant="bare"
-                  size="none"
-                  type="button"
-                  className="rounded-full border border-current/30 px-4 py-1.5"
-                  onClick={() => respond({ id: p.approval!.id, approved: false, reason: "User declined" })}
-                >
+              <div className="flex gap-2">
+                <Button onClick={() => respond({ id: p.approval!.id, approved: true })}>{t("approval.approve")}</Button>
+                <Button variant="outline" onClick={() => respond({ id: p.approval!.id, approved: false, reason: "User declined" })}>
                   {t("approval.deny")}
                 </Button>
               </div>
             )}
-            {pending && expired && <p className="mt-2 opacity-60">{t("approval.expired")}</p>}
-            {!pending && p.approval?.approved !== undefined && (
-              <p className="mt-2 opacity-60">{p.approval.approved ? t("approval.approved") : t("approval.denied")}</p>
-            )}
-          </div>
+            {pending && expired && <Hint>{t("approval.expired")}</Hint>}
+            {!pending && p.approval?.approved !== undefined && <Hint>{p.approval.approved ? t("approval.approved") : t("approval.denied")}</Hint>}
+          </SectionCard>
         );
       })}
     </div>
@@ -242,7 +250,6 @@ export function MessageActions({
   onSelectVersion?: (i: number) => void;
 }) {
   const t = useT();
-  const [note, setNote] = useState("");
   const text = message.parts
     .filter((p): p is { type: "text"; text: string } => p.type === "text")
     .map((p) => p.text)
@@ -255,56 +262,59 @@ export function MessageActions({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: (question || text).slice(0, 80) || "Note", body: text }),
-    });
-    setNote(res.ok ? "Saved" : "Failed");
-    setTimeout(() => setNote(""), 2000);
+    }).catch(() => null);
+    if (res?.ok) toast.success("Saved to notes");
+    else toast.error("Could not save the note");
   }
 
+  const canExport = isAssistant && text !== "";
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-0.5 opacity-70">
+    <div className="flex flex-wrap items-center gap-0.5 text-muted-foreground">
       {onSelectVersion && <VersionSwitcher message={message} onSelect={onSelectVersion} />}
-      <Button variant="bare" size="none" type="button" className={iconBtn} data-tip={t("action.copy")} aria-label={t("action.copy")} onClick={() => void navigator.clipboard.writeText(text)}>
-        <Copy className="size-3.5" />
-      </Button>
+      <IconButton label={t("action.copy")} size="icon-sm" onClick={() => void navigator.clipboard.writeText(text)}>
+        <Copy />
+      </IconButton>
       {isAssistant && onReadAloud && (
-        <Button variant="bare" size="none" type="button" className={iconBtn} data-tip={t("action.readAloud")} aria-label={t("action.readAloud")} onClick={onReadAloud}>
-          <Volume2 className="size-3.5" />
-        </Button>
+        <IconButton label={t("action.readAloud")} size="icon-sm" onClick={onReadAloud}>
+          <Volume2 />
+        </IconButton>
       )}
       {isAssistant && onRegenerate && (
-        <Button variant="bare" size="none" type="button" className={iconBtn} disabled={streaming} data-tip={t("action.regenerate")} aria-label={t("action.regenerate")} onClick={onRegenerate}>
-          <RefreshCw className="size-3.5" />
-        </Button>
+        <IconButton label={t("action.regenerate")} size="icon-sm" disabled={streaming} onClick={onRegenerate}>
+          <RefreshCw />
+        </IconButton>
       )}
       {!isAssistant && onEdit && (
-        <Button variant="bare" size="none" type="button" className={iconBtn} disabled={streaming} data-tip={t("action.edit")} aria-label={t("action.edit")} onClick={onEdit}>
-          <Pencil className="size-3.5" />
-        </Button>
+        <IconButton label={t("action.edit")} size="icon-sm" disabled={streaming} onClick={onEdit}>
+          <Pencil />
+        </IconButton>
       )}
-      {isAssistant && text && (
-        <Button
-          variant="bare"
-          size="none"
-          type="button"
-          className={iconBtn}
-          data-tip={t("action.share")}
-          aria-label={t("action.share")}
-          onClick={() => void renderShareCard(question ?? "", text).then((b) => shareOrDownload(b, "jarvis-reply.png"))}
-        >
-          <Share2 className="size-3.5" />
-        </Button>
+      {(canExport || onDelete) && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton label="More actions" size="icon-sm">
+              <Ellipsis />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {canExport && (
+              <>
+                <DropdownMenuItem onSelect={() => void renderShareCard(question ?? "", text).then((b) => shareOrDownload(b, "jarvis-reply.png"))}>
+                  <Share2 aria-hidden /> {t("action.share")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void saveNote()}>
+                  <StickyNote aria-hidden /> {t("action.saveNote")}
+                </DropdownMenuItem>
+              </>
+            )}
+            {onDelete && (
+              <DropdownMenuItem variant="destructive" disabled={streaming} onSelect={onDelete}>
+                <Trash2 aria-hidden /> {t("action.delete")}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
-      {isAssistant && text && (
-        <Button variant="bare" size="none" type="button" className={iconBtn} data-tip={t("action.saveNote")} aria-label={t("action.saveNote")} onClick={() => void saveNote()}>
-          <StickyNote className="size-3.5" />
-        </Button>
-      )}
-      {onDelete && (
-        <Button variant="bare" size="none" type="button" className={iconBtn} disabled={streaming} data-tip={t("action.delete")} aria-label={t("action.delete")} onClick={onDelete}>
-          <Trash2 className="size-3.5" />
-        </Button>
-      )}
-      {note && <span className="text-[11px]">{note}</span>}
     </div>
   );
 }
@@ -327,16 +337,13 @@ export function ContextPicker({ className }: { className?: string }) {
     return () => window.removeEventListener("focus", load);
   }, []);
   if (!projects.length && !personas.length) return null;
-  const sel = "max-w-[9.5rem] truncate rounded-full border border-current/20 bg-transparent px-2.5 py-1 text-[11px] outline-none";
-  const selMenu =
-    "min-w-[190px] rounded-xl border border-white/15 bg-neutral-900 py-1.5 text-[11px] text-white shadow-xl [&_[data-highlighted]]:bg-white/10 [&_[aria-selected=true]]:font-semibold";
   return (
-    <span className={`inline-flex items-center gap-1.5 ${className ?? ""}`}>
+    <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
       {projects.length > 0 && (
         <SelectMenu
           aria-label={t("chat.project")}
-          className={sel}
-          menuClassName={selMenu}
+          size="sm"
+          className="max-w-36 min-w-0"
           value={ctx.projectId ? String(ctx.projectId) : ""}
           onChange={(v) => setChatContext({ projectId: v ? Number(v) : null })}
         >
@@ -351,8 +358,8 @@ export function ContextPicker({ className }: { className?: string }) {
       {personas.length > 0 && (
         <SelectMenu
           aria-label={t("chat.persona")}
-          className={sel}
-          menuClassName={selMenu}
+          size="sm"
+          className="max-w-36 min-w-0"
           value={ctx.personaId ? String(ctx.personaId) : ""}
           onChange={(v) => setChatContext({ personaId: v ? Number(v) : null })}
         >
@@ -372,19 +379,18 @@ export function ContextPicker({ className }: { className?: string }) {
 type Params = { temperature?: number; topP?: number; maxOutputTokens?: number };
 
 export function GenerationParamsButton() {
-  const [open, setOpen] = useState(false);
   const [p, setP] = useState<Params>({});
+  // null while loading; id null when no provider profile is active.
   const [active, setActive] = useState<{ id: number | null } | null>(null);
-  useEffect(() => {
-    if (!open) return;
+  function load() {
     fetch("/api/providers")
       .then((r) => r.json())
       .then((d: { activeId: number | null; providers: Array<{ id: number; params?: Params }> }) => {
         setActive({ id: d.activeId });
         setP(d.providers.find((x) => x.id === d.activeId)?.params ?? {});
       })
-      .catch(() => {});
-  }, [open]);
+      .catch(() => setActive((a) => a ?? { id: null }));
+  }
   async function save(next: Params) {
     setP(next);
     if (active?.id) {
@@ -392,80 +398,146 @@ export function GenerationParamsButton() {
     }
   }
   const slider = (label: string, key: keyof Params, min: number, max: number, step: number, def: number) => (
-    <Label className="block gap-0 text-[12px] leading-[inherit] font-normal select-text">
-      <span className="flex justify-between opacity-70">
+    <div role="group" aria-label={label} className="grid gap-2">
+      <div className="flex justify-between text-sm">
         <span>{label}</span>
-        <span className="font-mono">{p[key] ?? "default"}</span>
-      </span>
-      <Input variant="bare" type="range" min={min} max={max} step={step} value={p[key] ?? def} onChange={(e) => void save({ ...p, [key]: Number(e.target.value) })} className="w-full" />
-    </Label>
+        <span className="text-muted-foreground tabular-nums">{p[key] ?? "Default"}</span>
+      </div>
+      <Slider
+        min={min}
+        max={max}
+        step={step}
+        value={[p[key] ?? def]}
+        onValueChange={([v]) => setP({ ...p, [key]: v })}
+        // Save once per drag or key press, not on every step of a drag.
+        onValueCommit={([v]) => void save({ ...p, [key]: v })}
+      />
+    </div>
   );
   return (
-    <span className="relative inline-flex">
-      <Button variant="bare" size="none" type="button" className={iconBtn} aria-label="Generation settings" data-tip="Generation settings" onClick={() => setOpen((o) => !o)}>
-        <SlidersHorizontal className="size-4" />
-      </Button>
-      {open && (
-        // Fixed-viewport clamp: the trigger can sit at the screen's left edge
-        // (basic composer tools slot), where right-0 anchoring pushed the
-        // panel off-screen.
-        <div className="fixed bottom-20 left-1/2 z-40 w-[min(20rem,calc(100vw-16px))] -translate-x-1/2 rounded-xl border border-white/15 bg-neutral-900 p-3 text-white shadow-xl">
-          {active?.id ? (
-            <div className="flex flex-col gap-3">
-              {slider("Temperature", "temperature", 0, 2, 0.05, 0.7)}
-              {slider("Top-p", "topP", 0, 1, 0.05, 1)}
-              {slider("Max output tokens", "maxOutputTokens", 64, 8192, 64, 2048)}
-              <Button variant="bare" size="none" type="button" className={chip} onClick={() => void save({})}>
-                Reset to defaults
-              </Button>
-            </div>
-          ) : (
-            <p className="text-[12px] opacity-70">Add a provider profile in Settings to tune generation.</p>
-          )}
-        </div>
-      )}
-    </span>
+    <Popover onOpenChange={(open) => open && load()}>
+      <PopoverTrigger asChild>
+        <IconButton label="Generation settings">
+          <SlidersHorizontal />
+        </IconButton>
+      </PopoverTrigger>
+      <PopoverContent aria-label="Generation settings">
+        {active === null ? (
+          <Spinner />
+        ) : active.id ? (
+          <div className="flex flex-col gap-4">
+            {slider("Temperature", "temperature", 0, 2, 0.05, 0.7)}
+            {slider("Top-p", "topP", 0, 1, 0.05, 1)}
+            {slider("Max output tokens", "maxOutputTokens", 64, 8192, 64, 2048)}
+            <Button variant="outline" size="sm" onClick={() => void save({})}>
+              Reset to defaults
+            </Button>
+          </div>
+        ) : (
+          <Hint>Add a provider profile in Settings to tune generation.</Hint>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }
 
 /* ---------------- 5.4 Attachments + camera ---------------- */
 export type Attachment = { name: string; block: string; truncated: boolean };
-const ACCEPT = ".pdf,.txt,.md,.json,.csv,.tsv,.xml,.yaml,.yml,.log,.html,.css,.js,.jsx,.ts,.tsx,.py,.go,.rs,.java,.kt,.c,.cpp,.h,.cs,.php,.sh,.sql,.swift,.rb";
+export const ATTACHMENT_ACCEPT =
+  ".pdf,.txt,.md,.json,.csv,.tsv,.xml,.yaml,.yml,.log,.html,.css,.js,.jsx,.ts,.tsx,.py,.go,.rs,.java,.kt,.c,.cpp,.h,.cs,.php,.sh,.sql,.swift,.rb";
+
+export async function uploadAttachment(file: File): Promise<Attachment> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch("/api/attachments", { method: "POST", body: form });
+  const data = (await res.json()) as Attachment & { error?: string };
+  if (!res.ok) throw new Error(data.error || "Attach failed");
+  return data;
+}
+
+export function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Icon button that opens the file picker. The input resets only after
+ * `onFiles` settles: resetting first invalidates the File handle in some
+ * Chromium builds (see DocumentsSection). */
+export function FileIconButton({
+  label,
+  icon: Icon,
+  onFiles,
+  disabled,
+  ...input
+}: {
+  label: string;
+  icon: LucideIcon;
+  onFiles: (files: File[]) => Promise<void>;
+  disabled?: boolean;
+} & Pick<ComponentProps<"input">, "accept" | "capture" | "multiple">) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <IconButton label={label} disabled={disabled} onClick={() => ref.current?.click()}>
+        <Icon />
+      </IconButton>
+      <Input
+        ref={ref}
+        type="file"
+        hidden
+        {...input}
+        onChange={(e) => {
+          const el = e.target;
+          const files = Array.from(el.files ?? []);
+          if (!files.length) return;
+          void onFiles(files).finally(() => {
+            el.value = "";
+          });
+        }}
+      />
+    </>
+  );
+}
 
 export function AttachButtons({ onFile, onPhoto, disabled }: { onFile: (a: Attachment) => void; onPhoto?: (dataUrl: string) => void; disabled?: boolean }) {
   const t = useT();
   const [err, setErr] = useState("");
-  async function upload(file: File) {
+  async function attempt(fn: () => Promise<void>) {
     setErr("");
-    const form = new FormData();
-    form.append("file", file);
     try {
-      const res = await fetch("/api/attachments", { method: "POST", body: form });
-      const data = (await res.json()) as Attachment & { error?: string };
-      if (!res.ok) throw new Error(data.error || "Attach failed");
-      onFile(data);
+      await fn();
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Attach failed");
     }
   }
-  function photo(file: File) {
-    const r = new FileReader();
-    r.onload = () => typeof r.result === "string" && onPhoto?.(r.result);
-    r.readAsDataURL(file);
-  }
   return (
-    <span className="inline-flex items-center">
-      <Label className={`${iconBtn} cursor-pointer gap-0 font-normal leading-[inherit] select-text text-[length:inherit]`} data-tip={t("attach.file")} aria-label={t("attach.file")}>
-        <FileText className="size-4" />
-        <Input variant="bare" type="file" accept={ACCEPT} className="hidden" disabled={disabled} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
-      </Label>
+    <span className="inline-flex items-center gap-1">
+      <FileIconButton
+        label={t("attach.file")}
+        icon={FileText}
+        accept={ATTACHMENT_ACCEPT}
+        disabled={disabled}
+        onFiles={([file]) => attempt(async () => onFile(await uploadAttachment(file)))}
+      />
       {onPhoto && (
-        <Label className={`${iconBtn} cursor-pointer gap-0 font-normal leading-[inherit] select-text text-[length:inherit]`} data-tip={t("attach.camera")} aria-label={t("attach.camera")}>
-          <Camera className="size-4" />
-          <Input variant="bare" type="file" accept="image/*" capture="environment" className="hidden" disabled={disabled} onChange={(e) => e.target.files?.[0] && photo(e.target.files[0])} />
-        </Label>
+        <FileIconButton
+          label={t("attach.camera")}
+          icon={Camera}
+          accept="image/*"
+          capture="environment"
+          disabled={disabled}
+          onFiles={([file]) => attempt(async () => onPhoto(await readAsDataUrl(file)))}
+        />
       )}
-      {err && <span role="alert" className="ml-1 text-[11px] text-red-400">{err}</span>}
+      {err && (
+        <span role="alert" className="text-sm text-destructive">
+          {err}
+        </span>
+      )}
     </span>
   );
 }
@@ -473,16 +545,18 @@ export function AttachButtons({ onFile, onPhoto, disabled }: { onFile: (a: Attac
 export function AttachmentChips({ items, onRemove }: { items: Attachment[]; onRemove: (i: number) => void }) {
   if (!items.length) return null;
   return (
-    <div className="mb-2 flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-2">
       {items.map((a, i) => (
-        <span key={`${a.name}${i}`} className={chip}>
-          <FileText className="size-3" aria-hidden />
-          {a.name}
-          {a.truncated ? " (trimmed)" : ""}
-          <Button variant="bare" size="none" type="button" aria-label={`Remove ${a.name}`} onClick={() => onRemove(i)}>
-            <X className="size-3" />
-          </Button>
-        </span>
+        <Badge key={`${a.name}${i}`} variant="secondary" className="max-w-full">
+          <FileText aria-hidden />
+          <span className="truncate">
+            {a.name}
+            {a.truncated ? " (trimmed)" : ""}
+          </span>
+          <IconButton label={`Remove ${a.name}`} size="icon-xs" onClick={() => onRemove(i)}>
+            <X />
+          </IconButton>
+        </Badge>
       ))}
     </div>
   );
@@ -519,22 +593,24 @@ export function AdviceCard({ error, onDismiss }: { error: string; onDismiss?: ()
     onDismiss?.();
   }
   return (
-    <div role="alert" className="my-2 rounded-xl border border-red-400/40 bg-red-400/5 p-3 text-[13px]">
-      <strong className="block">{advice.title}</strong>
-      <span className="opacity-75">{advice.body}</span>
-      <div className="mt-2 flex gap-2">
-        {advice.action?.switchToProviderId && (
-          <Button variant="bare" size="none" type="button" className={chip} disabled={busy} onClick={() => void act()}>
-            {advice.action.label}
-          </Button>
-        )}
-        {onDismiss && (
-          <Button variant="bare" size="none" type="button" className={chip} onClick={onDismiss}>
-            Dismiss
-          </Button>
-        )}
-      </div>
-    </div>
+    <Alert variant="destructive">
+      <AlertTitle>{advice.title}</AlertTitle>
+      <AlertDescription>
+        <p>{advice.body}</p>
+        <div className="flex flex-wrap gap-2 pt-1">
+          {advice.action?.switchToProviderId && (
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => void act()}>
+              {advice.action.label}
+            </Button>
+          )}
+          {onDismiss && (
+            <Button variant="ghost" size="sm" onClick={onDismiss}>
+              Dismiss
+            </Button>
+          )}
+        </div>
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -560,7 +636,7 @@ export function LoadingTip({ waiting }: { waiting: boolean }) {
     return () => window.clearTimeout(t);
   }, [waiting]);
   if (!tip) return null;
-  return <p className="my-2 animate-pulse text-[12px] opacity-50">{tip}</p>;
+  return <p className="animate-pulse text-sm text-muted-foreground">{tip}</p>;
 }
 
 /* ---------------- 2.4 Queue ---------------- */
@@ -588,15 +664,17 @@ export function QueueChips({ queue, onClear }: { queue: string[]; onClear: () =>
   const t = useT();
   if (!queue.length) return null;
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] opacity-70">
+    <div className="flex flex-wrap items-center gap-2">
       {queue.map((q, i) => (
-        <span key={i} className={chip}>
-          {t("chat.queued")}: {q.slice(0, 40)}
-        </span>
+        <Badge key={i} variant="outline" className="max-w-full">
+          <span className="truncate">
+            {t("chat.queued")}: {q.slice(0, 40)}
+          </span>
+        </Badge>
       ))}
-      <Button variant="bare" size="none" type="button" className={chip} onClick={onClear}>
-        <X className="size-3" />
-      </Button>
+      <IconButton label="Clear queue" size="icon-xs" onClick={onClear}>
+        <X />
+      </IconButton>
     </div>
   );
 }
@@ -644,5 +722,5 @@ export function useSwipeDelete(onDelete: () => void) {
 }
 
 export function Small({ children }: { children: ReactNode }) {
-  return <span className="text-[11px] opacity-60">{children}</span>;
+  return <span className="text-xs text-muted-foreground">{children}</span>;
 }

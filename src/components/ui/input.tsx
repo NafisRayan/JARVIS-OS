@@ -1,23 +1,32 @@
-import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@/lib/cn";
+import * as React from "react"
+import { cn } from "@/lib/cn"
 
-export const inputVariants = cva("outline-none disabled:cursor-not-allowed disabled:opacity-50", {
-  variants: {
-    variant: {
-      default:
-        "h-9 w-full min-w-0 rounded-xl border border-border bg-input px-3 py-1 text-sm text-foreground placeholder:text-muted focus-visible:border-link",
-      /** /os hairline search field: borderless except an underline. */
-      osUnderline:
-        "w-full border-b border-os-hairline bg-transparent px-1 py-2.5 font-os-mono text-base tracking-[0.08em] text-os-bright placeholder:text-os-grey focus:border-os-bright sm:text-[13px]",
-      bare: "",
-    },
-  },
-  defaultVariants: { variant: "default" },
-});
+/* The /os#/tools hairline search field. */
+const osUnderline =
+  "w-full border-b border-os-hairline bg-transparent px-1 py-2.5 font-os-mono text-base tracking-[0.08em] text-os-bright transition-[background-color,border-color,color,opacity] duration-250 ease-[ease] outline-none placeholder:text-os-grey focus:border-os-bright sm:text-[13px]"
 
-function Input({ className, type, variant, ...props }: React.ComponentProps<"input"> & VariantProps<typeof inputVariants>) {
-  return <input type={type} data-slot="input" className={cn(inputVariants({ variant }), className)} {...props} />;
+function Input({
+  className,
+  type,
+  variant = "default",
+  ...props
+}: React.ComponentProps<"input"> & { variant?: "default" | "osUnderline" }) {
+  return (
+    <input
+      type={type}
+      data-slot="input"
+      className={cn(
+        variant === "osUnderline" && osUnderline,
+        variant === "default" && [
+        "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30",
+        "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+        ],
+        className
+      )}
+      {...props}
+    />
+  )
 }
 
-export { Input };
+export { Input }

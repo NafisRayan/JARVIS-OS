@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { ChatBootstrap } from "@/lib/bootstrap";
 import { readSoundPref, writeSoundPref } from "@/lib/sound-pref";
 import { cn } from "@/lib/cn";
-import { ConfirmProvider } from "@/components/chat/parity/ui";
 import { ChatView } from "./chat/ChatView";
 import { PillNav } from "./chrome/PillNav";
 import { TopChrome } from "./chrome/TopChrome";
@@ -31,6 +30,8 @@ function ViewPane({ id, active, children }: { id: OsView; active: boolean; child
       inert={!active}
       className={cn(
         "fixed inset-0 transition-[opacity,translate] duration-450 ease-os will-change-[opacity,translate]",
+        // Tools keeps its own theme; every other view uses the shadcn tokens.
+        id !== "tools" && "bg-background font-sans text-foreground",
         active
           ? "visible translate-none opacity-100"
           : cn(
@@ -107,11 +108,7 @@ export function OsApp({ bootstrap }: { bootstrap: ChatBootstrap }) {
   }, [setView, voice]);
 
   return (
-    <ConfirmProvider
-      panelClassName="border border-os-hairline bg-os-panel text-os-bright shadow-2xl shadow-black/60"
-      confirmClassName="bg-red-600 hover:bg-red-500"
-    >
-    <div className="fixed inset-0 overflow-hidden bg-os-bg font-os-sans text-os-bright antialiased">
+    <div className="fixed inset-0 overflow-hidden bg-background antialiased">
       <TopChrome visible={view === "tools" && !listOpen} soundOn={soundOn} onToggleSound={toggleSound} onTalk={talk} />
 
       <main>
@@ -156,6 +153,5 @@ export function OsApp({ bootstrap }: { bootstrap: ChatBootstrap }) {
       />
       <PillNav view={view} hidden={listOpen} dockedLeft={desktopSidebar} />
     </div>
-    </ConfirmProvider>
   );
 }

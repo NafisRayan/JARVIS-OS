@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CenteredCard, CenteredPage } from "@/components/CenteredCard";
+import { Field, Notice } from "@/components/shared/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
-/** Login in the /os design language: near-black canvas, mono micro-labels,
- * hairline field, white pill. Serves both /os and /basic. */
+/** Login. Serves both /os and /basic. */
 export default function LoginPage() {
   const router = useRouter();
   const [passphrase, setPassphrase] = useState("");
@@ -73,57 +73,32 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-os-bg px-4 font-os-sans text-os-bright">
-      <div className="w-full max-w-[420px] py-10">
-        <span className="mb-3.5 block font-os-mono text-[11px] tracking-widest text-os-grey">SECURITY</span>
-        <h1 className="text-[clamp(36px,6vw,72px)] leading-[0.94] font-medium tracking-[-0.028em] uppercase">
-          Jarvis
-        </h1>
-        <p className="mt-3 text-[15px] text-os-grey-2">Identify yourself to continue.</p>
-
-        <form onSubmit={submit} className="mt-9">
-          <Label className="block gap-0 text-[length:inherit] leading-[inherit] font-normal select-text">
-            <span className="mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-os-soft">PASSPHRASE</span>
-            <Input
-              variant="bare"
-              type="password"
-              value={passphrase}
-              onChange={(e) => setPassphrase(e.target.value)}
-              autoComplete="current-password"
-              autoFocus
-              className="w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none transition-colors duration-250 ease-os focus:border-os-bright"
-            />
-          </Label>
-          {error && (
-            <p role="alert" className="mt-3 font-os-mono text-[11px] tracking-[0.05em] text-danger">
-              ✕ {error.toUpperCase()}
-            </p>
-          )}
-          <Button
-            variant="bare"
-            size="none"
-            type="submit"
-            disabled={busy || !passphrase}
-            className="mt-6 w-full rounded-full bg-os-bright py-4 text-base font-medium text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-[1.02] disabled:cursor-default disabled:opacity-35"
-          >
-            {busy ? "VERIFYING…" : "Enter"}
-          </Button>
-          <Button
-            variant="bare"
-            size="none"
-            type="button"
-            onClick={() => void passkey()}
-            disabled={busy}
-            className="mt-3 w-full rounded-full border border-os-hairline py-3.5 font-os-mono text-[11px] tracking-[0.08em] text-os-soft transition-colors hover:border-os-bright hover:text-os-bright disabled:opacity-35"
-          >
-            USE PASSKEY
-          </Button>
+    <CenteredPage>
+      <CenteredCard title="Jarvis" description="Identify yourself to continue.">
+        <form onSubmit={submit} className="grid gap-4">
+          <Field label="Passphrase">
+            {(id) => (
+              <Input
+                id={id}
+                type="password"
+                value={passphrase}
+                onChange={(e) => setPassphrase(e.target.value)}
+                autoComplete="current-password"
+                autoFocus
+              />
+            )}
+          </Field>
+          {error && <Notice>{error}</Notice>}
+          <div className="grid gap-2">
+            <Button type="submit" disabled={busy || !passphrase}>
+              {busy ? "Verifying…" : "Enter"}
+            </Button>
+            <Button variant="outline" onClick={() => void passkey()} disabled={busy}>
+              Use passkey
+            </Button>
+          </div>
         </form>
-      </div>
-
-      <p className="fixed inset-x-0 bottom-[max(20px,env(safe-area-inset-bottom))] text-center font-os-mono text-[10px] tracking-widest text-os-grey">
-        JARVIS · SINGLE-USER TERMINAL
-      </p>
-    </div>
+      </CenteredCard>
+    </CenteredPage>
   );
 }
