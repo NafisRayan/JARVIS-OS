@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps, type Rea
 import type { UIMessage } from "ai";
 import {
   Brain,
+  Camera,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
   Ellipsis,
   FileText,
+  Paperclip,
   Pencil,
   RefreshCw,
   Share2,
@@ -18,7 +20,6 @@ import {
   Trash2,
   Volume2,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Hint, IconButton, SectionCard } from "@/components/shared/kit";
@@ -455,7 +456,7 @@ export function GenerationParamsButton() {
 
 /* ---------------- 5.4 Attachments + camera ---------------- */
 export type Attachment = { name: string; block: string; truncated: boolean };
-export const ATTACHMENT_ACCEPT =
+const ATTACHMENT_ACCEPT =
   ".pdf,.txt,.md,.json,.csv,.tsv,.xml,.yaml,.yml,.log,.html,.css,.js,.jsx,.ts,.tsx,.py,.go,.rs,.java,.kt,.c,.cpp,.h,.cs,.php,.sh,.sql,.swift,.rb";
 
 export async function uploadAttachment(file: File): Promise<Attachment> {
@@ -476,41 +477,60 @@ export function readAsDataUrl(file: File): Promise<string> {
   });
 }
 
-/** Icon button that opens the file picker. The input resets only after
- * `onFiles` settles: resetting first invalidates the File handle in some
- * Chromium builds (see DocumentsSection). */
-export function FileIconButton({
-  label,
-  icon: Icon,
-  onFiles,
-  disabled,
-  ...input
-}: {
-  label: string;
-  icon: LucideIcon;
-  onFiles: (files: File[]) => Promise<void>;
-  disabled?: boolean;
-} & Pick<ComponentProps<"input">, "accept" | "capture" | "multiple">) {
-  const ref = useRef<HTMLInputElement>(null);
+function HiddenFileInput({ onFiles, ...props }: { onFiles: (files: File[]) => Promise<void> } & Pick<ComponentProps<"input">, "ref" | "accept" | "capture" | "multiple">) {
+  return (
+    <Input
+      type="file"
+      hidden
+      {...props}
+      onChange={(e) => {
+        const el = e.target;
+        const files = Array.from(el.files ?? []);
+        // Reset only after `onFiles` settles: resetting first invalidates the
+        // File handle in some Chromium builds.
+        if (files.length) void onFiles(files).finally(() => (el.value = ""));
+      }}
+    />
+  );
+}
+
+/** Attach button. On touch devices that can send photos it offers the camera
+ * too: the Android app's file picker has no camera of its own. */
+export function AttachButton({ photo, onFiles }: { photo: boolean; onFiles: (files: File[]) => Promise<void> }) {
+  const t = useT();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  useCloseOnLeave(open, () => setOpen(false));
+
   return (
     <>
-      <IconButton label={label} disabled={disabled} onClick={() => ref.current?.click()}>
-        <Icon />
+      <IconButton
+        label="Upload image or file"
+        className={photo ? "[@media(pointer:coarse)]:hidden" : undefined}
+        onClick={() => fileRef.current?.click()}
+      >
+        <Paperclip />
       </IconButton>
-      <Input
-        ref={ref}
-        type="file"
-        hidden
-        {...input}
-        onChange={(e) => {
-          const el = e.target;
-          const files = Array.from(el.files ?? []);
-          if (!files.length) return;
-          void onFiles(files).finally(() => {
-            el.value = "";
-          });
-        }}
-      />
+      {photo && (
+        <DropdownMenu open={open} onOpenChange={setOpen}>
+          <DropdownMenuTrigger asChild>
+            <IconButton label="Attach" className="hidden [@media(pointer:coarse)]:inline-flex">
+              <Paperclip />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem onSelect={() => cameraRef.current?.click()}>
+              <Camera aria-hidden /> {t("attach.camera")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
+              <Paperclip aria-hidden /> {t("attach.file")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      <HiddenFileInput ref={fileRef} accept={`image/*,${ATTACHMENT_ACCEPT}`} multiple onFiles={onFiles} />
+      {photo && <HiddenFileInput ref={cameraRef} accept="image/*" capture="environment" onFiles={onFiles} />}
     </>
   );
 }

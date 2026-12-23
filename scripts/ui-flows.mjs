@@ -86,6 +86,24 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844
       }
     });
     await page.keyboard.press("Escape");
+    await flow("edit-message", async () => {
+      const text = `Edited ${Date.now()}`;
+      const mine = page.getByText("What is on my list?", { exact: true }).filter({ visible: true });
+      const before = await mine.count();
+      const edit = by("button", "Edit").last();
+      await edit.click({ force: true });
+      await page.getByLabel("Edit message").press("Escape");
+      if ((await mine.count()) !== before) throw new Error("cancel lost the message");
+      await edit.click({ force: true });
+      await page.getByLabel("Edit message").fill(text);
+      await page.screenshot({ path: join(out, `${size}-message-editor.png`) });
+      await page.keyboard.press("Enter");
+      await page.getByText("All systems nominal", { exact: false }).last().waitFor({ timeout: 20000 });
+      await page.waitForTimeout(1500);
+      await open("/#/chat");
+      await page.getByText(text).filter({ visible: true }).first().waitFor();
+      if ((await page.locator("p.whitespace-pre-wrap", { hasText: "What is on my list?" }).count()) > before - 1) throw new Error("the original came back after a reload");
+    });
     await flow("message-menu-delete", async () => {
       await by("button", /more actions/i).last().click();
       await page.getByRole("menuitem", { name: /delete/i }).waitFor();

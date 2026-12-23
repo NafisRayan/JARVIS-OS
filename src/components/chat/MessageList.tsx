@@ -1,29 +1,28 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Children, useEffect, useRef, type ReactNode } from "react";
 import type { UIMessage } from "ai";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Paperclip, X } from "lucide-react";
+import { X } from "lucide-react";
 import { firstText, quizFromMessage, toolChips } from "@/lib/chat-sessions";
 import QuizPlayer from "./QuizPlayer";
 import {
   AdviceCard,
   ApprovalCards,
-  attachmentName,
   errorText,
   GenerationMetaLine,
-  isAttachmentText,
   LoadingTip,
   MessageActions,
   parseAdvice,
   ThinkingBlock,
 } from "@/components/chat/parity/ChatExtras";
-import { IconButton, Notice } from "@/components/shared/kit";
+import { IconButton, Notice, Tip } from "@/components/shared/kit";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { UserMessage } from "./UserMessage";
 
 type Props = {
   messages: UIMessage[];
@@ -35,7 +34,7 @@ type Props = {
   onRegenerate: (id?: string) => void;
   onReadAloud: (m: UIMessage) => void;
   onSelectVersion: (id: string, i: number) => void;
-  onEdit: (id: string) => void;
+  onEdit: (id: string, text: string) => void;
   onDelete: (id: string) => void;
   onApprove: (r: { id: string; approved: boolean; reason?: string }) => void;
   onDismissError: () => void;
@@ -48,16 +47,56 @@ function dom<P extends { node?: unknown }>(props: P): Omit<P, "node"> {
   return rest;
 }
 
+function plainText(children: ReactNode): string {
+  return Children.toArray(children)
+    .filter((c) => typeof c === "string")
+    .join(" ");
+}
+
+type Source = { title: string; url: string };
+
+/** Pages the reply's web search returned. Search output is untrusted, so only
+ * http(s) links are kept. */
+function webSources(m: UIMessage): Source[] {
+  const search = m.parts.find((part) => part.type === "tool-web_search" && "state" in part && part.state === "output-available") as
+    | { output?: { results?: Source[] } }
+    | undefined;
+  return (search?.output?.results ?? []).filter((s) => /^https?:\/\//i.test(s?.url ?? "") && URL.canParse(s.url)).slice(0, 3);
+}
+
+function Sources({ sources }: { sources: Source[] }) {
+  if (!sources.length) return null;
+  return (
+    <ul aria-label="Sources" className="flex flex-wrap gap-2">
+      {sources.map((s) => (
+        <li key={s.url} className="flex">
+          <Tip label={s.title}>
+            <Badge variant="outline" asChild>
+              <a href={s.url} target="_blank" rel="noreferrer" aria-label={s.title}>
+                {new URL(s.url).hostname.replace(/^www\./, "")}
+              </a>
+            </Badge>
+          </Tip>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const md: Components = {
   h1: (props) => <h3 className="mb-3 text-xl font-semibold tracking-tight" {...dom(props)} />,
   h2: (props) => <h4 className="mb-3 text-lg font-semibold tracking-tight" {...dom(props)} />,
   h3: (props) => <h5 className="mb-2 font-semibold" {...dom(props)} />,
   p: (props) => <p className="mb-4 last:mb-0" {...dom(props)} />,
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-4">
-      {children}
-    </a>
-  ),
+  a: ({ href, children }) =>
+    // Generated clips play inline instead of opening as a file.
+    href && /^\/api\/videos\/\d+\/?(?:[?#].*)?$/.test(href) ? (
+      <video src={href} controls preload="metadata" aria-label={plainText(children) || "Generated video clip"} className="my-2 max-h-72 max-w-full rounded-md" />
+    ) : (
+      <a href={href} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-4">
+        {children}
+      </a>
+    ),
   ul: (props) => <ul className="mb-4 list-disc pl-6 last:mb-0" {...dom(props)} />,
   ol: (props) => <ol className="mb-4 list-decimal pl-6 last:mb-0" {...dom(props)} />,
   pre: (props) => <pre className="mb-4 overflow-x-auto rounded-md border bg-muted p-4 last:mb-0" {...dom(props)} />,
@@ -93,33 +132,7 @@ export function MessageList(p: Props) {
           const text = firstText(m);
           const isLast = idx === p.messages.length - 1;
           if (m.role === "user") {
-            const files = m.parts.filter((x): x is { type: "text"; text: string } => x.type === "text" && isAttachmentText(x.text));
-            return (
-              <div key={m.id} className="group flex flex-col items-end gap-2">
-                {files.map((f, i) => (
-                  <Badge key={`f${i}`} variant="secondary" className="max-w-full">
-                    <Paperclip aria-hidden />
-                    <span className="truncate">{attachmentName(f.text)}</span>
-                  </Badge>
-                ))}
-                {m.parts.map((part, i) =>
-                  part.type === "file" && part.mediaType.startsWith("image/") ? (
-                    // User attachments are data URLs: next/image can't optimize them.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img key={i} src={part.url} alt="Attachment" className="w-[200px] max-w-[60%] rounded-lg border" />
-                  ) : null,
-                )}
-                {text && (
-                  <p className="max-w-[85%] rounded-lg bg-primary px-4 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap text-primary-foreground">
-                    {text}
-                  </p>
-                )}
-                {/* Revealed on hover; always visible on touch, which has none. */}
-                <div className="transition-opacity group-hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:hover)]:opacity-0">
-                  <MessageActions message={m} streaming={p.streaming} onEdit={() => p.onEdit(m.id)} onDelete={() => p.onDelete(m.id)} />
-                </div>
-              </div>
-            );
+            return <UserMessage key={m.id} message={m} streaming={p.streaming} onEdit={p.onEdit} onDelete={p.onDelete} />;
           }
           const prevUser = [...p.messages.slice(0, idx)].reverse().find((x) => x.role === "user");
 
@@ -148,6 +161,7 @@ export function MessageList(p: Props) {
                   </ReactMarkdown>
                 </div>
               )}
+              <Sources sources={webSources(m)} />
               {quiz && (
                 <div className="flex flex-col gap-3">
                   <p className="text-lg font-semibold">{quiz.title}</p>

@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUp, Mic, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, Mic, Square, X } from "lucide-react";
 import type { AgentMode } from "@/lib/jarvis-agent";
 import { cn } from "@/lib/cn";
 import {
-  ATTACHMENT_ACCEPT,
   AttachmentChips,
   ContextPicker,
-  FileIconButton,
+  AttachButton,
   GenerationParamsButton,
   QueueChips,
   readAsDataUrl,
@@ -16,13 +15,22 @@ import {
   type Attachment,
 } from "@/components/chat/parity/ChatExtras";
 import { IconButton, SegmentedTabs } from "@/components/shared/kit";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import type { VoicePhase } from "@/hooks/useVoiceInput";
 import type { JarvisChat } from "./useJarvisChat";
 
 const MODES: ReadonlyArray<{ id: AgentMode; label: string }> = [
   { id: "chat", label: "Chat" },
   { id: "research", label: "Research" },
 ];
+
+/** What the mic is doing. On-device models take a while to load and run. */
+const VOICE_STATUS: Partial<Record<VoicePhase, string>> = {
+  listening: "Listening…",
+  loading: "Loading the speech model…",
+  transcribing: "Transcribing…",
+};
 
 type Props = {
   chat: JarvisChat;
@@ -36,6 +44,7 @@ type Props = {
 export function Composer({ chat, clearNav, visionCapable }: Props) {
   const [uploadErr, setUploadErr] = useState("");
   const { voice } = chat;
+  const voiceBusy = voice.phase === "loading" || voice.phase === "transcribing";
   // While a reply streams, typed messages queue (sent in order afterwards).
   const canSend = chat.input.trim().length > 0 || ((chat.image !== null || chat.attachments.length > 0) && !chat.streaming);
   const submit = () => {
@@ -112,25 +121,30 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
                 submit();
               }
             }}
-            placeholder={voice.listening ? "Listening…" : "Type a message"}
+            placeholder={VOICE_STATUS[voice.phase] ?? "Type a message"}
             aria-label="Message"
             className="max-h-[180px] resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
           />
 
           <div className="flex items-center gap-1">
             <SegmentedTabs items={MODES} active={chat.mode} onSelect={chat.setMode} aria-label="Mode" />
-            <FileIconButton label="Upload image or file" icon={Paperclip} accept={`image/*,${ATTACHMENT_ACCEPT}`} multiple onFiles={attach} />
+            <AttachButton photo={visionCapable} onFiles={attach} />
             <ContextPicker className="hidden md:inline-flex" />
             <div className="ml-auto flex shrink-0 items-center gap-1">
               <GenerationParamsButton />
+              {/* Announced too: the placeholder is not read out when it changes. */}
+              <span role="status" className="sr-only">
+                {VOICE_STATUS[voice.phase]}
+              </span>
               {voice.supported && (
                 <IconButton
-                  label={voice.listening ? "Stop listening" : "Dictate"}
+                  label={VOICE_STATUS[voice.phase] && !voice.listening ? VOICE_STATUS[voice.phase]! : voice.listening ? "Stop listening" : "Dictate"}
+                  disabled={voiceBusy}
                   variant={voice.listening ? "secondary" : "ghost"}
                   onClick={() => (voice.listening ? voice.stop() : voice.start())}
                   aria-pressed={voice.listening}
                 >
-                  {voice.listening ? <Square className="motion-safe:animate-pulse" /> : <Mic />}
+                  {voiceBusy ? <Spinner /> : voice.listening ? <Square className="motion-safe:animate-pulse" /> : <Mic />}
                 </IconButton>
               )}
               {chat.streaming ? (

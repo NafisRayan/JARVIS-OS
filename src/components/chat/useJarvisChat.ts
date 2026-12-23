@@ -9,7 +9,7 @@ import { firstText, groupSessions, isImagePart, mergeHistory, type ChatSession }
 import { useVoiceOut } from "@/hooks/useVoiceOut";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { parityChatOptions, persistTranscript, setChatContext, setChatKnownIds } from "@/components/chat/parity/chat-store";
-import { stampApprovals, useSendQueue, useShortcuts, useVersions, type Attachment } from "@/components/chat/parity/ChatExtras";
+import { stampApprovals, useSendQueue, useShortcuts, useVersions, type Attachment, isAttachmentText } from "@/components/chat/parity/ChatExtras";
 
 async function fetchFollowups(reply: string): Promise<string[]> {
   const res = await fetch("/api/followups", {
@@ -178,20 +178,29 @@ export function useJarvisChat(bootstrap: ChatBootstrap, soundOn: boolean) {
     if (stamped) setMessages(stamped);
   }, [messages, setMessages]);
 
+  /** Resend an edited user turn: it and everything after it are replaced.
+   * Its attachments go along unchanged. */
   const editMessage = useCallback(
-    (id: string) => {
+    (id: string, text: string) => {
       const idx = messages.findIndex((m) => m.id === id);
-      if (idx < 0 || streaming) return;
-      setInput(firstText(messages[idx]));
+      if (idx < 0 || streaming || !text.trim()) return;
+      const isProse = (p: UIMessage["parts"][number]) => p.type === "text" && !isAttachmentText(p.text);
+      const parts = [{ type: "text" as const, text: text.trim() }, ...messages[idx].parts.filter((p) => !isProse(p))];
+      const dropped = new Set(messages.slice(idx).map((m) => m.id));
       const kept = messages.slice(0, idx);
+      stopSpeech();
+      resetTransient();
+      setHistory((h) => h.filter((m) => !dropped.has(m.id)));
       setMessages(kept);
       persistTranscript(kept, messages.map((m) => m.id));
+      void sendMessage({ parts }, { body: { mode } });
     },
-    [messages, setMessages, streaming],
+    [messages, setMessages, streaming, stopSpeech, resetTransient, sendMessage, mode],
   );
   const deleteMessage = useCallback(
     (id: string) => {
       const kept = messages.filter((m) => m.id !== id);
+      setHistory((h) => h.filter((m) => m.id !== id));
       setMessages(kept);
       persistTranscript(kept, messages.map((m) => m.id));
     },

@@ -37,13 +37,14 @@ const nextConfig: NextConfig = {
   },
   // The app is one page at / with hash views. Older URLs (bookmarks, installed
   // PWAs, OAuth and push links) keep working; browsers carry the hash over.
+  // Temporary (307) on purpose: browsers cache permanent ones for good.
   async redirects() {
     const views = ["tools", "chat", "code", "browser", "data", "settings"];
     return [
-      ...views.map((view) => ({ source: `/:base(basic|phantom)/${view}`, destination: `/#/${view}`, permanent: true })),
-      ...views.map((view) => ({ source: `/${view}`, destination: `/#/${view}`, permanent: true })),
-      { source: "/basic", destination: "/#/chat", permanent: true },
-      { source: "/:base(os|phantom)", destination: "/", permanent: true },
+      ...views.map((view) => ({ source: `/:base(basic|phantom)/${view}`, destination: `/#/${view}`, permanent: false })),
+      ...views.map((view) => ({ source: `/${view}`, destination: `/#/${view}`, permanent: false })),
+      { source: "/basic", destination: "/#/chat", permanent: false },
+      { source: "/:base(os|phantom)", destination: "/", permanent: false },
     ];
   },
   async headers() {
