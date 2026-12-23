@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 
 const env = process.env as Record<string, string | undefined>;
@@ -24,5 +24,23 @@ describe("secrets key", () => {
     env.NODE_ENV = "production";
     env.JARVIS_SECRET_KEY = "k".repeat(32);
     expect(decryptSecret(encryptSecret("hello"))).toBe("hello");
+  });
+});
+
+describe("safeDecryptSecret", () => {
+  it("returns empty string for an unreadable value and logs only once", async () => {
+    vi.resetModules();
+    const { encryptSecret: enc, safeDecryptSecret } = await import("@/lib/crypto");
+    env.JARVIS_SECRET_KEY = "a".repeat(32);
+    const blob = enc("hello");
+    env.JARVIS_SECRET_KEY = "b".repeat(32); // rotated
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(safeDecryptSecret(blob)).toBe("");
+    expect(safeDecryptSecret(blob)).toBe("");
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    env.JARVIS_SECRET_KEY = "a".repeat(32);
+    expect(safeDecryptSecret(blob)).toBe("hello");
+    expect(safeDecryptSecret("")).toBe("");
   });
 });

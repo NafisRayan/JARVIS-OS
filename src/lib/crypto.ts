@@ -57,7 +57,7 @@ export function safeDecryptSecret(value: string | undefined | null): string {
   } catch (err) {
     if (!warnedDecrypt) {
       warnedDecrypt = true;
-      console.error("[crypto] a stored secret could not be decrypted (rotated key or corrupt value); treating it as unset:", err instanceof Error ? err.message : err);
+      console.error("[crypto] a stored secret could not be read (rotated key, corrupt value, or no key configured); treating it as unset:", err instanceof Error ? err.message : err);
     }
     return "";
   }
