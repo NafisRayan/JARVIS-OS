@@ -35,6 +35,18 @@
   /* Decorative gradient (orbs, halos). Not safe for white text. */
   --grad-brand-deep: linear-gradient(135deg, #db2777 0%, #c026d3 50%, #7c3aed 100%); /* AA-safe under white text */
   --glow: 0 10px 40px -12px rgba(236, 72, 153, 0.5);
+
+  /* shadcn/ui semantic tokens, mapped onto the palette above. */
+  --primary: var(--accent-deep);
+  --primary-foreground: var(--on-brand);
+  --secondary: var(--surface);
+  --secondary-foreground: var(--foreground);
+  --destructive: #dc2626;
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
+  --ring: var(--link);
 }
 
 @theme inline {
@@ -56,6 +68,16 @@
   --color-link: var(--link);
   --color-success: var(--success);
   --color-danger: var(--danger);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-destructive: var(--destructive);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-ring: var(--ring);
   --color-warning: var(--warning);
 
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
