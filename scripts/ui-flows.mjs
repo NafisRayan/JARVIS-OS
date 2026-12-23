@@ -176,12 +176,12 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844
     if (keys.join() !== "sk-FIRSTHALFSECONDHALF") throw new Error(`saved ${JSON.stringify(keys)}`);
   });
   await flow("back-closes-overlays", async () => {
-    for (const openOverlay of [() => by("button", /guide|help/i).first().click(), () => by("button", /change model/i).click()]) {
+    for (const openOverlay of [() => by("button", /guide|help/i).first().click(), () => by("button", /change model/i).click(), ...(mobile ? [] : [() => by("button", "Chat options").first().click({ force: true })])]) {
       await open("/os#/tools");
       await page.evaluate(() => void (location.hash = "#/chat"));
       await page.waitForTimeout(800);
       await openOverlay();
-      const overlay = page.locator("[data-slot=dialog-content],[data-slot=popover-content]");
+      const overlay = page.locator("[data-slot=dialog-content],[data-slot=popover-content],[data-slot=dropdown-menu-content]");
       await overlay.waitFor();
       await page.goBack();
       await page.waitForTimeout(800);

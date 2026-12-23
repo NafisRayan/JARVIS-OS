@@ -108,4 +108,14 @@ describe("settings saves", () => {
     await waitFor(() => expect(puts).toEqual([{ rssFeeds: ["https://a.example/rss", "https://b.example/rss"] }]));
     await waitFor(() => expect(input.value).toBe("https://a.example/rss\nhttps://b.example/rss"));
   });
+
+  it("closing the tab saves waiting edits, but not a half-typed key", async () => {
+    render(<Harness />);
+    type(await screen.findByLabelText("API key"), "sk-half");
+    type(screen.getByLabelText("Location"), "Dhaka");
+    type(screen.getByLabelText("Feed URLs"), "https://b.example/rss");
+    act(() => void dispatchEvent(new Event("pagehide")));
+    await pause();
+    expect(puts).toEqual([{ location: "Dhaka", rssFeeds: ["https://b.example/rss"] }]);
+  });
 });

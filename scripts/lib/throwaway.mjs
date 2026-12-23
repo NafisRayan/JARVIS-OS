@@ -1,6 +1,7 @@
 // The UI scripts write settings, chats and to-dos. This refuses to run unless
 // the server clearly uses a throwaway database: embedded (never a hosted
-// Postgres), with tables, and either empty or already marked by these scripts.
+// Postgres), with tables, and either completely empty or already marked by these
+// scripts. The everyday local database is embedded too, so any row counts.
 const MARK = "ui-check database (safe to delete)";
 
 export async function requireThrowawayDb(request, baseUrl) {
@@ -11,9 +12,22 @@ export async function requireThrowawayDb(request, baseUrl) {
   };
   const { runtime } = await get("/api/diagnostics");
   if (runtime?.db !== "pglite") throw new Error(`refusing to run: the server uses ${runtime?.db}, not a throwaway embedded database`);
-  const [{ notes }, { todos }, { memories }] = await Promise.all([get("/api/data/notes"), get("/api/data/todos"), get("/api/data/memories")]);
+  const [{ notes }, { tables }, { providers }, settings] = await Promise.all(["/api/data/notes", "/api/storage", "/api/providers", "/api/settings"].map(get));
   if (notes.some((n) => n.title === MARK)) return;
-  if (notes.length || todos.length || memories.length) throw new Error("refusing to run: this database already holds data these scripts did not create");
+  const used = tables.filter((t) => t.rows > 0).map((t) => `${t.table} (${t.rows})`);
+  // Tables /api/storage does not count.
+  const lists = [["todos"], ["memories"], ["reminders"], ["events"], ["automations", "rules"], ["projects", "projects", "/api/projects"]];
+  await Promise.all(
+    lists.map(async ([name, key = name, path = `/api/data/${name}`]) => {
+      const rows = (await get(path))[key];
+      if (!Array.isArray(rows)) throw new Error(`refusing to run: ${path} has no "${key}" list, so the database cannot be checked`);
+      if (rows.length) used.push(name);
+    }),
+  );
+  if (notes.length) used.push("notes");
+  if (providers.length) used.push("providers");
+  if (settings.apiKeySet || settings.baseUrl) used.push("settings");
+  if (used.length) throw new Error(`refusing to run: this database already holds ${[...new Set(used)].join(", ")}. Point LOCAL_DB_PATH at a new directory`);
   const res = await request.post(`${baseUrl}/api/data/notes`, { data: { title: MARK, body: "Created by scripts/ui-*.mjs" }, headers: { origin: baseUrl } });
   if (!res.ok()) throw new Error(`could not mark the database (${res.status()})`);
 }

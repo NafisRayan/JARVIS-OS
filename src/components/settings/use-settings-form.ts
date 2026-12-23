@@ -144,6 +144,25 @@ export function useSettingsForm(active: boolean) {
     },
   };
 
+  // Closing the tab fires no blur and cancels the autosave timer, so send what
+  // is still waiting. Half-typed keys are left out on purpose.
+  const flush = useRef(() => {});
+  useEffect(() => {
+    flush.current = () => {
+      const body: Partial<SettingsValues> = { ...pending.current };
+      if (feedsDraft !== null && feedCount <= MAX_FEEDS) body.rssFeeds = parseFeeds(feedsDraft);
+      if (!Object.keys(body).length) return;
+      pending.current = {};
+      clearTimeout(saveTimer.current);
+      void fetch("/api/settings", { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify(body), keepalive: true }).catch(() => {});
+    };
+  });
+  useEffect(() => {
+    const onHide = () => flush.current();
+    addEventListener("pagehide", onHide);
+    return () => removeEventListener("pagehide", onHide);
+  }, []);
+
   return { status: state.status, values, set, typeSecret, saveSecret, patch, refresh, retry, feeds };
 }
 

@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { Download, MoreHorizontal, Trash2 } from "lucide-react";
 import type { ChatSession } from "@/lib/chat-sessions";
 import { firstText } from "@/lib/chat-sessions";
 import { useSwipeDelete } from "./ChatExtras";
 import { useConfirm } from "@/components/shared/confirm";
+import { useCloseOnLeave } from "@/hooks/useCloseOnLeave";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -42,11 +44,13 @@ export function SessionRow({
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
+  const [menuOpen, setMenuOpen] = useState(false);
+  useCloseOnLeave(menuOpen, () => setMenuOpen(false));
   const swipe = useSwipeDelete(() => void remove());
   return (
     <div className="group flex items-center gap-1" {...swipe}>
       <div className="min-w-0 flex-1">{children}</div>
-      <DropdownMenu>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
