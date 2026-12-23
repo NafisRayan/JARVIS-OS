@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
 import { OS_VIEWS, type OsView } from "../hooks/useOsView";
 import { useSlidingIndicator } from "../hooks/useSlidingIndicator";
 import { DataSettingsPill } from "./TopChrome";
@@ -62,11 +63,11 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
       {OS_VIEWS.map((v) => {
         const active = v.id === view;
         return (
-          <a
+          <Button
+            asChild
             key={v.id}
-            href={`#/${v.id}`}
-            data-active={active}
-            aria-current={active ? "page" : undefined}
+            variant="bare"
+            size="none"
             className={cn(
               compact
                 ? "relative z-10 rounded-full px-[14px] text-[12px] leading-[34px] font-medium transition-colors duration-300"
@@ -74,8 +75,10 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
               active ? "text-os-ink" : "text-os-bright",
             )}
           >
-            {v.label}
-          </a>
+            <a href={`#/${v.id}`} data-active={active} aria-current={active ? "page" : undefined}>
+              {v.label}
+            </a>
+          </Button>
         );
       })}
       </nav>

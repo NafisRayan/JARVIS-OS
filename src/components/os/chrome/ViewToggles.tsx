@@ -1,5 +1,6 @@
 import { LayoutGrid, List } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
 
 type Props = {
   visible: boolean;
@@ -11,7 +12,6 @@ type Props = {
 /** Bottom-left grid ↔ list switch for the Tools view. Sits above the list
  * overlay so it can toggle back. */
 export function ViewToggles({ visible, listOpen, onShowGrid, onShowList }: Props) {
-  const btn = "relative z-10 flex size-11 items-center justify-center rounded-full transition-colors duration-300 sm:size-[54px]";
   return (
     <div
       role="group"
@@ -30,24 +30,26 @@ export function ViewToggles({ visible, listOpen, onShowGrid, onShowList }: Props
           listOpen && "translate-x-full",
         )}
       />
-      <button
-        type="button"
+      <Button
+        variant="osToggle"
+        size="none"
         onClick={onShowGrid}
         aria-pressed={!listOpen}
         aria-label="Grid view"
-        className={cn(btn, listOpen ? "text-os-grey" : "text-os-ink")}
+        className={listOpen ? "text-os-grey" : "text-os-ink"}
       >
         <LayoutGrid className="size-4 sm:size-5" />
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
+        variant="osToggle"
+        size="none"
         onClick={onShowList}
         aria-pressed={listOpen}
         aria-label="List view"
-        className={cn(btn, listOpen ? "text-os-ink" : "text-os-grey hover:text-os-bright")}
+        className={listOpen ? "text-os-ink" : "text-os-grey hover:text-os-bright"}
       >
         <List className="size-4 sm:size-5" />
-      </button>
+      </Button>
     </div>
   );
 }

@@ -1,10 +1,12 @@
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
 
 /** "SOUND [ON|OFF]" with a 4-bar equalizer — gates spoken replies. */
 export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle: () => void; className?: string }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="bare"
+      size="none"
       onClick={onToggle}
       aria-pressed={on}
       className={cn(
@@ -23,6 +25,6 @@ export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle
         ))}
       </span>
       SOUND [{on ? "ON" : "OFF"}]
-    </button>
+    </Button>
   );
 }

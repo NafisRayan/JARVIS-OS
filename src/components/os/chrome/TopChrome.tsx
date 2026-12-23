@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
 import { Clocks } from "./Clocks";
 import { SoundToggle } from "./SoundToggle";
 
@@ -20,16 +21,20 @@ export function DataSettingsPill({ activeView }: { activeView?: "data" | "settin
   return (
     <div className="flex shrink-0 items-center rounded-full bg-os-pill p-1 backdrop-blur-[10px]">
       {activeView && (
-        <a href="#/tools" className={linkClass(false)}>
-          Tools
-        </a>
+        <Button asChild variant="bare" size="none" className={linkClass(false)}>
+          <a href="#/tools">Tools</a>
+        </Button>
       )}
-      <a href="#/data" aria-current={activeView === "data" ? "page" : undefined} className={linkClass(activeView === "data")}>
-        Data
-      </a>
-      <a href="#/settings" aria-current={activeView === "settings" ? "page" : undefined} className={linkClass(activeView === "settings")}>
-        Settings
-      </a>
+      <Button asChild variant="bare" size="none" className={linkClass(activeView === "data")}>
+        <a href="#/data" aria-current={activeView === "data" ? "page" : undefined}>
+          Data
+        </a>
+      </Button>
+      <Button asChild variant="bare" size="none" className={linkClass(activeView === "settings")}>
+        <a href="#/settings" aria-current={activeView === "settings" ? "page" : undefined}>
+          Settings
+        </a>
+      </Button>
     </div>
   );
 }
@@ -73,13 +78,14 @@ export function TopChrome({ visible, soundOn, onToggleSound, onTalk }: Props) {
       <Clocks className="ml-auto hidden lg:flex" />
 
       <DataSettingsPill />
-      <button
-        type="button"
+      <Button
+        variant="osPrimary"
+        size="none"
         onClick={onTalk}
-        className="ml-auto shrink-0 rounded-full bg-os-bright px-5 py-3 text-sm font-medium tracking-[-0.01em] text-os-ink transition-transform duration-250 ease-os hover:scale-105 sm:px-6 sm:py-3.5 sm:text-[15px] lg:ml-0 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[17px]"
+        className="ml-auto shrink-0 px-5 py-3 text-sm font-medium tracking-[-0.01em] sm:px-6 sm:py-3.5 sm:text-[15px] lg:ml-0 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[17px]"
       >
         Let&apos;s Talk
-      </button>
+      </Button>
     </header>
   );
 }

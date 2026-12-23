@@ -27,6 +27,10 @@ export const buttonVariants = cva(
           "flex items-center justify-center rounded-full bg-os-chrome text-os-bright backdrop-blur-md transition-[background-color,scale] duration-200 ease-os hover:scale-105 hover:bg-os-chrome-hover",
         /** Full-width list row button. */
         osRow: "w-full text-left transition-colors duration-250 hover:bg-os-bright/[0.045]",
+        /** Solid white call-to-action pill on the /os canvas. */
+        osPrimary: "rounded-full bg-os-bright text-os-ink transition-transform duration-250 ease-os hover:scale-105",
+        /** Segment button inside the /os grid/list toggle. */
+        osToggle: "relative z-10 flex size-11 items-center justify-center rounded-full transition-colors duration-300 sm:size-[54px]",
         /** Unstyled reset: caller supplies all styling through className. */
         bare: "",
       },
