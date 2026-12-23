@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Option, SelectMenu } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { CheckCircle2, Circle, HelpCircle, X } from "lucide-react";
 import { PROVIDER_PRESETS, PROVIDER_KINDS, type ProviderKind } from "@/lib/provider-presets";
 import { useT } from "@/lib/i18n";
@@ -27,7 +30,7 @@ const PICKS: Array<[string, string]> = [
 const card = "max-h-[calc(100dvh-32px)] w-full max-w-lg overflow-auto rounded-2xl border border-white/15 bg-neutral-950 p-6 text-white shadow-2xl";
 const input = "mt-1 w-full rounded-xl border border-white/20 bg-black px-3 py-2.5 text-sm outline-none focus:border-white";
 const btn = "rounded-full bg-white px-5 py-2 text-sm font-medium text-black disabled:opacity-40";
-const ghost = "rounded-full border border-white/25 px-5 py-2 text-sm";
+const ghost = "rounded-full border border-white/25 px-5 py-2 text-sm disabled:opacity-100";
 
 export function useSetup() {
   const [setup, setSetup] = useState<Setup | null>(null);
@@ -108,15 +111,15 @@ export function SetupWizard({ setup, onClose }: { setup: Setup; onClose: () => v
           <span className="font-mono text-[11px] tracking-[0.2em] opacity-60">
             {t("setup.title").toUpperCase()} · {step + 1}/3
           </span>
-          <button type="button" aria-label={t("setup.skip")} onClick={() => void finish()} className="opacity-60 hover:opacity-100">
+          <Button variant="bare" size="none" type="button" aria-label={t("setup.skip")} onClick={() => void finish()} className="opacity-60 hover:opacity-100">
             <X className="size-4" />
-          </button>
+          </Button>
         </div>
         {step === 0 && (
           <>
             <h2 className="text-2xl font-medium">{t("setup.provider")}</h2>
             <p className="mt-1 text-sm opacity-70">Any OpenAI-compatible API works. Your key is encrypted at rest.</p>
-            <label className="mt-4 block text-xs opacity-70">
+            <Label className="mt-4 block gap-0 font-normal leading-4 select-text text-xs opacity-70">
               Provider
               <SelectMenu
                 className={input}
@@ -134,17 +137,17 @@ export function SetupWizard({ setup, onClose }: { setup: Setup; onClose: () => v
                   </Option>
                 ))}
               </SelectMenu>
-            </label>
-            <label className="mt-3 block text-xs opacity-70">
+            </Label>
+            <Label className="mt-3 block gap-0 font-normal leading-4 select-text text-xs opacity-70">
               Base URL
-              <input className={input} value={form.baseUrl} onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} />
-            </label>
-            <label className="mt-3 block text-xs opacity-70">
+              <Input variant="bare" className={input} value={form.baseUrl} onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} />
+            </Label>
+            <Label className="mt-3 block gap-0 font-normal leading-4 select-text text-xs opacity-70">
               API key
-              <input className={input} type="password" value={form.apiKey} onChange={(e) => setForm({ ...form, apiKey: e.target.value })} />
-            </label>
+              <Input variant="bare" className={input} type="password" value={form.apiKey} onChange={(e) => setForm({ ...form, apiKey: e.target.value })} />
+            </Label>
             {models.length > 0 && (
-              <label className="mt-3 block text-xs opacity-70">
+              <Label className="mt-3 block gap-0 font-normal leading-4 select-text text-xs opacity-70">
                 Model
                 <SelectMenu
                   className={input}
@@ -159,16 +162,16 @@ export function SetupWizard({ setup, onClose }: { setup: Setup; onClose: () => v
                     </Option>
                   ))}
                 </SelectMenu>
-              </label>
+              </Label>
             )}
             {msg && <p className="mt-3 text-sm opacity-80">{msg}</p>}
             <div className="mt-5 flex gap-2">
-              <button type="button" className={ghost} disabled={busy || !form.baseUrl} onClick={() => void test()}>
+              <Button variant="bare" size="none" type="button" className={ghost} disabled={busy || !form.baseUrl} onClick={() => void test()}>
                 Test
-              </button>
-              <button type="button" className={btn} disabled={busy || !form.model} onClick={() => void saveProvider()}>
+              </Button>
+              <Button variant="bare" size="none" type="button" className={btn} disabled={busy || !form.model} onClick={() => void saveProvider()}>
                 Continue
-              </button>
+              </Button>
             </div>
           </>
         )}
@@ -179,7 +182,9 @@ export function SetupWizard({ setup, onClose }: { setup: Setup; onClose: () => v
               {PICKS.map(([id, label]) => {
                 const on = picks.includes(id);
                 return (
-                  <button
+                  <Button
+                    variant="bare"
+                    size="none"
                     key={id}
                     type="button"
                     aria-pressed={on}
@@ -187,14 +192,14 @@ export function SetupWizard({ setup, onClose }: { setup: Setup; onClose: () => v
                     className={`rounded-xl border px-3 py-3 text-left text-sm ${on ? "border-white bg-white/10" : "border-white/15"}`}
                   >
                     {label}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
             <div className="mt-5 flex gap-2">
-              <button type="button" className={btn} onClick={() => setStep(2)}>
+              <Button variant="bare" size="none" type="button" className={btn} onClick={() => setStep(2)}>
                 Continue
-              </button>
+              </Button>
             </div>
           </>
         )}
@@ -204,12 +209,12 @@ export function SetupWizard({ setup, onClose }: { setup: Setup; onClose: () => v
             <p className="mt-1 text-sm opacity-70">JARVIS speaks every reply. Change the voice any time in Settings.</p>
             {msg && <p className="mt-3 text-sm opacity-80">{msg}</p>}
             <div className="mt-5 flex gap-2">
-              <button type="button" className={ghost} onClick={() => void testVoice()}>
+              <Button variant="bare" size="none" type="button" className={ghost} onClick={() => void testVoice()}>
                 ▶ Play
-              </button>
-              <button type="button" className={btn} onClick={() => void finish()}>
+              </Button>
+              <Button variant="bare" size="none" type="button" className={btn} onClick={() => void finish()}>
                 {t("setup.done")}
-              </button>
+              </Button>
             </div>
           </>
         )}
@@ -226,9 +231,9 @@ export function Checklist({ setup, onOpenWizard }: { setup: Setup; onOpenWizard?
     <div className="rounded-2xl border border-current/15 p-4 text-sm">
       <div className="mb-2 flex items-center justify-between">
         <strong>Getting started · {setup.progress}%</strong>
-        <button type="button" aria-label="Hide checklist" onClick={() => setHidden(true)} className="opacity-60">
+        <Button variant="bare" size="none" type="button" aria-label="Hide checklist" onClick={() => setHidden(true)} className="opacity-60">
           <X className="size-4" />
-        </button>
+        </Button>
       </div>
       <div className="mb-3 h-1 overflow-hidden rounded-full bg-current/10">
         <div className="h-full bg-current/60" style={{ width: `${setup.progress}%` }} />
@@ -242,9 +247,9 @@ export function Checklist({ setup, onOpenWizard }: { setup: Setup; onOpenWizard?
         ))}
       </ul>
       {onOpenWizard && (
-        <button type="button" onClick={onOpenWizard} className="mt-3 text-xs underline opacity-70">
+        <Button variant="bare" size="none" type="button" onClick={onOpenWizard} className="mt-3 text-xs underline opacity-70">
           Run setup again
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -282,17 +287,17 @@ export function GuideButton() {
   }
   return (
     <>
-      <button type="button" aria-label={t("guide.title")} data-tip={t("guide.title")} onClick={() => setOpen(true)} className="inline-flex size-8 items-center justify-center rounded-full opacity-70 hover:opacity-100">
+      <Button variant="bare" size="none" type="button" aria-label={t("guide.title")} data-tip={t("guide.title")} onClick={() => setOpen(true)} className="inline-flex size-8 items-center justify-center rounded-full opacity-70 hover:opacity-100">
         <HelpCircle className="size-4" />
-      </button>
+      </Button>
       {open && (
         <div role="dialog" aria-modal="true" aria-label={t("guide.title")} className="fixed inset-0 z-[85] flex items-center justify-center bg-black/80 p-4" onClick={() => setOpen(false)}>
           <div className={`${card} max-h-[85vh] max-w-2xl overflow-auto`} onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-2xl font-medium">{t("guide.title")}</h2>
-              <button type="button" aria-label="Close" onClick={() => setOpen(false)}>
+              <Button variant="bare" size="none" type="button" aria-label="Close" onClick={() => setOpen(false)}>
                 <X className="size-4" />
-              </button>
+              </Button>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {TILES.map(([title, body]) => (
@@ -303,10 +308,10 @@ export function GuideButton() {
               ))}
             </div>
             <form onSubmit={ask} className="mt-5 flex gap-2">
-              <input className={input} placeholder={t("guide.ask")} value={q} onChange={(e) => setQ(e.target.value)} />
-              <button type="submit" className={btn} disabled={busy}>
+              <Input variant="bare" className={input} placeholder={t("guide.ask")} value={q} onChange={(e) => setQ(e.target.value)} />
+              <Button variant="bare" size="none" type="submit" className={btn} disabled={busy}>
                 {busy ? "…" : "Ask"}
-              </button>
+              </Button>
             </form>
             {a && <p className="mt-3 text-sm whitespace-pre-wrap opacity-85">{a}</p>}
           </div>
@@ -349,13 +354,15 @@ export function SharedSheet({ onAsk, onImprove }: { onAsk: (text: string) => voi
             <span className="font-mono text-[11px] tracking-[0.2em] opacity-60">SHARED TO JARVIS</span>
             <p className="mt-2 line-clamp-4 text-sm whitespace-pre-wrap">{text}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" className={btn} onClick={() => (onImprove(text), close())}>
+              <Button variant="bare" size="none" type="button" className={btn} onClick={() => (onImprove(text), close())}>
                 Improve
-              </button>
-              <button type="button" className={ghost} onClick={() => (onAsk(text), close())}>
+              </Button>
+              <Button variant="bare" size="none" type="button" className={ghost} onClick={() => (onAsk(text), close())}>
                 Ask JARVIS
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="bare"
+                size="none"
                 type="button"
                 className={ghost}
                 onClick={() =>
@@ -365,10 +372,10 @@ export function SharedSheet({ onAsk, onImprove }: { onAsk: (text: string) => voi
                 }
               >
                 Save note
-              </button>
-              <button type="button" className={ghost} onClick={close}>
+              </Button>
+              <Button variant="bare" size="none" type="button" className={ghost} onClick={close}>
                 Close
-              </button>
+              </Button>
             </div>
           </>
         )}

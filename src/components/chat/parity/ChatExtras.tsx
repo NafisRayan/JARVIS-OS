@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Option, SelectMenu } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { UIMessage } from "ai";
 import { Brain, Camera, ChevronLeft, ChevronRight, Copy, FileText, Pencil, RefreshCw, Share2, SlidersHorizontal, StickyNote, Trash2, Volume2, X } from "lucide-react";
 import { formatMeta, type GenMeta } from "@/lib/gen-meta";
@@ -32,10 +35,10 @@ export function ThinkingBlock({ message, streaming }: { message: UIMessage; stre
   const secs = meta ? Math.max(0.1, meta.ttftMs / 1000).toFixed(1) : null;
   return (
     <div className="mb-2 text-[13px]">
-      <button type="button" onClick={() => setOpen((o) => !o)} className={chip} aria-expanded={open}>
+      <Button variant="bare" size="none" type="button" onClick={() => setOpen((o) => !o)} className={chip} aria-expanded={open}>
         <Brain className="size-3.5" aria-hidden />
         {streaming && !meta ? t("thinking.live") : t("thinking.label", { s: secs ?? "?" })}
-      </button>
+      </Button>
       {open && <p className="mt-2 border-l-2 border-current/20 pl-3 whitespace-pre-wrap opacity-60">{text}</p>}
     </div>
   );
@@ -61,13 +64,13 @@ export function VersionSwitcher({ message, onSelect }: { message: UIMessage; onS
   const i = m.versionIndex ?? n - 1;
   return (
     <span className="inline-flex items-center gap-0.5 font-mono text-[11px] opacity-70">
-      <button type="button" aria-label="Previous version" className={iconBtn} disabled={i === 0} onClick={() => onSelect(i - 1)}>
+      <Button variant="bare" size="none" type="button" aria-label="Previous version" className={iconBtn} disabled={i === 0} onClick={() => onSelect(i - 1)}>
         <ChevronLeft className="size-3.5" />
-      </button>
+      </Button>
       {i + 1}/{n}
-      <button type="button" aria-label="Next version" className={iconBtn} disabled={i >= n - 1} onClick={() => onSelect(i + 1)}>
+      <Button variant="bare" size="none" type="button" aria-label="Next version" className={iconBtn} disabled={i >= n - 1} onClick={() => onSelect(i + 1)}>
         <ChevronRight className="size-3.5" />
-      </button>
+      </Button>
     </span>
   );
 }
@@ -177,16 +180,18 @@ export function ApprovalCards({
             </dl>
             {pending && !expired && (
               <div className="mt-3 flex gap-2">
-                <button type="button" className="rounded-full bg-amber-300 px-4 py-1.5 font-medium text-black" onClick={() => respond({ id: p.approval!.id, approved: true })}>
+                <Button variant="bare" size="none" type="button" className="rounded-full bg-amber-300 px-4 py-1.5 font-medium text-black" onClick={() => respond({ id: p.approval!.id, approved: true })}>
                   {t("approval.approve")}
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="bare"
+                  size="none"
                   type="button"
                   className="rounded-full border border-current/30 px-4 py-1.5"
                   onClick={() => respond({ id: p.approval!.id, approved: false, reason: "User declined" })}
                 >
                   {t("approval.deny")}
-                </button>
+                </Button>
               </div>
             )}
             {pending && expired && <p className="mt-2 opacity-60">{t("approval.expired")}</p>}
@@ -258,26 +263,28 @@ export function MessageActions({
   return (
     <div className="mt-1 flex flex-wrap items-center gap-0.5 opacity-70">
       {onSelectVersion && <VersionSwitcher message={message} onSelect={onSelectVersion} />}
-      <button type="button" className={iconBtn} data-tip={t("action.copy")} aria-label={t("action.copy")} onClick={() => void navigator.clipboard.writeText(text)}>
+      <Button variant="bare" size="none" type="button" className={iconBtn} data-tip={t("action.copy")} aria-label={t("action.copy")} onClick={() => void navigator.clipboard.writeText(text)}>
         <Copy className="size-3.5" />
-      </button>
+      </Button>
       {isAssistant && onReadAloud && (
-        <button type="button" className={iconBtn} data-tip={t("action.readAloud")} aria-label={t("action.readAloud")} onClick={onReadAloud}>
+        <Button variant="bare" size="none" type="button" className={iconBtn} data-tip={t("action.readAloud")} aria-label={t("action.readAloud")} onClick={onReadAloud}>
           <Volume2 className="size-3.5" />
-        </button>
+        </Button>
       )}
       {isAssistant && onRegenerate && (
-        <button type="button" className={iconBtn} disabled={streaming} data-tip={t("action.regenerate")} aria-label={t("action.regenerate")} onClick={onRegenerate}>
+        <Button variant="bare" size="none" type="button" className={iconBtn} disabled={streaming} data-tip={t("action.regenerate")} aria-label={t("action.regenerate")} onClick={onRegenerate}>
           <RefreshCw className="size-3.5" />
-        </button>
+        </Button>
       )}
       {!isAssistant && onEdit && (
-        <button type="button" className={iconBtn} disabled={streaming} data-tip={t("action.edit")} aria-label={t("action.edit")} onClick={onEdit}>
+        <Button variant="bare" size="none" type="button" className={iconBtn} disabled={streaming} data-tip={t("action.edit")} aria-label={t("action.edit")} onClick={onEdit}>
           <Pencil className="size-3.5" />
-        </button>
+        </Button>
       )}
       {isAssistant && text && (
-        <button
+        <Button
+          variant="bare"
+          size="none"
           type="button"
           className={iconBtn}
           data-tip={t("action.share")}
@@ -285,17 +292,17 @@ export function MessageActions({
           onClick={() => void renderShareCard(question ?? "", text).then((b) => shareOrDownload(b, "jarvis-reply.png"))}
         >
           <Share2 className="size-3.5" />
-        </button>
+        </Button>
       )}
       {isAssistant && text && (
-        <button type="button" className={iconBtn} data-tip={t("action.saveNote")} aria-label={t("action.saveNote")} onClick={() => void saveNote()}>
+        <Button variant="bare" size="none" type="button" className={iconBtn} data-tip={t("action.saveNote")} aria-label={t("action.saveNote")} onClick={() => void saveNote()}>
           <StickyNote className="size-3.5" />
-        </button>
+        </Button>
       )}
       {onDelete && (
-        <button type="button" className={iconBtn} disabled={streaming} data-tip={t("action.delete")} aria-label={t("action.delete")} onClick={onDelete}>
+        <Button variant="bare" size="none" type="button" className={iconBtn} disabled={streaming} data-tip={t("action.delete")} aria-label={t("action.delete")} onClick={onDelete}>
           <Trash2 className="size-3.5" />
-        </button>
+        </Button>
       )}
       {note && <span className="text-[11px]">{note}</span>}
     </div>
@@ -385,19 +392,19 @@ export function GenerationParamsButton() {
     }
   }
   const slider = (label: string, key: keyof Params, min: number, max: number, step: number, def: number) => (
-    <label className="block text-[12px]">
+    <Label className="block gap-0 text-[12px] leading-[inherit] font-normal select-text">
       <span className="flex justify-between opacity-70">
         <span>{label}</span>
         <span className="font-mono">{p[key] ?? "default"}</span>
       </span>
-      <input type="range" min={min} max={max} step={step} value={p[key] ?? def} onChange={(e) => void save({ ...p, [key]: Number(e.target.value) })} className="w-full" />
-    </label>
+      <Input variant="bare" type="range" min={min} max={max} step={step} value={p[key] ?? def} onChange={(e) => void save({ ...p, [key]: Number(e.target.value) })} className="w-full" />
+    </Label>
   );
   return (
     <span className="relative inline-flex">
-      <button type="button" className={iconBtn} aria-label="Generation settings" data-tip="Generation settings" onClick={() => setOpen((o) => !o)}>
+      <Button variant="bare" size="none" type="button" className={iconBtn} aria-label="Generation settings" data-tip="Generation settings" onClick={() => setOpen((o) => !o)}>
         <SlidersHorizontal className="size-4" />
-      </button>
+      </Button>
       {open && (
         // Fixed-viewport clamp: the trigger can sit at the screen's left edge
         // (basic composer tools slot), where right-0 anchoring pushed the
@@ -408,9 +415,9 @@ export function GenerationParamsButton() {
               {slider("Temperature", "temperature", 0, 2, 0.05, 0.7)}
               {slider("Top-p", "topP", 0, 1, 0.05, 1)}
               {slider("Max output tokens", "maxOutputTokens", 64, 8192, 64, 2048)}
-              <button type="button" className={chip} onClick={() => void save({})}>
+              <Button variant="bare" size="none" type="button" className={chip} onClick={() => void save({})}>
                 Reset to defaults
-              </button>
+              </Button>
             </div>
           ) : (
             <p className="text-[12px] opacity-70">Add a provider profile in Settings to tune generation.</p>
@@ -448,15 +455,15 @@ export function AttachButtons({ onFile, onPhoto, disabled }: { onFile: (a: Attac
   }
   return (
     <span className="inline-flex items-center">
-      <label className={`${iconBtn} cursor-pointer`} data-tip={t("attach.file")} aria-label={t("attach.file")}>
+      <Label className={`${iconBtn} cursor-pointer gap-0 font-normal leading-[inherit] select-text text-[length:inherit]`} data-tip={t("attach.file")} aria-label={t("attach.file")}>
         <FileText className="size-4" />
-        <input type="file" accept={ACCEPT} className="hidden" disabled={disabled} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
-      </label>
+        <Input variant="bare" type="file" accept={ACCEPT} className="hidden" disabled={disabled} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+      </Label>
       {onPhoto && (
-        <label className={`${iconBtn} cursor-pointer`} data-tip={t("attach.camera")} aria-label={t("attach.camera")}>
+        <Label className={`${iconBtn} cursor-pointer gap-0 font-normal leading-[inherit] select-text text-[length:inherit]`} data-tip={t("attach.camera")} aria-label={t("attach.camera")}>
           <Camera className="size-4" />
-          <input type="file" accept="image/*" capture="environment" className="hidden" disabled={disabled} onChange={(e) => e.target.files?.[0] && photo(e.target.files[0])} />
-        </label>
+          <Input variant="bare" type="file" accept="image/*" capture="environment" className="hidden" disabled={disabled} onChange={(e) => e.target.files?.[0] && photo(e.target.files[0])} />
+        </Label>
       )}
       {err && <span role="alert" className="ml-1 text-[11px] text-red-400">{err}</span>}
     </span>
@@ -472,9 +479,9 @@ export function AttachmentChips({ items, onRemove }: { items: Attachment[]; onRe
           <FileText className="size-3" aria-hidden />
           {a.name}
           {a.truncated ? " (trimmed)" : ""}
-          <button type="button" aria-label={`Remove ${a.name}`} onClick={() => onRemove(i)}>
+          <Button variant="bare" size="none" type="button" aria-label={`Remove ${a.name}`} onClick={() => onRemove(i)}>
             <X className="size-3" />
-          </button>
+          </Button>
         </span>
       ))}
     </div>
@@ -517,14 +524,14 @@ export function AdviceCard({ error, onDismiss }: { error: string; onDismiss?: ()
       <span className="opacity-75">{advice.body}</span>
       <div className="mt-2 flex gap-2">
         {advice.action?.switchToProviderId && (
-          <button type="button" className={chip} disabled={busy} onClick={() => void act()}>
+          <Button variant="bare" size="none" type="button" className={chip} disabled={busy} onClick={() => void act()}>
             {advice.action.label}
-          </button>
+          </Button>
         )}
         {onDismiss && (
-          <button type="button" className={chip} onClick={onDismiss}>
+          <Button variant="bare" size="none" type="button" className={chip} onClick={onDismiss}>
             Dismiss
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -587,9 +594,9 @@ export function QueueChips({ queue, onClear }: { queue: string[]; onClear: () =>
           {t("chat.queued")}: {q.slice(0, 40)}
         </span>
       ))}
-      <button type="button" className={chip} onClick={onClear}>
+      <Button variant="bare" size="none" type="button" className={chip} onClick={onClear}>
         <X className="size-3" />
-      </button>
+      </Button>
     </div>
   );
 }

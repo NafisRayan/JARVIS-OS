@@ -20,6 +20,8 @@ import {
   X,
 } from "lucide-react";
 import type { BrowserPendingAction } from "@/db/schema";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 type RuntimeMode = "host" | "cloud";
 type ApprovalMode = "safe" | "auto" | "strict";
@@ -437,34 +439,38 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
             <>
               <div className={`inline-flex rounded-full border p-0.5 text-xs ${groupCls}`} role="group" aria-label="Browser runtime mode">
                 {(["host", "cloud"] as const).map((mode) => (
-                  <button
+                  <Button
+                    variant="bare"
+                    size="none"
                     key={mode}
                     type="button"
                     disabled={streaming}
                     onClick={() => void patchSession({ runtimeMode: mode })}
-                    className={`rounded-full px-2.5 py-0.5 capitalize transition ${
+                    className={`rounded-full px-2.5 py-0.5 capitalize transition disabled:opacity-100 ${
                       selected.runtimeMode === mode ? activePillCls : mutedCls
                     }`}
                   >
                     {mode}
-                  </button>
+                  </Button>
                 ))}
               </div>
 
               <div className={`inline-flex items-center rounded-full border p-0.5 text-xs ${groupCls}`} role="group" aria-label="Approval policy">
                 <Shield className={`ml-1.5 mr-1 h-3 w-3 ${warnIconCls}`} />
                 {(["safe", "auto", "strict"] as const).map((tier) => (
-                  <button
+                  <Button
+                    variant="bare"
+                    size="none"
                     key={tier}
                     type="button"
                     disabled={streaming}
                     onClick={() => void patchSession({ approvalMode: tier })}
-                    className={`rounded-full px-2 py-0.5 capitalize transition ${
+                    className={`rounded-full px-2 py-0.5 capitalize transition disabled:opacity-100 ${
                       selected.approvalMode === tier ? activePillCls : mutedCls
                     }`}
                   >
                     {tier}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </>
@@ -472,20 +478,24 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
 
           {/* Mobile pane switcher */}
           <div className={`inline-flex rounded-full border p-0.5 text-xs lg:hidden ${groupCls}`}>
-            <button
+            <Button
+              variant="bare"
+              size="none"
               type="button"
               onClick={() => setMobilePane("agent")}
               className={`rounded-full px-2.5 py-0.5 ${mobilePane === "agent" ? activePillCls : mutedCls}`}
             >
               Agent
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
+              size="none"
               type="button"
               onClick={() => setMobilePane("viewport")}
               className={`rounded-full px-2.5 py-0.5 ${mobilePane === "viewport" ? activePillCls : mutedCls}`}
             >
               Viewport
-            </button>
+            </Button>
           </div>
         </div>
       </header>
@@ -493,9 +503,9 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
       {error && (
         <div role="alert" className={`flex items-center justify-between px-4 py-2 text-xs ${dangerBannerCls}`}>
           <span>{error}</span>
-          <button type="button" aria-label="Dismiss error" onClick={() => setError(null)}>
+          <Button variant="bare" size="none" type="button" aria-label="Dismiss error" onClick={() => setError(null)}>
             <X className="h-3.5 w-3.5" />
-          </button>
+          </Button>
         </div>
       )}
 
@@ -511,7 +521,8 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
           {/* Session bar */}
           <div className={`border-b p-3 ${hairlineCls}`}>
             <div className="flex gap-1.5">
-              <input
+              <Input
+                variant="bare"
                 type="text"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
@@ -519,7 +530,9 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 aria-label="New browser session name"
                 className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 text-xs ${inputCls}`}
               />
-              <button
+              <Button
+                variant="bare"
+                size="none"
                 type="button"
                 disabled={creating}
                 onClick={() => void handleCreateSession()}
@@ -527,7 +540,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium disabled:opacity-50 ${softBtnCls}`}
               >
                 <Plus className="h-3.5 w-3.5" /> New
-              </button>
+              </Button>
             </div>
             {sessions.length > 0 && (
               <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5">
@@ -542,17 +555,19 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                           : "border-white/10 hover:bg-white/5"
                     }`}
                   >
-                    <button type="button" onClick={() => selectSession(s.id)} className="max-w-[120px] truncate">
+                    <Button variant="bare" size="none" type="button" onClick={() => selectSession(s.id)} className="max-w-[120px] truncate">
                       {s.name}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="bare"
+                      size="none"
                       type="button"
                       aria-label={`Delete ${s.name}`}
                       onClick={() => void handleDeleteSession(s.id)}
                       className="opacity-60 hover:opacity-100"
                     >
                       <Trash2 className="h-3 w-3" />
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>
@@ -611,17 +626,21 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 <p className={`mt-1 ${isOs ? "text-os-soft" : "text-white/80"}`}>{selected.pendingAction.reason}</p>
                 <div className="mt-2.5 flex gap-2">
                   {selected.pendingAction.kind === "human" ? (
-                    <button
+                    <Button
+                      variant="bare"
+                      size="none"
                       type="button"
                       disabled={streaming}
                       onClick={() => void streamTurn({ resumeHuman: true })}
                       className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 disabled:opacity-50 ${primaryBtnCls}`}
                     >
                       <Play className="h-3.5 w-3.5" /> I&apos;ve completed it — Resume
-                    </button>
+                    </Button>
                   ) : (
                     <>
-                      <button
+                      <Button
+                        variant="bare"
+                        size="none"
                         type="button"
                         disabled={streaming}
                         onClick={() =>
@@ -632,8 +651,10 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                         className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 disabled:opacity-50 ${primaryBtnCls}`}
                       >
                         <Check className="h-3.5 w-3.5" /> Approve
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        variant="bare"
+                        size="none"
                         type="button"
                         disabled={streaming}
                         onClick={() =>
@@ -644,7 +665,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                         className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 disabled:opacity-50 ${dangerBtnCls}`}
                       >
                         <X className="h-3.5 w-3.5" /> Deny
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
@@ -657,7 +678,8 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
               over this pane, so pad clear of it; md+ docks the pill top-right. */}
           <form onSubmit={handleSend} className={`border-t p-3 pb-[calc(52px+env(safe-area-inset-bottom))] md:pb-3 ${hairlineCls}`}>
             <div className="flex gap-2">
-              <input
+              <Input
+                variant="bare"
                 type="text"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
@@ -667,23 +689,27 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs disabled:opacity-50 ${inputCls}`}
               />
               {streaming ? (
-                <button
+                <Button
+                  variant="bare"
+                  size="none"
                   type="button"
                   aria-label="Abort browser turn"
                   onClick={() => abortRef.current?.abort()}
                   className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs ${dangerBtnCls}`}
                 >
                   <Square className="h-3.5 w-3.5" /> Stop
-                </button>
+                </Button>
               ) : (
-                <button
+                <Button
+                  variant="bare"
+                  size="none"
                   type="submit"
                   disabled={!selected || !prompt.trim()}
                   aria-label="Run browser instruction"
                   className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs disabled:opacity-40 ${primaryBtnCls}`}
                 >
                   <Send className="h-3.5 w-3.5" /> Run
-                </button>
+                </Button>
               )}
             </div>
           </form>
@@ -696,7 +722,9 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
         >
           {/* Browser address bar */}
           <div className={`flex flex-wrap items-center gap-1.5 border-b px-3 py-2 ${panelCls}`}>
-            <button
+            <Button
+              variant="bare"
+              size="none"
               type="button"
               aria-label="Back"
               disabled={!selected || busyAction || streaming}
@@ -704,8 +732,10 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
               className={`rounded-lg p-1.5 disabled:opacity-40 ${iconBtnCls}`}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
+              size="none"
               type="button"
               aria-label="Reload page"
               disabled={!selected || busyAction || streaming}
@@ -713,7 +743,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
               className={`rounded-lg p-1.5 disabled:opacity-40 ${iconBtnCls}`}
             >
               <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? "animate-spin" : ""}`} />
-            </button>
+            </Button>
             <form
               className="flex min-w-0 flex-1 gap-1.5"
               onSubmit={(e) => {
@@ -721,24 +751,29 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 if (urlInput.trim()) void runManual({ action: "navigate", url: urlInput.trim() });
               }}
             >
-              <input
+              <Input
+                variant="bare"
                 type="text"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
                 disabled={!selected || busyAction || streaming}
                 placeholder="https://example.com"
                 aria-label="Browser URL"
-                className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1 text-xs ${inputCls}`}
+                className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1 text-xs disabled:opacity-100 ${inputCls}`}
               />
-              <button
+              <Button
+                variant="bare"
+                size="none"
                 type="submit"
                 disabled={!selected || !urlInput.trim() || busyAction || streaming}
                 className={`rounded-lg px-2.5 py-1 text-xs disabled:opacity-40 ${activePillCls}`}
               >
                 Go
-              </button>
+              </Button>
             </form>
-            <button
+            <Button
+              variant="bare"
+              size="none"
               type="button"
               aria-label="Refresh screenshot"
               disabled={!selected || busyAction || streaming}
@@ -747,8 +782,10 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
               title="Refresh viewport"
             >
               <Camera className="h-3.5 w-3.5" />
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
+              size="none"
               type="button"
               aria-label="Stop browser process"
               disabled={!selected || busyAction || streaming}
@@ -757,8 +794,10 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
               title="Close browser process"
             >
               <Square className="h-3.5 w-3.5" />
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
+              size="none"
               type="button"
               aria-label="Clear session messages"
               disabled={!selected || busyAction || streaming}
@@ -767,13 +806,15 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
               title="Clear history"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </div>
 
           {/* Clickable live viewport canvas */}
           <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-auto bg-black/40 p-3">
             {selected?.lastScreenshot ? (
-              <button
+              <Button
+                variant="bare"
+                size="none"
                 type="button"
                 onClick={handleViewportClick}
                 aria-label="Interactive browser viewport — click to send pointer event"
@@ -791,7 +832,7 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                     <Loader2 className="h-3 w-3 animate-spin" /> Working…
                   </span>
                 )}
-              </button>
+              </Button>
             ) : (
               <div className={`max-w-md text-center text-xs ${mutedCls}`}>
                 <Globe className="mx-auto mb-2 h-8 w-8 opacity-40" />
@@ -818,7 +859,8 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
               className={`flex items-center gap-2 border-t px-3 py-2 text-xs ${panelCls}`}
             >
               <span className={mutedCls}>Manual takeover:</span>
-              <input
+              <Input
+                variant="bare"
                 type="text"
                 value={typeInput}
                 onChange={(e) => setTypeInput(e.target.value)}
@@ -827,13 +869,15 @@ export default function BrowserStudio({ theme, active = true, backHref }: Props)
                 aria-label="Manual keyboard input for browser viewport"
                 className={`min-w-0 flex-1 rounded-lg border px-2.5 py-1 text-xs ${inputCls}`}
               />
-              <button
+              <Button
+                variant="bare"
+                size="none"
                 type="submit"
                 disabled={!typeInput || busyAction || streaming}
                 className={`rounded-lg px-2.5 py-1 disabled:opacity-40 ${activePillCls}`}
               >
                 Send Keys
-              </button>
+              </Button>
             </form>
           )}
         </section>

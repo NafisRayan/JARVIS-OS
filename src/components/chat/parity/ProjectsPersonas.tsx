@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, rowCls, type Kit } from "./kit";
 import { VOICE_OPTIONS } from "@/lib/voices";
 import { useConfirm } from "./ui";
+import { Button } from "@/components/ui/button";
 
 type Project = { id: number; name: string; systemPrompt: string; providerId: number | null; personaId: number | null };
 type Persona = {
@@ -175,9 +176,9 @@ export function ProjectsSection({ kit }: { kit: Kit }) {
                 {projectDocs.length === 0 && <li className="px-4 py-3 text-sm opacity-60">No documents in this project.</li>}
                 {projectDocs.map((d) => (
                   <li key={d.id} className={rowCls}>
-                    <button type="button" className="min-w-0 truncate text-left underline-offset-2 hover:underline" onClick={() => void openPreview(d)}>
+                    <Button variant="bare" size="none" type="button" className="min-w-0 truncate text-left underline-offset-2 hover:underline" onClick={() => void openPreview(d)}>
                       {d.name}
-                    </button>
+                    </Button>
                     <Pill onClick={() => void moveDoc(d, null)}>Make global</Pill>
                   </li>
                 ))}

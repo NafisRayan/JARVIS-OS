@@ -6,6 +6,7 @@ import type { ChatSession } from "@/lib/chat-sessions";
 import { firstText } from "@/lib/chat-sessions";
 import { useSwipeDelete } from "./ChatExtras";
 import { useConfirm } from "./ui";
+import { Button } from "@/components/ui/button";
 
 /** Markdown transcript of one session. */
 export function sessionMarkdown(s: ChatSession): string {
@@ -48,7 +49,9 @@ export function SessionRow({
   return (
     <div className="group relative flex items-center" {...swipe}>
       <div className="min-w-0 flex-1">{children}</div>
-      <button
+      <Button
+        variant="bare"
+        size="none"
         type="button"
         aria-label="Chat options"
         onClick={() => setOpen((o) => !o)}
@@ -57,15 +60,15 @@ export function SessionRow({
          className="ml-1 shrink-0 rounded-full p-2 opacity-0 transition-opacity group-hover:opacity-70 focus:opacity-100 [@media(hover:none)]:size-10 [@media(hover:none)]:opacity-60"
       >
         <MoreHorizontal className="size-4" />
-      </button>
+      </Button>
       {open && (
         <div className="absolute top-full right-0 z-50 mt-1 w-40 rounded-xl border border-white/15 bg-neutral-900 p-1 text-sm text-white shadow-xl">
-          <button type="button" onClick={exportMd} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-white/10">
+          <Button variant="bare" size="none" type="button" onClick={exportMd} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-white/10">
             <Download className="size-4" /> Export .md
-          </button>
-          <button type="button" onClick={() => void remove()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-red-300 hover:bg-white/10">
+          </Button>
+          <Button variant="bare" size="none" type="button" onClick={() => void remove()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-red-300 hover:bg-white/10">
             <Trash2 className="size-4" /> Delete
-          </button>
+          </Button>
         </div>
       )}
     </div>

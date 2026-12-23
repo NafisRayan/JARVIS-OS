@@ -6,6 +6,9 @@ import { STYLE_PRESETS } from "@/lib/image-styles";
 import { WRITING_MODES } from "@/lib/writing-modes";
 import { useT } from "@/lib/i18n";
 import { useConfirm } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 /* ---------------- 5.1 Gallery (+ films) ---------------- */
 type Img = { id: number; prompt: string; mime: string; createdAt: string; url: string };
@@ -55,10 +58,10 @@ export function GallerySection({ kit, onUseInChat }: { kit: Kit; onUseInChat?: (
       <Hint>Every image JARVIS generated. Open one to download, restyle or send it back to chat.</Hint>
       <div className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
         {images.map((img) => (
-          <button key={img.id} type="button" onClick={() => setOpen(img)} className="aspect-square overflow-hidden rounded-lg border border-white/10">
+          <Button variant="bare" size="none" key={img.id} type="button" onClick={() => setOpen(img)} className="aspect-square overflow-hidden rounded-lg border border-white/10">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={img.url} alt={img.prompt} loading="lazy" className="size-full object-cover" />
-          </button>
+          </Button>
         ))}
       </div>
       {images.length === 0 && <p className="mt-4 text-sm opacity-60">No images yet — ask JARVIS to draw something.</p>}
@@ -165,10 +168,10 @@ export function InboxSection({ kit }: { kit: Kit }) {
         <Pill variant="primary" onClick={() => void sendClipboard()}>
           {t("inbox.send")}
         </Pill>
-        <label className="inline-flex cursor-pointer items-center rounded-full border border-white/20 px-4 py-2 text-sm">
+        <Label className="inline-flex gap-0 font-normal leading-5 select-text cursor-pointer items-center rounded-full border border-white/20 px-4 py-2 text-sm">
           Send file
-          <input type="file" className="hidden" onChange={(e) => e.target.files?.[0] && void sendFile(e.target.files[0])} />
-        </label>
+          <Input variant="bare" type="file" className="hidden" onChange={(e) => e.target.files?.[0] && void sendFile(e.target.files[0])} />
+        </Label>
       </div>
       <List>
         {items.length === 0 && <li className="px-4 py-3 text-sm opacity-60">Inbox empty.</li>}
@@ -239,7 +242,7 @@ export function WriteSection({ kit, initial = "" }: { kit: Kit; initial?: string
           ))}
           <option value="translate">translate</option>
         </Select>
-        {mode === "translate" && <input value={lang} onChange={(e) => setLang(e.target.value)} className="rounded-lg border border-white/20 bg-transparent px-3 py-2 text-sm" aria-label="Target language" />}
+        {mode === "translate" && <Input variant="bare" value={lang} onChange={(e) => setLang(e.target.value)} className="rounded-lg border border-white/20 bg-transparent px-3 py-2 text-sm" aria-label="Target language" />}
         <Pill variant="primary" disabled={busy || !text.trim()} onClick={() => void run()}>
           {busy ? "…" : t("action.improve")}
         </Pill>

@@ -22,6 +22,8 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import type { Kit } from "@/components/chat/parity/kit";
 import * as osKit from "@/components/os/settings/fields";
 import * as basicKit from "@/components/basic/settings/fields";
@@ -701,7 +703,9 @@ export default function CodingStudio({
                       : "hover:bg-surface-hover text-foreground",
                 )}
               >
-                <button
+                <Button
+                  variant="bare"
+                  size="none"
                   type="button"
                   onClick={() => {
                     selectWorkspace(ws.id);
@@ -716,8 +720,10 @@ export default function CodingStudio({
                       {ws.runtime} · :{ws.previewPort}
                     </div>
                   </div>
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="bare"
+                  size="none"
                   type="button"
                   onClick={() => handleDeleteWorkspace(ws.id)}
                   aria-label={`Delete ${ws.name}`}
@@ -727,7 +733,7 @@ export default function CodingStudio({
                   )}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                </Button>
               </div>
             );
           })
@@ -820,7 +826,9 @@ export default function CodingStudio({
                 <p className={cn("p-2 text-xs", mutedText)}>Click Refresh to load files from the sandbox.</p>
               ) : (
                 files.map((f) => (
-                  <button
+                  <Button
+                    variant="bare"
+                    size="none"
                     key={f}
                     type="button"
                     onClick={() => handleReadFile(f)}
@@ -837,7 +845,7 @@ export default function CodingStudio({
                   >
                     <FileCode2 className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{f}</span>
-                  </button>
+                  </Button>
                 ))
               )}
             </div>
@@ -906,9 +914,9 @@ export default function CodingStudio({
     return (
       <div className="flex h-full min-h-0 flex-col">
         <div className={cn("flex flex-wrap items-center gap-2 border-b p-2.5", isOs ? "border-os-hairline" : "border-border")}>
-          <label className={cn("text-xs", mutedText)} htmlFor="preview-port">
+          <Label className={cn("gap-0 text-xs leading-4 font-normal select-text", mutedText)} htmlFor="preview-port">
             Port
-          </label>
+          </Label>
           <kit.TextInput
             id="preview-port"
             type="number"
@@ -1015,13 +1023,15 @@ export default function CodingStudio({
               title="Sandbox: agent runs in an isolated Vercel Sandbox VM · Host: agent runs directly on this machine (PC, VPS, or phone hosting the app)"
             >
               {(["sandbox", "host"] as const).map((mode) => (
-                <button
+                <Button
+                  variant="bare"
+                  size="none"
                   key={mode}
                   type="button"
                   disabled={streaming}
                   onClick={() => void setWorkspaceRuntimeMode(mode)}
                   className={cn(
-                    "min-h-8 rounded-full px-3 py-1 text-xs capitalize transition-colors",
+                    "min-h-8 rounded-full px-3 py-1 text-xs capitalize transition-colors disabled:opacity-100",
                     runtimeMode === mode
                       ? isOs
                         ? "bg-os-field font-medium text-os-soft"
@@ -1030,7 +1040,7 @@ export default function CodingStudio({
                   )}
                 >
                   {mode}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -1089,14 +1099,16 @@ export default function CodingStudio({
             <span className="truncate">{error ?? status?.sandboxMessage}</span>
           </span>
           {error && (
-            <button
+            <Button
+              variant="bare"
+              size="none"
               type="button"
               onClick={() => setError(null)}
               aria-label="Dismiss error"
               className="shrink-0 rounded-full p-0.5 opacity-70 transition-opacity hover:opacity-100"
             >
               <X className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -1136,14 +1148,16 @@ export default function CodingStudio({
           <div className="fixed inset-0 z-50 flex lg:hidden">
             <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
             <div className={cn("relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r", railBg)}>
-              <button
+              <Button
+                variant="bare"
+                size="none"
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close workspaces"
                 className="absolute top-2.5 right-3 rounded-full p-1.5"
               >
                 <X className="h-4 w-4" />
-              </button>
+              </Button>
               {renderWorkspaceList()}
             </div>
           </div>
@@ -1169,7 +1183,9 @@ export default function CodingStudio({
                 </div>
                 <div className="grid gap-2.5">
                   {STARTER_PROMPTS.map((sp) => (
-                    <button
+                    <Button
+                      variant="bare"
+                      size="none"
                       key={sp}
                       type="button"
                       onClick={() => handleSendPrompt(sp)}
@@ -1181,7 +1197,7 @@ export default function CodingStudio({
                       )}
                     >
                       {sp}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -1280,20 +1296,24 @@ export default function CodingStudio({
                   {typeof p.input === "string" ? p.input : JSON.stringify(p.input, null, 2).slice(0, 600)}
                 </pre>
                 <div className="flex gap-2">
-                  <button
+                  <Button
+                    variant="bare"
+                    size="none"
                     type="button"
                     onClick={() => void respondToApproval(p.approvalId, true)}
                     className="rounded-full bg-emerald-500 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-emerald-600"
                   >
                     Approve
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="bare"
+                    size="none"
                     type="button"
                     onClick={() => void respondToApproval(p.approvalId, false)}
                     className="rounded-full border border-red-500/40 px-3 py-1.5 text-[11px] font-medium text-red-400 hover:bg-red-500/10"
                   >
                     Deny
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
@@ -1323,14 +1343,16 @@ export default function CodingStudio({
                 className="min-h-[44px] max-h-36 min-w-0 flex-1 resize-none rounded-2xl px-3.5 py-2.5 text-sm sm:text-sm"
               />
               {streaming ? (
-                <button
+                <Button
+                  variant="bare"
+                  size="none"
                   type="button"
                   onClick={() => abortRef.current?.abort()}
                   className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-red-500 px-4 text-xs font-medium text-white hover:bg-red-600"
                 >
                   <Square className="h-3.5 w-3.5" />
                   Stop
-                </button>
+                </Button>
               ) : (
                 <kit.Pill type="submit" variant="primary" disabled={!prompt.trim()} className="min-h-11 px-4">
                   <Send className="h-3.5 w-3.5" />

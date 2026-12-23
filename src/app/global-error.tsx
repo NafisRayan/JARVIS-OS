@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 export default function GlobalError({
   error,
   reset,
@@ -14,13 +16,15 @@ export default function GlobalError({
         <p className="mt-2 max-w-md text-sm text-neutral-400">
           {error.message || "A critical error occurred. Reload or try again."}
         </p>
-        <button
+        <Button
+          variant="bare"
+          size="none"
           type="button"
           onClick={() => reset()}
           className="mt-6 rounded-full bg-white px-5 py-2 text-sm font-medium text-neutral-950 transition hover:bg-neutral-200"
         >
           Reload
-        </button>
+        </Button>
       </body>
     </html>
   );

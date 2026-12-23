@@ -2,6 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 /** Login in the /os design language: near-black canvas, mono micro-labels,
  * hairline field, white pill. Serves both /os and /basic. */
@@ -79,9 +82,10 @@ export default function LoginPage() {
         <p className="mt-3 text-[15px] text-os-grey-2">Identify yourself to continue.</p>
 
         <form onSubmit={submit} className="mt-9">
-          <label className="block">
+          <Label className="block gap-0 text-[length:inherit] leading-[inherit] font-normal select-text">
             <span className="mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-os-soft">PASSPHRASE</span>
-            <input
+            <Input
+              variant="bare"
               type="password"
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
@@ -89,27 +93,31 @@ export default function LoginPage() {
               autoFocus
               className="w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none transition-colors duration-250 ease-os focus:border-os-bright"
             />
-          </label>
+          </Label>
           {error && (
             <p role="alert" className="mt-3 font-os-mono text-[11px] tracking-[0.05em] text-danger">
               ✕ {error.toUpperCase()}
             </p>
           )}
-          <button
+          <Button
+            variant="bare"
+            size="none"
             type="submit"
             disabled={busy || !passphrase}
             className="mt-6 w-full rounded-full bg-os-bright py-4 text-base font-medium text-os-ink transition-transform duration-250 ease-os enabled:hover:scale-[1.02] disabled:cursor-default disabled:opacity-35"
           >
             {busy ? "VERIFYING…" : "Enter"}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="bare"
+            size="none"
             type="button"
             onClick={() => void passkey()}
             disabled={busy}
             className="mt-3 w-full rounded-full border border-os-hairline py-3.5 font-os-mono text-[11px] tracking-[0.08em] text-os-soft transition-colors hover:border-os-bright hover:text-os-bright disabled:opacity-35"
           >
             USE PASSKEY
-          </button>
+          </Button>
         </form>
       </div>
 

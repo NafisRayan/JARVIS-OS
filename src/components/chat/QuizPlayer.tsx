@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { QuizData } from "@/lib/chat-sessions";
 import { QUIZ_SKINS, type QuizSkinName } from "@/lib/quiz-skins";
+import { Button } from "@/components/ui/button";
 
 const LETTERS = ["A", "B", "C", "D"];
 
@@ -64,12 +65,14 @@ export default function QuizPlayer({ quiz, variant = "basic" }: { quiz: QuizData
         <p className={`text-sm ${t.finishedSub}`}>
           {perfect ? "Flawless, sir." : score.right >= total / 2 ? "Solid work." : "Keep practising, sir."}
         </p>
-        <button
+        <Button
+          variant="bare"
+          size="none"
           onClick={restart}
           className={`rounded-full ${t.again}`}
         >
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
@@ -116,11 +119,13 @@ export default function QuizPlayer({ quiz, variant = "basic" }: { quiz: QuizData
             ring = t.optionPickedRing;
           }
           return (
-            <button
+            <Button
               key={i}
+              variant="bare"
+              size="none"
               onClick={() => pick(i)}
               disabled={answered}
-              className={`w-full rounded-xl border px-5 py-4 text-left ${cls} ${ring}`}
+              className={`w-full rounded-xl border px-5 py-4 text-left disabled:opacity-100 ${cls} ${ring}`}
             >
               <span className="flex gap-3">
                 <span className="font-semibold">{LETTERS[i]}.</span>
@@ -141,27 +146,31 @@ export default function QuizPlayer({ quiz, variant = "basic" }: { quiz: QuizData
               {answered && (isAnswer || isPicked) && q.explanation && (
                 <p className={`mt-2 text-sm leading-6 ${t.explanation}`}>{q.explanation}</p>
               )}
-            </button>
+            </Button>
           );
         })}
       </div>
 
       {/* controls */}
       <div className="mt-6 flex justify-between gap-3">
-        <button
+        <Button
+          variant="bare"
+          size="none"
           onClick={back}
           disabled={index === 0}
           className={`flex-1 rounded-full border disabled:opacity-40 ${t.back}`}
         >
           Back
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="bare"
+          size="none"
           onClick={next}
           disabled={!answered}
           className={`flex-1 rounded-full disabled:opacity-40 ${t.next}`}
         >
           {index + 1 >= quiz.questions.length ? "Finish" : "Next"}
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -2,6 +2,9 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 /** Landing page for a scanned pairing QR (/pair/<code>). Public: it trades the
  * single-use code for this device's own revocable session. */
@@ -52,28 +55,31 @@ function PairForm() {
         <p className="mt-3 text-[15px] text-os-grey-2">
           Code <span className="font-os-mono text-os-bright">{code}</span>. Name this device to finish pairing.
         </p>
-        <label className="mt-8 block">
+        <Label className="mt-8 block gap-0 text-[length:inherit] leading-[inherit] font-normal select-text">
           <span className="mb-2 block font-os-mono text-[11px] tracking-[0.05em] text-os-soft">DEVICE NAME</span>
-          <input
+          <Input
+            variant="bare"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Pixel 9"
             maxLength={64}
             className="w-full rounded-[10px] border border-os-hairline bg-os-field px-4 py-[13px] text-base text-os-bright outline-none focus:border-os-bright"
           />
-        </label>
+        </Label>
         {error && (
           <p role="alert" className="mt-3 text-sm text-red-400">
             {error}
           </p>
         )}
-        <button
+        <Button
+          variant="bare"
+          size="none"
           type="submit"
           disabled={busy}
           className="mt-6 w-full rounded-full bg-os-bright px-6 py-3 font-medium text-os-bg disabled:opacity-50"
         >
           {busy ? "Pairing…" : "Pair this device"}
-        </button>
+        </Button>
       </form>
     </div>
   );

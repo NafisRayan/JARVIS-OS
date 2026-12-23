@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { applyLang, useT } from "@/lib/i18n";
 import { THEME_STORAGE } from "./prefs-boot";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 function applyTheme(theme: string) {
   document.documentElement.dataset.theme = theme;
@@ -115,7 +117,8 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
     <div role="dialog" aria-modal="true" aria-label={t("lock.title")} className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 p-6 text-white backdrop-blur">
       <form onSubmit={withPass} className="w-full max-w-sm">
         <h2 className="mb-6 text-3xl font-medium uppercase tracking-tight">{t("lock.title")}</h2>
-        <input
+        <Input
+          variant="bare"
           type="password"
           autoFocus
           value={pass}
@@ -129,12 +132,12 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
           </p>
         )}
         <div className="mt-5 flex gap-3">
-          <button type="submit" className="flex-1 rounded-full bg-white px-5 py-2.5 font-medium text-black">
+          <Button variant="bare" size="none" type="submit" className="flex-1 rounded-full bg-white px-5 py-2.5 font-medium text-black">
             {t("lock.unlock")}
-          </button>
-          <button type="button" onClick={() => void withPasskey()} className="flex-1 rounded-full border border-white/30 px-5 py-2.5">
+          </Button>
+          <Button variant="bare" size="none" type="button" onClick={() => void withPasskey()} className="flex-1 rounded-full border border-white/30 px-5 py-2.5">
             {t("lock.passkey")}
-          </button>
+          </Button>
         </div>
       </form>
     </div>
