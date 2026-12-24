@@ -15,11 +15,16 @@ export function DataSettingsPill({ activeView }: { activeView?: "data" | "settin
   const linkClass = (active: boolean) =>
     cn(
       "px-4 text-[13px] leading-[38px] duration-250 ease-tools sm:px-5 sm:text-[15px] sm:leading-[44px] 2xl:px-6 2xl:text-[16px] 2xl:leading-[52px]",
-      active ? "bg-tools-bright text-tools-ink" : "text-tools-bright hover:bg-tools-bright hover:text-tools-ink",
+      // With an active view this sits on Data or Settings, not on Tools.
+      activeView
+        ? active
+          ? "bg-secondary text-foreground"
+          : "text-muted-foreground hover:text-foreground"
+        : "text-tools-bright hover:bg-tools-bright hover:text-tools-ink",
     );
 
   return (
-    <div className="flex shrink-0 items-center rounded-full bg-tools-pill p-1 backdrop-blur-[10px]">
+    <div className={cn("flex shrink-0 items-center rounded-full p-1", activeView ? "voice bg-background shadow-float" : "bg-tools-pill backdrop-blur-[10px]")}>
       {activeView && (
         <Button asChild variant="toolsNav" size="none" className={linkClass(false)}>
           <a href="#/tools">Tools</a>
@@ -84,7 +89,7 @@ export function TopChrome({ visible, soundOn, onToggleSound, onTalk }: Props) {
         variant="toolsPrimary"
         size="none"
         onClick={onTalk}
-        className="ml-auto shrink-0 px-5 py-3 text-sm font-medium tracking-[-0.01em] sm:px-6 sm:py-3.5 sm:text-[15px] lg:ml-0 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[17px]"
+        className="ml-auto shrink-0 px-5 py-3 text-[14px] font-medium tracking-[-0.01em] sm:px-6 sm:py-3.5 sm:text-[15px] lg:ml-0 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[17px] leading-[20px] sm:leading-[21.4286px] 2xl:leading-[24.2857px]"
       >
         Let&apos;s Talk
       </Button>

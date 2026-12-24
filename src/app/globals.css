@@ -1,44 +1,55 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Dark is the default theme. Light is opt-in: <html data-theme="light">, or
- * data-theme="system" with a light OS preference. */
-@custom-variant dark {
-  &:where(:root:not([data-theme="light"], [data-theme="system"]) *) {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    &:where(:root[data-theme="system"] *) {
-      @slot;
-    }
-  }
-}
-
-/* Stock shadcn/ui neutral theme. */
+/* The design is dark only: there is no light theme. See DESIGN.md. */
 :root {
   color-scheme: dark;
-  --radius: 0.625rem;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  /* Status colours shadcn does not define. */
-  --success: oklch(0.765 0.177 163.223);
-  --warning: oklch(0.828 0.189 84.429);
+
+  /* Surfaces: hierarchy is lift (canvas -> 1 -> 2), never a border or tint. */
+  --background: #090909; /* canvas */
+  --card: #141414; /* surface-1 */
+  --popover: #141414;
+  --secondary: #1c1c1c; /* surface-2 */
+  --muted: #1c1c1c;
+  --accent: #1c1c1c;
+
+  /* Text is binary: ink or ink-muted. */
+  --foreground: #ffffff;
+  --card-foreground: #ffffff;
+  --popover-foreground: #ffffff;
+  --secondary-foreground: #ffffff;
+  --accent-foreground: #ffffff;
+  --muted-foreground: #999999;
+
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --border: #262626; /* hairline */
+  --hairline-soft: #1a1a1a;
+  --input: #262626;
+
+  /* The one accent: links, focus and selection. Never a fill. */
+  --ring: #0099ff;
+  --link: #0099ff;
+
+  --success: #22c55e;
+  --warning: #ff7a3d; /* gradient-orange */
+  --destructive: #ff5577; /* gradient-coral */
+
+  --gradient-violet: #6a4cf5;
+  --gradient-magenta: #d44df0;
+  --gradient-orange: #ff7a3d;
+  --gradient-coral: #ff5577;
+
+  /* Charcoal pills and fields sit one step above whatever is behind them. */
+  --control: var(--card);
+  --control-hover: var(--secondary);
+}
+
+[data-slot="card"],
+[data-slot$="-content"]:not([data-slot="tabs-content"], [data-slot="card-content"]),
+[data-surface="raised"] {
+  --control: var(--secondary);
+  --control-hover: var(--border);
 }
 
 @theme inline {
@@ -56,20 +67,73 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-control: var(--control);
+  --color-control-hover: var(--control-hover);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
+  --color-hairline-soft: var(--hairline-soft);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-link: var(--link);
   --color-success: var(--success);
   --color-warning: var(--warning);
 
-  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-mona), var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 15px;
+  --radius-xl: 20px;
+  --radius-2xl: 30px;
+
+  /* Level 2: light top edge + drop. Level 3: focus ring. */
+  --shadow-float: inset 0 0.5px 0 rgb(255 255 255 / 0.1), 0 10px 30px rgb(0 0 0 / 0.25);
+  --shadow-focus: 0 0 0 1px rgb(0 153 255 / 0.15);
+}
+
+/* Type scale. Tracking is in em so it stays proportional when sizes clamp. */
+@theme {
+  --text-micro: 12px;
+  --text-micro--line-height: 1.2;
+  --text-micro--letter-spacing: -0.01em;
+  --text-xs: 13px; /* caption */
+  --text-xs--line-height: 1.2;
+  --text-xs--letter-spacing: -0.01em;
+  --text-button: 14px;
+  --text-button--line-height: 1;
+  --text-button--letter-spacing: -0.01em;
+  --text-button--font-weight: 500;
+  --text-row: 14px; /* body-sm */
+  --text-row--line-height: 1.4;
+  --text-row--letter-spacing: -0.01em;
+  --text-sm: 15px; /* body */
+  --text-sm--line-height: 1.3;
+  --text-sm--letter-spacing: -0.01em;
+  --text-lg: 18px; /* body-lg */
+  --text-lg--line-height: 1.3;
+  --text-lg--letter-spacing: -0.01em;
+  --text-xl: 22px; /* headline */
+  --text-xl--line-height: 1.2;
+  --text-xl--letter-spacing: -0.036em;
+  --text-xl--font-weight: 700;
+  --text-subhead: 24px;
+  --text-subhead--line-height: 1.3;
+  --text-subhead--letter-spacing: -0.01px;
+  --text-2xl: 32px; /* display-md */
+  --text-2xl--line-height: 1.13;
+  --text-2xl--letter-spacing: -0.031em;
+  --text-3xl: clamp(32px, 8vw, 62px); /* display-lg */
+  --text-3xl--line-height: 1;
+  --text-3xl--letter-spacing: -0.05em;
+  --text-4xl: clamp(44px, 11vw, 85px); /* display-xl */
+  --text-4xl--line-height: 0.95;
+  --text-4xl--letter-spacing: -0.05em;
+  --text-5xl: clamp(56px, 16vw, 110px); /* display-xxl */
+  --text-5xl--line-height: 0.85;
+  --text-5xl--letter-spacing: -0.05em;
 }
 
 /*
@@ -144,6 +208,50 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 120px;
 }
+/* The Tools page and floating nav keep the type settings they were drawn with;
+ * the body voice below must not leak into them. */
+@utility tools-type {
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: normal;
+  font-feature-settings: normal;
+}
+
+/* Shortened text hides its overflow, which also shaves g, p and y when the
+   line is as tight as button text. Give it room without moving anything. */
+@utility truncate {
+  padding-block: 0.25em;
+  margin-block: -0.25em;
+}
+
+/* Inter with its character variants: the body voice of every other surface. */
+@utility voice {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  font-feature-settings: "cv01", "cv05", "cv09", "cv11", "ss03", "ss07", "dlig";
+
+  & ::selection {
+    background: rgb(0 153 255 / 0.35);
+  }
+}
+
+/* Gradient spotlight cards: the anchor colour glows from the top right and
+ * falls to a deep shade, so white type stays readable at the left and bottom. */
+@utility spotlight-violet {
+  background: radial-gradient(120% 140% at 100% 0%, var(--gradient-violet) 0%, #4a30c4 40%, #1d1258 100%);
+}
+@utility spotlight-magenta {
+  background: radial-gradient(120% 140% at 100% 0%, var(--gradient-magenta) 0%, #8a2aa3 40%, #3a0f47 100%);
+}
+@utility spotlight-orange {
+  background: radial-gradient(120% 140% at 100% 0%, var(--gradient-orange) 0%, #a8431a 40%, #47190a 100%);
+}
+@utility spotlight-coral {
+  background: radial-gradient(120% 140% at 100% 0%, var(--gradient-coral) 0%, #a82a45 40%, #460f1c 100%);
+}
+
 html,
 body {
   height: 100%;
@@ -153,16 +261,19 @@ body {
   overscroll-behavior-y: none;
 }
 
-body {
-  font-family: var(--font-sans);
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply voice bg-background text-foreground;
+  }
+  /* The variants are Inter's: in other faces the same tags swap other glyphs. */
+  .font-display,
+  .font-mono,
+  code,
+  pre {
+    font-feature-settings: normal;
   }
   button,
   a,
@@ -173,56 +284,17 @@ body {
   }
 }
 
+/* Tight tracking breaks joined scripts (Arabic, Urdu) and crowds Indic ones.
+ * Scoped to the voice surfaces and portals; the Tools page is left alone. */
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) :is(.voice, [data-slot$="-content"]) :is(*, *::placeholder) {
+  letter-spacing: 0;
+}
+
 /* Horizontal/vertical scrollers: scrollable but chrome-less. */
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
-  }
-}
-
-/* ---- Voice orb: halo + gradient sphere, breathing when idle ---- */
-
-.orb-halo {
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  background-image: linear-gradient(135deg, #ff8ae0 0%, #ec4899 45%, #a855f7 100%);
-  filter: blur(28px);
-  opacity: 0.45;
-}
-.orb {
-  background: radial-gradient(circle at 32% 28%, #ff8ae0, #ec4899 48%, #7c3aed 95%);
-  box-shadow: 0 10px 40px -12px rgba(236, 72, 153, 0.5);
-}
-.orb-idle {
-  animation: orb-breathe 4.5s ease-in-out infinite;
-}
-.orb-live {
-  animation: orb-pulse 1.1s ease-in-out infinite;
-}
-@keyframes orb-breathe {
-  0%,
-  100% {
-    transform: scale(0.92);
-  }
-  50% {
-    transform: scale(1);
-  }
-}
-@keyframes orb-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.08);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .orb-idle,
-  .orb-live {
-    animation: none;
   }
 }
 
@@ -239,85 +311,4 @@ textarea {
 }
 ::-webkit-scrollbar-track {
   background: transparent;
-}
-
-/*
- * Light theme (Task 9.1). Opt-in via <html data-theme="light"> (or
- * data-theme="system" + a light OS preference). Dark stays the default.
- */
-:root[data-theme="light"] {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --success: oklch(0.596 0.145 163.225);
-  --warning: oklch(0.666 0.179 58.318);
-  --color-tools-focus: #a21caf;
-  --color-tools-bg: #f7f7f7;
-  --color-tools-panel: #ffffff;
-  --color-tools-field: #f2f2f2;
-  --color-tools-tag: #e6e6e6;
-  --color-tools-chrome: rgb(255 255 255 / 0.8);
-  --color-tools-chrome-hover: rgb(235 235 235 / 0.9);
-  --color-tools-pill: rgb(0 0 0 / 0.08);
-  --color-tools-hairline: rgb(0 0 0 / 0.14);
-  --color-tools-grey: #5f5f5f;
-  --color-tools-grey-2: #4f4f4f;
-  --color-tools-soft: #2a2a2a;
-  --color-tools-ink: #ffffff;
-  --color-tools-bright: #0a0a0a;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: light) {
-  :root[data-theme="system"] {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --success: oklch(0.596 0.145 163.225);
-    --warning: oklch(0.666 0.179 58.318);
-    --color-tools-focus: #a21caf;
-    --color-tools-bg: #f7f7f7;
-    --color-tools-panel: #ffffff;
-    --color-tools-field: #f2f2f2;
-    --color-tools-tag: #e6e6e6;
-    --color-tools-chrome: rgb(255 255 255 / 0.8);
-    --color-tools-chrome-hover: rgb(235 235 235 / 0.9);
-    --color-tools-pill: rgb(0 0 0 / 0.08);
-    --color-tools-hairline: rgb(0 0 0 / 0.14);
-    --color-tools-grey: #5f5f5f;
-    --color-tools-grey-2: #4f4f4f;
-    --color-tools-soft: #2a2a2a;
-    --color-tools-ink: #ffffff;
-    --color-tools-bright: #0a0a0a;
-    color-scheme: light;
-  }
 }

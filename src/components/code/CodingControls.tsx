@@ -68,7 +68,7 @@ export function CodingControls({
       </Tip>
       {hasWorkspace && runtimeMode === "sandbox" && (
         <Tip label="Stop & snapshot sandbox">
-          <Button variant="outline" aria-label="Stop & snapshot sandbox" onClick={onSnapshot}>
+          <Button variant="secondary" aria-label="Stop & snapshot sandbox" onClick={onSnapshot}>
             <Camera aria-hidden /> Snapshot
           </Button>
         </Tip>

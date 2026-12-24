@@ -29,24 +29,24 @@ export function TerminalPane({
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-y-auto p-3">
+      <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-y-auto p-[15px]">
         {logs.length === 0 ? (
           <Hint>Terminal output from Pi&apos;s bash tool and your manual commands appears here.</Hint>
         ) : (
           logs.map((entry) => (
-            <div key={entry.id} className="grid min-w-0 grid-cols-1 gap-2 rounded-md border p-3 font-mono text-xs">
+            <div key={entry.id} className="grid min-w-0 grid-cols-1 gap-2 rounded-md bg-control p-[15px] font-mono text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate font-semibold">$ {entry.command}</span>
+                <span className="truncate font-medium">$ {entry.command}</span>
                 {entry.exitCode !== undefined && (
                   <Badge variant={entry.isError ? "destructive" : "secondary"}>exit {entry.exitCode}</Badge>
                 )}
               </div>
-              <pre className="max-h-64 overflow-auto leading-relaxed break-words whitespace-pre-wrap">{entry.output}</pre>
+              <pre className="max-h-64 overflow-auto break-words whitespace-pre-wrap">{entry.output}</pre>
             </div>
           ))
         )}
       </div>
-      <form onSubmit={onRun} className="flex shrink-0 items-center gap-2 border-t p-3">
+      <form onSubmit={onRun} className="flex shrink-0 items-center gap-2 border-t border-hairline-soft p-[15px]">
         <span aria-hidden className="font-mono text-sm text-muted-foreground">
           $
         </span>
@@ -68,9 +68,9 @@ export function TerminalPane({
 
 function PaneToolbar({ title, loading, disabled, onRefresh }: { title: string; loading: boolean; disabled: boolean; onRefresh: () => void }) {
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline-soft px-3 py-2">
       <SubHeading>{title}</SubHeading>
-      <Button variant="outline" size="sm" onClick={onRefresh} disabled={disabled || loading}>
+      <Button variant="secondary" size="sm" onClick={onRefresh} disabled={disabled || loading}>
         {loading ? <Spinner /> : <RefreshCw aria-hidden />} Refresh
       </Button>
     </div>
@@ -96,7 +96,7 @@ export function FilesPane({
     <div className="flex h-full min-h-0 flex-col">
       <PaneToolbar title="Sandbox files" loading={loading} disabled={disabled} onRefresh={onRefresh} />
       <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-2 md:grid-cols-[200px_1fr] md:grid-rows-1">
-        <div className="overflow-y-auto border-b p-2 md:border-r md:border-b-0">
+        <div className="overflow-y-auto border-b border-hairline-soft p-2 md:border-r md:border-b-0">
           {files.length === 0 ? (
             <Hint className="p-2">Click Refresh to load files from the sandbox.</Hint>
           ) : (
@@ -118,11 +118,11 @@ export function FilesPane({
             </ul>
           )}
         </div>
-        <div className="min-w-0 overflow-auto p-3">
+        <div className="min-w-0 overflow-auto p-[15px]">
           {selectedFile ? (
             <div className="grid grid-cols-1 gap-2 font-mono text-xs">
               <div className="break-all text-muted-foreground">{selectedFile.path}</div>
-              <pre className="leading-relaxed break-words whitespace-pre-wrap">{selectedFile.content}</pre>
+              <pre className="break-words whitespace-pre-wrap">{selectedFile.content}</pre>
             </div>
           ) : (
             <Hint>Select a file to inspect its contents.</Hint>
@@ -167,13 +167,13 @@ export function DiffPane({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PaneToolbar title="Git changes & diff" loading={loading} disabled={disabled} onRefresh={onRefresh} />
-      <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-auto p-3">
+      <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-auto p-[15px]">
         {!data ? (
           <Hint>Click Refresh to inspect git status and modified file diffs.</Hint>
         ) : (
           <>
             {data.status && (
-              <pre className="rounded-md border p-3 font-mono text-xs break-words whitespace-pre-wrap">{data.status}</pre>
+              <pre className="rounded-md bg-control p-[15px] font-mono text-xs break-words whitespace-pre-wrap">{data.status}</pre>
             )}
             {data.diff ? <DiffLines diff={data.diff} /> : <Hint>No uncommitted diff output.</Hint>}
           </>
@@ -199,7 +199,7 @@ export function PreviewPane({
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline-soft p-[15px]">
         <Label htmlFor="preview-port">Port</Label>
         <Input
           id="preview-port"
@@ -216,7 +216,7 @@ export function PreviewPane({
         {url && (
           <>
             <Button
-              variant="outline"
+              variant="secondary"
               onClick={() => {
                 void navigator.clipboard.writeText(url);
                 setCopied(true);
@@ -226,7 +226,7 @@ export function PreviewPane({
               {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
               {copied ? "Copied" : "Copy URL"}
             </Button>
-            <Button asChild variant="outline">
+            <Button asChild variant="secondary">
               <a href={url} target="_blank" rel="noopener noreferrer">
                 Open <ExternalLink aria-hidden />
               </a>

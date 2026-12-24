@@ -51,7 +51,7 @@ export function StorageSection() {
           ))}
         </List>
       )}
-      <Button variant="outline" disabled={!orphans} onClick={() => void clean()} className="self-start">
+      <Button variant="secondary" disabled={!orphans} onClick={() => void clean()} className="self-start">
         Clean up {orphans} orphaned chunk{orphans === 1 ? "" : "s"}
       </Button>
       <Status>{status}</Status>

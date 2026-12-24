@@ -76,7 +76,7 @@ export function ToolsOverlay({ open, onClose, onPick }: Props) {
         {groups.length === 0 && <p className="py-4 text-[19px]">No tools match.</p>}
         {groups.map(([cat, catTools]) => (
           <section key={cat} aria-label={cat}>
-            <h3 className="pt-12 pb-[18px] text-2xl font-medium tracking-[-0.01em] md:pt-[78px] md:pb-[26px]">{cat}</h3>
+            <h3 className="pt-12 pb-[18px] text-[24px] leading-[32px] font-medium tracking-[-0.01em] md:pt-[78px] md:pb-[26px]">{cat}</h3>
             <ul>
               {catTools.map((t) => (
                 <li key={t.title}>
@@ -99,7 +99,7 @@ export function ToolsOverlay({ open, onClose, onPick }: Props) {
                         </Badge>
                       ))}
                     </span>
-                    <span className="self-end justify-self-end text-base whitespace-nowrap text-tools-soft md:self-auto">JARVIS</span>
+                    <span className="self-end justify-self-end text-[16px] leading-[1.5] whitespace-nowrap text-tools-soft md:self-auto">JARVIS</span>
                   </Button>
                 </li>
               ))}

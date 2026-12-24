@@ -9,11 +9,12 @@ const twMerge = extendTailwindMerge({
       color: [
         "tools-bg", "tools-panel", "tools-field", "tools-tag", "tools-chrome", "tools-chrome-hover", "tools-pill", "tools-hairline",
         "tools-grey", "tools-grey-2", "tools-soft", "tools-ink", "tools-bright",
-        "surface", "surface-hover", "muted", "link", "success", "danger", "warning",
-        "accent-deep", "accent-soft", "on-accent-soft", "on-brand", "knob", "on-knob",
+        "control", "control-hover", "hairline-soft", "link", "success", "warning",
       ],
+      shadow: ["float", "focus"],
     },
     classGroups: {
+      "font-size": [{ text: ["micro", "button", "row", "subhead"] }],
       "font-family": [{ font: ["tools-sans", "tools-mono"] }],
       ease: [{ ease: ["tools"] }],
       duration: [{ duration: ["250", "450"] }],

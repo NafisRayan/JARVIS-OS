@@ -93,7 +93,7 @@ export default function LoginPage() {
             <Button type="submit" disabled={busy || !passphrase}>
               {busy ? "Verifying…" : "Enter"}
             </Button>
-            <Button variant="outline" onClick={() => void passkey()} disabled={busy}>
+            <Button variant="secondary" onClick={() => void passkey()} disabled={busy}>
               Use passkey
             </Button>
           </div>

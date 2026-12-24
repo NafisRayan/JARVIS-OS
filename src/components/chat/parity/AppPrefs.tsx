@@ -8,22 +8,12 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { CenteredCard, CenteredPage } from "@/components/CenteredCard";
 import { Field, Notice } from "@/components/shared/kit";
 import { applyLang, useT } from "@/lib/i18n";
-import { THEME_STORAGE } from "./prefs-boot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-function applyTheme(theme: string) {
-  document.documentElement.dataset.theme = theme;
-  try {
-    localStorage.setItem(THEME_STORAGE, theme);
-  } catch {
-    /* ignore */
-  }
-}
-
 const PUBLIC = ["/login", "/pair"];
 
-/** Global client prefs: theme, UI language and the idle app lock. */
+/** Global client prefs: UI language and the idle app lock. */
 export function AppPrefs() {
   const pathname = usePathname() ?? "";
   const isPublic = PUBLIC.some((p) => pathname.startsWith(p));
@@ -34,9 +24,8 @@ export function AppPrefs() {
     if (isPublic) return;
     fetch("/api/settings")
       .then((r) => (r.ok ? r.json() : null))
-      .then((s: { theme?: string; uiLanguage?: string; idleLockMinutes?: number } | null) => {
+      .then((s: { uiLanguage?: string; idleLockMinutes?: number } | null) => {
         if (!s) return;
-        if (s.theme) applyTheme(s.theme);
         if (s.uiLanguage) {
           applyLang(s.uiLanguage);
           window.dispatchEvent(new CustomEvent("jarvis:lang", { detail: s.uiLanguage }));
@@ -44,18 +33,15 @@ export function AppPrefs() {
         setIdleMin(s.idleLockMinutes ?? 0);
       })
       .catch(() => {});
-    const onTheme = (e: Event) => applyTheme(String((e as CustomEvent).detail));
     const onLang = (e: Event) => applyLang(String((e as CustomEvent).detail));
     const onSettings = (e: Event) => {
       const d = (e as CustomEvent).detail as { idleLockMinutes?: number };
       if (typeof d?.idleLockMinutes === "number") setIdleMin(d.idleLockMinutes);
     };
-    window.addEventListener("jarvis:theme", onTheme);
     window.addEventListener("jarvis:lang", onLang);
     window.addEventListener("jarvis:settings", onSettings);
     return () => {
-      window.removeEventListener("jarvis:theme", onTheme);
-      window.removeEventListener("jarvis:lang", onLang);
+        window.removeEventListener("jarvis:lang", onLang);
       window.removeEventListener("jarvis:settings", onSettings);
     };
   }, [isPublic]);
@@ -147,7 +133,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
                 {err && <Notice>{err}</Notice>}
                 <div className="grid gap-2">
                   <Button type="submit">{t("lock.unlock")}</Button>
-                  <Button variant="outline" onClick={() => void withPasskey()}>
+                  <Button variant="secondary" onClick={() => void withPasskey()}>
                     {t("lock.passkey")}
                   </Button>
                 </div>

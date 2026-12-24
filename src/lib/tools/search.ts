@@ -7,26 +7,15 @@ export type SearchResult = {
 };
 
 const FETCH_TIMEOUT_MS = 10_000;
-// r.jina.ai renders the page with a headless browser before responding —
-// count on several seconds even when DDG is quick.
-const JINA_TIMEOUT_MS = 25_000;
-// Total wall-clock budget for the whole source×variant chain (all keyless
-// searches run inside /api/chat's 60s maxDuration, alongside the model call's
-// other work). Once spent, remaining sources are skipped instead of stacking
-// 25s render timeouts into a multi-minute turn.
-const CHAIN_BUDGET_MS = 40_000;
-// Jittered backoff after rate-limit/429/5xx-class failures (the scraping
-// client's "anomaly" blocks count too), capped so a fully rate-limited call
-// adds at most ~3s of waiting before the error surfaces.
-const BACKOFF_MIN_MS = 500;
-const BACKOFF_MAX_MS = 1_500;
-const BACKOFF_BUDGET_MS = 3_000;
+// An engine that blocks us is left alone for a while: repeated tries only
+// extend the block.
+const BLOCK_COOLDOWN_MS = 10 * 60 * 1_000;
+const blockedUntil = new Map<string, number>();
 
 // Results are cached per normalized query for 10 minutes, evicted in
-// insertion order past 100 entries. Only non-empty result sets are cached:
-// an anomaly block can parse as empty, and pinning that as "no hits" for 10
-// minutes would be worse than re-asking. fetchPageText is deliberately never
-// cached — page content must stay fresh.
+// insertion order past 100 entries. Only relevant, non-empty result sets are
+// cached. fetchPageText is deliberately never cached: page content must stay
+// fresh.
 const SEARCH_CACHE_TTL_MS = 10 * 60 * 1_000;
 const SEARCH_CACHE_MAX_ENTRIES = 100;
 
@@ -56,50 +45,10 @@ function cacheSet(key: string, results: SearchResult[]): void {
   searchCache.set(key, { results, expiresAt: Date.now() + SEARCH_CACHE_TTL_MS });
 }
 
-/** Test seam: reset the module-level search cache between tests. */
+/** Test seam: reset the module-level search state between tests. */
 export function __clearSearchCache(): void {
   searchCache.clear();
-}
-
-function delay(ms: number): Promise<void> {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  setTimeout(resolve, ms);
-  return promise;
-}
-
-/** Rejects unless `p` settles within `ms` — a race bound independent of the
- * fetch signal, so a hung response body can't outlive the budget. */
-async function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
-  const { promise: timedOut, reject } = Promise.withResolvers<never>();
-  const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
-  // The race loser must never go unhandled: a scraper that rejects AFTER the
-  // timer won would crash the process (Node treats unhandled rejections as
-  // fatal). The timer's own rejection is disarmed by clearTimeout below.
-  p.catch(() => {});
-  try {
-    return await Promise.race([p, timedOut]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/** Non-OK fallback responses, carrying the status for backoff classification. */
-class EndpointStatusError extends Error {
-  constructor(
-    endpoint: string,
-    readonly status: number,
-  ) {
-    super(`${endpoint} endpoint returned ${status}`);
-    this.name = "EndpointStatusError";
-  }
-}
-
-/** 429/5xx-class endpoint failures — and any scraper error, which is an
- * "anomaly" block by definition — are worth backing off before the next
- * attempt; other failures (e.g. a 403) move on immediately. */
-function isRateLimitFailure(err: unknown): boolean {
-  if (err instanceof EndpointStatusError) return err.status === 429 || err.status >= 500;
-  return true;
+  blockedUntil.clear();
 }
 
 type KeyedProvider = { provider: "brave" | "tavily"; apiKey: string };
@@ -145,7 +94,7 @@ async function keyedSearch(trimmed: string, limit: number, keyed: KeyedProvider)
         : await tavilySearch(trimmed, keyed.apiKey, limit);
     return results.length ? results : null;
   } catch (err) {
-    console.warn(`[search] ${keyed.provider} failed, falling back to DuckDuckGo:`, err instanceof Error ? err.message : err);
+    console.warn(`[search] ${keyed.provider} failed, falling back to the free engines:`, err instanceof Error ? err.message : err);
     return null;
   }
 }
@@ -166,96 +115,154 @@ export async function webSearch(query: string, limit = 8, keyed?: KeyedProvider 
     }
   }
 
-  let lastError: unknown;
-  let backoffSpentMs = 0;
-  const backoffAfterFailure = async (err: unknown): Promise<void> => {
-    if (!isRateLimitFailure(err)) return;
-    const remaining = BACKOFF_BUDGET_MS - backoffSpentMs;
-    if (remaining <= 0) return;
-    const wait = Math.min(
-      BACKOFF_MIN_MS + Math.floor(Math.random() * (BACKOFF_MAX_MS - BACKOFF_MIN_MS + 1)),
-      remaining,
-    );
-    backoffSpentMs += wait;
-    await delay(wait);
-  };
-
-  // Search engines index keywords, but the model often phrases queries as
-  // questions — Bing's RSS feed returns zero items for "who is X" while the
-  // bare keywords return full results. Query the stripped keywords first and
-  // keep the raw phrasing as a fallback variant.
-  const variants = [...new Set([normalizeQuery(trimmed) || trimmed, trimmed])];
-
-  // URL-based search chain — platform agnostic. Search engines hard-wall
-  // direct server-side fetches (DDG answers every endpoint with an HTTP 202
-  // anomaly challenge), so each source's results page is loaded through
-  // r.jina.ai's keyless reader, which renders it with a headless browser.
-  // Any engine's HTML results URL works; the parser only needs prominent
-  // markdown links. Sources run per query variant (keywords first, raw
-  // phrasing second).
-  let sawEmptyPage = false;
-  const chainDeadline = Date.now() + CHAIN_BUDGET_MS;
-  variantLoop: for (const variant of variants) {
-    const encoded = encodeURIComponent(variant).replace(/%20/g, "+");
-    // Bing RSS runs ahead of the renderer chain: keyless, served by a second
-    // independent provider, and immune to the anti-bot challenges that each
-    // engine serves to r.jina.ai's browser. When it answers, the whole
-    // renderer hop (and its ~20 RPM anonymous ceiling) is skipped.
+  // Engines index keywords, but the model often phrases queries as questions.
+  const keywords = normalizeQuery(trimmed);
+  const failures: string[] = [];
+  for (const engine of ENGINES) {
+    if ((blockedUntil.get(engine.name) ?? 0) > Date.now()) {
+      failures.push(`${engine.name} blocked us recently`);
+      continue;
+    }
     try {
-      const results = await bingRssSearch(variant, limit);
+      const found = await engine.search(keywords);
+      const results = dedupe(engine.filter ? found.filter((r) => isRelevant(r, keywords)) : found).slice(0, limit);
       if (results.length) {
         cacheSet(cacheKey, results);
         return results;
       }
+      // Hits that have nothing to do with the query are a soft block, not
+      // proof that the web has no answer.
+      if (found.length) failures.push(`${engine.name} returned unrelated results`);
     } catch (err) {
-      lastError = err;
-      await backoffAfterFailure(err);
-    }
-    for (const source of HTML_SEARCH_SOURCES) {
-      if (Date.now() >= chainDeadline) {
-        lastError = new Error(`search chain budget (${CHAIN_BUDGET_MS}ms) exhausted`);
-        break variantLoop;
-      }
-      try {
-        const results = await scrapeHtmlResults(source(encoded), limit, chainDeadline);
-        if (results.length) {
-          cacheSet(cacheKey, results);
-          return results;
-        }
-        sawEmptyPage = true;
-      } catch (err) {
-        lastError = err;
-        await backoffAfterFailure(err);
-      }
+      if (err instanceof EngineBlockedError) blockedUntil.set(engine.name, Date.now() + BLOCK_COOLDOWN_MS);
+      failures.push(err instanceof Error ? err.message : `${engine.name} failed`);
     }
   }
 
-  // Budget exhaustion must surface as a provider failure, not as silent "no
-  // results": an early empty-200 (exactly what a DDG challenge page gives)
-  // would otherwise mask every source that never got its turn.
-  if (Date.now() >= chainDeadline) {
-    throw new Error(
-      `Web search is temporarily unavailable (the chain budget ran out): ${
-        lastError instanceof Error ? lastError.message : "no provider responded in time"
-      }`,
-    );
-  }
-
-  if (sawEmptyPage) return [];
-
+  // Only a clean "nothing found" from every engine means there are no results.
+  if (!failures.length) return [];
   throw new Error(
-    `Web search is temporarily unavailable (the search engine is rate limiting us): ${
-      lastError instanceof Error ? lastError.message : "unknown error"
-    }`,
+    `Web search is unavailable right now (${failures.join("; ")}). This does not mean that nothing exists: tell the user the search was blocked, and that a Brave or Tavily API key in Settings makes it reliable.`,
   );
 }
 
-const DDG_HEADERS = {
+const HEADERS = {
   "User-Agent":
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
   Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
   "Accept-Language": "en-US,en;q=0.9",
 };
+
+/** The engine refuses automated queries for now; asking again makes it worse. */
+class EngineBlockedError extends Error {}
+
+const BLOCK_STATUS = new Set([202, 403, 429, 503]);
+const CHALLENGE_RE = /complete the following challenge|anomaly-modal|captcha|automated quer/i;
+
+type Engine = {
+  name: string;
+  /** Drop hits that do not match the query. */
+  filter: boolean;
+  search: (query: string) => Promise<SearchResult[]>;
+};
+
+async function fetchEngine(name: string, url: string, headers: Record<string, string>): Promise<string> {
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  if (BLOCK_STATUS.has(res.status)) throw new EngineBlockedError(`${name} blocked the search (${res.status})`);
+  if (!res.ok) throw new Error(`${name} answered ${res.status}`);
+  return res.text();
+}
+
+/** An engine whose HTML results page is fetched and parsed. */
+function pageEngine(name: string, filter: boolean, url: string, parse: (html: string) => SearchResult[]): Engine {
+  return {
+    name,
+    filter,
+    search: async (query) => {
+      const html = await fetchEngine(name, url + encodeURIComponent(query).replace(/%20/g, "+"), HEADERS);
+      const results = parse(html);
+      if (!results.length && CHALLENGE_RE.test(html)) throw new EngineBlockedError(`${name} asked for a bot check`);
+      return results;
+    },
+  };
+}
+
+/** Tried in order until one gives results. DuckDuckGo first; Marginalia is a
+ * small independent index with an API that is open to programs. */
+const ENGINES: Engine[] = [
+  pageEngine("DuckDuckGo", false, "https://html.duckduckgo.com/html/?q=", parseDuckDuckGo),
+  pageEngine("Bing", true, "https://www.bing.com/search?q=", parseBing),
+  {
+    name: "Marginalia",
+    filter: true,
+    search: async (query) => {
+      const url = `https://api2.marginalia-search.com/search?count=20&query=${encodeURIComponent(query)}`;
+      const data = JSON.parse(await fetchEngine("Marginalia", url, { "API-Key": "public" })) as {
+        results?: Array<{ title?: string; url?: string; description?: string }>;
+      };
+      return (data.results ?? []).flatMap((r) => toResult(r.title ?? "", r.url ?? "", r.description ?? ""));
+    },
+  },
+];
+
+/** One result, or none when the link is not a web page or points back at the engine (ads, tracking). */
+function toResult(title: string, url: string, description: string): SearchResult[] {
+  const clean = stripTags(title);
+  if (!clean || !/^https?:\/\//i.test(url) || !URL.canParse(url)) return [];
+  if (/(?:^|\.)(?:duckduckgo|bing)\.com$/i.test(new URL(url).hostname)) return [];
+  return [{ title: clean, url, description: stripTags(description) }];
+}
+
+/** `result__a` links go through a redirect that carries the target in `uddg`. */
+function parseDuckDuckGo(html: string): SearchResult[] {
+  return html.split(/(?=<a[^>]*class="result__a")/).slice(1).flatMap((block) => {
+    const link = /^<a([^>]*)>([\s\S]*?)<\/a>/.exec(block);
+    const href = attribute(link?.[1] ?? "", "href").replace(/^\/\//, "https://");
+    if (!link || !URL.canParse(href)) return [];
+    const snippet = /class="result__snippet"[^>]*>([\s\S]*?)<\/a>/.exec(block)?.[1] ?? "";
+    return toResult(link[2], new URL(href).searchParams.get("uddg") ?? href, snippet);
+  });
+}
+
+/** `b_algo` items link through a redirect whose `u` is "a1" + the base64url target. */
+function parseBing(html: string): SearchResult[] {
+  return html.split('<li class="b_algo"').slice(1).flatMap((block) => {
+    const link = /<h2[^>]*>\s*<a([^>]*)>([\s\S]*?)<\/a>/.exec(block);
+    const href = attribute(link?.[1] ?? "", "href");
+    if (!link || !URL.canParse(href)) return [];
+    const target = new URL(href).searchParams.get("u");
+    const url = target?.startsWith("a1") ? Buffer.from(target.slice(2), "base64url").toString("utf8") : href;
+    return toResult(link[2], url, /<p[^>]*>([\s\S]*?)<\/p>/.exec(block)?.[1] ?? "");
+  });
+}
+
+function attribute(tag: string, name: string): string {
+  return (new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? "").replace(/&amp;/g, "&");
+}
+
+function dedupe(results: SearchResult[]): SearchResult[] {
+  const seen = new Set<string>();
+  return results.filter((r) => !seen.has(r.url) && seen.add(r.url));
+}
+
+const STOP_WORDS = new Set("a an the of in on at to for from by with and or is are was were be do does did how what who when where why which".split(" "));
+const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+/** Engines answer scripts they distrust with unrelated pages. A real hit
+ * mentions at least half of the query's words. */
+function isRelevant(result: SearchResult, query: string): boolean {
+  // These scripts have no spaces between words, so there is nothing to count.
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(query)) return true;
+  const all = [...new Set(wordsOf(query))];
+  const meaningful = all.filter((w) => !STOP_WORDS.has(w));
+  const wanted = meaningful.length ? meaningful : all;
+  if (!wanted.length) return true;
+  const text = `${result.title} ${result.description} ${result.url}`.toLowerCase();
+  const words = new Set(wordsOf(text));
+  // Long words also match inside others ("rayan" in "nafisrayan"); short ones would match by accident.
+  const hits = wanted.filter((w) => words.has(w) || (w.length > 3 && text.includes(w))).length;
+  return hits >= Math.ceil(wanted.length / 2);
+}
 
 /** Strips question scaffolding the model wraps around search subjects —
  * "who is Nafis Rayan?" → "Nafis Rayan", "can you look up X" → "X". Only
@@ -275,148 +282,6 @@ function normalizeQuery(query: string): string {
   return result || query.trim();
 }
 
-/** Platform-agnostic HTML search sources. Any engine whose results page lists
- * hits as prominent links works through the renderer; add a template here to
- * wire in another engine. DDG html runs first (the app's default engine). */
-const HTML_SEARCH_SOURCES: Array<(encodedQuery: string) => string> = [
-  (q) => `https://html.duckduckgo.com/html/?q=${q}`,
-  (q) => `https://lite.duckduckgo.com/lite/?q=${q}`,
-  (q) => `https://www.mojeek.com/search?q=${q}`,
-  (q) => `https://search.brave.com/search?q=${q}`,
-];
-
-const ENGINE_HOST_RE =
-  /^(?:(?:www|html|lite|search)\.)?(?:duckduckgo|google|bing|brave|mojeek|ecosia|startpage|yandex)\.[a-z.]{2,}$/i;
-
-/** Bing's RSS mirror of web search: stable XML, no bot wall, no API key. */
-async function bingRssSearch(query: string, limit: number): Promise<SearchResult[]> {
-  const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}&format=rss&mkt=en-US`;
-  const res = await fetch(url, {
-    headers: { ...DDG_HEADERS, Accept: "application/rss+xml, application/xml, text/xml;q=0.9,*/*;q=0.8" },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new EndpointStatusError("bing-rss", res.status);
-  const xml = await res.text();
-  const results: SearchResult[] = [];
-  const itemRe = /<item>([\s\S]*?)<\/item>/g;
-  let m: RegExpExecArray | null;
-  while ((m = itemRe.exec(xml)) && results.length < limit) {
-    const title = stripTags(xmlTag(m[1], "title"));
-    const link = xmlTag(m[1], "link").trim();
-    if (!link.startsWith("http") || !title) continue;
-    // Phrased queries leak search-portal homepages into the feed ("Google —
-    // search the world's information"). They are not web results; dropping
-    // them keeps an all-noise feed reading as empty so the fallbacks run.
-    try {
-      const parsed = new URL(link);
-      if (
-        /^(?:(?:www|m)\.)?(?:google|bing|duckduckgo|ecosia|yandex)\.[a-z.]{2,}$/i.test(parsed.host) &&
-        (parsed.pathname === "/" || parsed.pathname === "")
-      ) {
-        continue;
-      }
-    } catch {
-      continue;
-    }
-    results.push({ title, url: link, description: stripTags(xmlTag(m[1], "description")) });
-  }
-  return results;
-}
-
-/** Minimal RSS/XML child extraction, CDATA-tolerant. */
-function xmlTag(block: string, tag: string): string {
-  const m = new RegExp(`<${tag}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/${tag}>`).exec(block);
-  return (m?.[1] ?? "").trim();
-}
-
-/** A rendered page with these markers is an anti-bot challenge, not an empty
- * results page — DDG now serves its "select all squares containing a duck"
- * wall to r.jina.ai's browser too, with HTTP 200. Parsing it as zero results
- * would mask the failure as a silent "no hits"; throwing sends the chain to
- * the next source. Two corroborating markers keep a page that merely *talks
- * about* challenges (e.g. anomaly-detection results) parsing normally. */
-const CHALLENGE_PAGE_RE =
-  /(?:challenge|captcha|anomaly)[\s\S]{0,400}(?:verify|human|complete the following|not a bot|select all)/i;
-
-/** Scrapes one search-results HTML page through the rendering proxy. The
- * whole request+read is raced against a timer: the request signal aborts the
- * connection, but a hung response body would otherwise evade it. The race
- * bound is the smaller of the render timeout and the chain's remaining
- * budget, so a source started just before the deadline can't run past it. */
-async function scrapeHtmlResults(sourceUrl: string, limit: number, deadlineMs: number): Promise<SearchResult[]> {
-  const remaining = deadlineMs - Date.now();
-  const bound = Math.min(JINA_TIMEOUT_MS, Math.max(remaining, 1));
-  const text = await withTimeout(
-    (async () => {
-      const res = await fetch(`https://r.jina.ai/${sourceUrl}`, {
-        headers: DDG_HEADERS,
-        signal: AbortSignal.timeout(bound),
-      });
-      if (!res.ok) throw new EndpointStatusError("html-scrape", res.status);
-      return res.text();
-    })(),
-    bound,
-    "html-scrape",
-  );
-  const results = parseMarkdownResults(text, limit);
-  if (!results.length && CHALLENGE_PAGE_RE.test(text)) {
-    throw new Error(`search results page was an anti-bot challenge: ${sourceUrl}`);
-  }
-  return results;
-}
-
-/** Parses a rendered search results page (markdown from the reader). Each
- * result is a `## [title](url)` heading — direct links on most engines,
- * uddg-wrapped targets on DDG — followed by a snippet link. A rendered
- * challenge page has no such headings, so it parses as zero results and the
- * next source runs. */
-export function parseMarkdownResults(md: string, limit: number): SearchResult[] {
-  const results: SearchResult[] = [];
-  const seen = new Set<string>();
-  const headingRe = /^##\s+\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)\s*$/gm;
-  let m: RegExpExecArray | null;
-  while ((m = headingRe.exec(md)) && results.length < limit) {
-    const title = stripTags(m[1]);
-    let url = m[2];
-    const uddg = /[?&]uddg=([^)&]+)/.exec(url);
-    if (uddg) {
-      try {
-        url = decodeURIComponent(uddg[1]);
-      } catch {
-        continue;
-      }
-    }
-    try {
-      const parsed = new URL(url);
-      // Portal homepages and nav chrome are not web results; dropping them
-      // keeps an all-noise page reading as empty so the next source runs.
-      if (!/^https?:$/.test(parsed.protocol)) continue;
-      if (ENGINE_HOST_RE.test(parsed.host) && parsed.pathname === "/") continue;
-    } catch {
-      continue;
-    }
-    if (!title || seen.has(url)) continue;
-    seen.add(url);
-    // Snippet: within this heading's block, the link whose text reads like
-    // prose (favicon wrappers and visible-URL lines are short and spaceless).
-    const headingEnd = m.index + m[0].length;
-    const nextHeading = md.slice(headingEnd).search(/^##\s+\[/m);
-    const block = md.slice(headingEnd, nextHeading === -1 ? undefined : headingEnd + nextHeading);
-    const snippetRe = /\[([^\]]+)\]\(https?:\/\/[^)]+\)/g;
-    let best = "";
-    let s: RegExpExecArray | null;
-    while ((s = snippetRe.exec(block))) {
-      const text = s[1];
-      if (text.includes(" ") && text.length > best.length) best = text;
-    }
-    results.push({
-      title,
-      url,
-      description: stripTags(best.replace(/\*\*/g, "")),
-    });
-  }
-  return results;
-}
 export function stripTags(html: string): string {
   return html
     .replace(/<[^>]*>/g, " ")
@@ -426,6 +291,8 @@ export function stripTags(html: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&nbsp;/g, " ")
+    .replace(/&#(\d{1,6});/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([\da-f]{1,5});/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
     .replace(/\s+/g, " ")
     .trim();
 }

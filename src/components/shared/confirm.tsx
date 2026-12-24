@@ -82,7 +82,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               />
             )}
             <AlertDialogFooter>
-              <Button variant="outline" onClick={() => close(null)}>
+              <Button variant="secondary" onClick={() => close(null)}>
                 Cancel
               </Button>
               <Button ref={confirmRef} variant={opts.danger ? "destructive" : "default"} onClick={submit}>

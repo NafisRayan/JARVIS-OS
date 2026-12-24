@@ -36,7 +36,7 @@ export function ChatSidebar({ desktopOpen, drawerOpen, onCloseDesktop, onCloseDr
           <SheetHeader>
             <SheetTitle>Chat history</SheetTitle>
           </SheetHeader>
-          <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4">
+          <div className="flex min-h-0 flex-1 flex-col gap-[15px] px-5 pb-5">
             <SidebarBody
               {...list}
               onNew={() => {
@@ -58,7 +58,7 @@ export function ChatSidebar({ desktopOpen, drawerOpen, onCloseDesktop, onCloseDr
         className={cn(
           // The aside itself never scrolls: header and the log-out footer stay
           // pinned; only the session list scrolls.
-          "hidden w-[324px] shrink-0 flex-col gap-4 overflow-hidden border-r px-3.5 pt-6 pb-[calc(76px+env(safe-area-inset-bottom))] transition-[margin,opacity] duration-300 lg:flex",
+          "hidden w-[324px] shrink-0 flex-col gap-4 overflow-hidden border-r border-hairline-soft px-[15px] pt-6 pb-[calc(76px+env(safe-area-inset-bottom))] transition-[margin,opacity] duration-300 lg:flex",
           // Collapses by negative margin so the chat column widens smoothly.
           !desktopOpen && "-ml-[324px] opacity-0",
         )}
@@ -81,7 +81,7 @@ function SidebarBody({ sessions, activeSessionId, onNew, onOpen, onDeleted, coll
   return (
     <>
       <div className="flex items-center gap-2">
-        <Button variant="outline" className="flex-1" onClick={onNew}>
+        <Button variant="secondary" className="flex-1" onClick={onNew}>
           <Plus aria-hidden /> New session
         </Button>
         {collapse}
@@ -116,7 +116,7 @@ function SidebarBody({ sessions, activeSessionId, onNew, onOpen, onDeleted, coll
         </ul>
       </div>
 
-      <div className="shrink-0 border-t pt-2 lg:mb-2">
+      <div className="shrink-0 border-t border-hairline-soft pt-2 lg:mb-2">
         <Button
           variant="ghost"
           className="w-full justify-start"

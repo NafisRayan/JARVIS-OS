@@ -28,7 +28,7 @@ export function UsageSection({ usage }: { usage: ReturnType<typeof useUsage> }) 
             {stats.map((s) => (
               <div key={s.label}>
                 <dt className="text-sm text-muted-foreground">{s.label}</dt>
-                <dd className="text-2xl font-semibold tracking-tight break-all tabular-nums">{fmt(s.value)}</dd>
+                <dd className="font-display text-2xl font-medium break-all tabular-nums">{fmt(s.value)}</dd>
               </div>
             ))}
           </dl>

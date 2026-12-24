@@ -2,7 +2,7 @@
 
 import { CenteredCard, CenteredPage } from "@/components/CenteredCard";
 import { Button } from "@/components/ui/button";
-import { jakarta, plexMono } from "./fonts";
+import { inter, mona, plexMono } from "./fonts";
 // This file replaces the root layout, so it brings its own styles and fonts
 // and may only use primitives that need no provider (no tooltips or confirm).
 import "./globals.css";
@@ -15,7 +15,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${plexMono.variable} antialiased`}>
+    <html lang="en" className={`${inter.variable} ${mona.variable} ${plexMono.variable} antialiased`}>
       <body>
         <CenteredPage>
           <CenteredCard title="Application error" description={error.message || "A critical error occurred. Reload or try again."}>

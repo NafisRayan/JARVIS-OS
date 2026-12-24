@@ -200,7 +200,7 @@ export function ApprovalCards({
             {pending && !expired && (
               <div className="flex gap-2">
                 <Button onClick={() => respond({ id: p.approval!.id, approved: true })}>{t("approval.approve")}</Button>
-                <Button variant="outline" onClick={() => respond({ id: p.approval!.id, approved: false, reason: "User declined" })}>
+                <Button variant="secondary" onClick={() => respond({ id: p.approval!.id, approved: false, reason: "User declined" })}>
                   {t("approval.deny")}
                 </Button>
               </div>
@@ -442,7 +442,7 @@ export function GenerationParamsButton() {
             {slider("Temperature", "temperature", 0, 2, 0.05, 0.7)}
             {slider("Top-p", "topP", 0, 1, 0.05, 1)}
             {slider("Max output tokens", "maxOutputTokens", 64, 8192, 64, 2048)}
-            <Button variant="outline" size="sm" onClick={() => void save({})}>
+            <Button variant="secondary" size="sm" onClick={() => void save({})}>
               Reset to defaults
             </Button>
           </div>
@@ -583,7 +583,7 @@ export function AdviceCard({ error, onDismiss }: { error: string; onDismiss?: ()
         <p>{advice.body}</p>
         <div className="flex flex-wrap gap-2 pt-1">
           {advice.action?.switchToProviderId && (
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => void act()}>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void act()}>
               {advice.action.label}
             </Button>
           )}
@@ -608,7 +608,12 @@ export function errorText(error: string): string {
   }
 }
 
+// The tip arrives after the transcript has scrolled, so it brings itself into view.
+const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
+
+/** Shown from send until the reply has something to read; a tip joins after 2s. */
 export function LoadingTip({ waiting }: { waiting: boolean }) {
+  const t = useT();
   const [tip, setTip] = useState<string | null>(null);
   useEffect(() => {
     if (!waiting) {
@@ -616,11 +621,16 @@ export function LoadingTip({ waiting }: { waiting: boolean }) {
       setTip(null);
       return;
     }
-    const t = window.setTimeout(() => setTip(TIPS[Math.floor(Math.random() * TIPS.length)]), 2000);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setTip(TIPS[Math.floor(Math.random() * TIPS.length)]), 2000);
+    return () => window.clearTimeout(timer);
   }, [waiting]);
-  if (!tip) return null;
-  return <p className="animate-pulse text-sm text-muted-foreground">{tip}</p>;
+  if (!waiting) return null;
+  return (
+    <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+      <p role="status" className="animate-pulse">{t("thinking.live")}</p>
+      {tip && <p ref={reveal}>{tip}</p>}
+    </div>
+  );
 }
 
 /* ---------------- 2.4 Queue ---------------- */

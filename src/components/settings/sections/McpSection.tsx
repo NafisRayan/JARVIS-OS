@@ -105,7 +105,7 @@ export function McpSection() {
                 checked={m.enabled}
                 onCheckedChange={(enabled) => void act("Update failed", () => api("/api/mcp", { method: "PATCH", json: { id: m.id, enabled } }))}
               />
-              <Button variant="outline" size="sm" onClick={() => void connect(m)}>
+              <Button variant="secondary" size="sm" onClick={() => void connect(m)}>
                 {m.oauthConnected ? "Re-auth" : "OAuth"}
               </Button>
               <IconButton

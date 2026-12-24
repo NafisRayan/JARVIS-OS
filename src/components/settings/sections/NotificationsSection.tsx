@@ -89,7 +89,7 @@ export function NotificationsSection({ publicKey }: { publicKey: string | null }
         <Button onClick={() => void enable()} disabled={busy}>
           Enable on this device
         </Button>
-        <Button variant="outline" onClick={() => void test()} disabled={busy}>
+        <Button variant="secondary" onClick={() => void test()} disabled={busy}>
           Send test
         </Button>
       </div>

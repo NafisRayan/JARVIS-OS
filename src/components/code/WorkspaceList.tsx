@@ -39,7 +39,7 @@ function CreateForm({
   onCancel: () => void;
 }) {
   return (
-    <form onSubmit={onSubmit} className="grid gap-4 border-b p-3">
+    <form onSubmit={onSubmit} className="grid gap-4 border-b border-hairline-soft p-[15px]">
       <Field label="Name">
         {(id) => (
           <Input
@@ -84,7 +84,7 @@ function CreateForm({
         <Button type="submit" className="flex-1">
           Create
         </Button>
-        <Button variant="outline" onClick={onCancel}>
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
       </div>
@@ -120,8 +120,8 @@ export function WorkspaceList({
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="border-b p-3">
-        <Button variant="outline" className="w-full" aria-expanded={creating} onClick={() => setCreating((v) => !v)}>
+      <div className="border-b border-hairline-soft p-[15px]">
+        <Button variant="secondary" className="w-full" aria-expanded={creating} onClick={() => setCreating((v) => !v)}>
           <Plus aria-hidden /> New workspace
         </Button>
       </div>
@@ -145,10 +145,10 @@ export function WorkspaceList({
                   variant={ws.id === selectedId ? "secondary" : "ghost"}
                   aria-current={ws.id === selectedId ? "true" : undefined}
                   onClick={() => onSelect(ws.id)}
-                  className="h-auto min-w-0 flex-1 shrink justify-start text-left"
+                  className="h-auto min-h-11 min-w-0 flex-1 shrink justify-start rounded-xl py-2.5 text-left"
                 >
                   <span className="grid min-w-0 flex-1 gap-0.5">
-                    <span className="truncate">{ws.name}</span>
+                    <span className="truncate text-row">{ws.name}</span>
                     <span className="truncate text-xs font-normal text-muted-foreground">
                       {STATUS_LABEL[ws.status]} · {ws.runtime} · :{ws.previewPort}
                     </span>
@@ -164,7 +164,7 @@ export function WorkspaceList({
       </div>
 
       {status && (
-        <div className="grid gap-1 border-t p-3 text-sm text-muted-foreground">
+        <div className="grid gap-1 border-t border-hairline-soft p-[15px] text-sm text-muted-foreground">
           <div className="flex items-center justify-between gap-2">
             <span>Pi Sandbox</span>
             <Badge variant={status.sandboxConfigured ? "secondary" : "outline"}>

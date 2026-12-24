@@ -155,7 +155,7 @@ export function AutomationsSection({ active }: { active: boolean }) {
                 </div>
               )}
               <div className="flex items-center justify-between gap-2">
-                <Button variant="outline" disabled={busy} onClick={() => void runNow(r.id)} aria-label={`Run automation now: ${r.name}`}>
+                <Button variant="secondary" disabled={busy} onClick={() => void runNow(r.id)} aria-label={`Run automation now: ${r.name}`}>
                   <Play aria-hidden /> {runningId === r.id ? "Running…" : "Run now"}
                 </Button>
                 <DeleteButton

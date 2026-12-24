@@ -16,9 +16,11 @@ type Props = {
 
 /** Floating Tools / Chat / Data / Settings capsule. It glides between three spots:
  * bottom-center (default, and always on phones), bottom-left inside the chat
- * sidebar footer (lg+), and top-right on Data and Settings (md+). */
+ * sidebar footer (lg+), and top-right on Data and Settings (md+). On Tools it
+ * keeps that page's own chrome; elsewhere selection is a surface lift. */
 export function PillNav({ view, hidden, dockedLeft }: Props) {
   const { containerRef, indicatorRef } = useSlidingIndicator<HTMLElement, HTMLSpanElement>(view);
+  const onTools = view === "tools";
   const compactLg = view === "chat" && dockedLeft;
   // Code has its own full-height shell, so the nav docks inside its top-right header.
   const compactMd = view === "code" || view === "browser";
@@ -46,7 +48,8 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
         // viewport (clamp), so the capsule fits every width from 320px phones
         // to ultra-wide without stepped jumps. whitespace-nowrap keeps the
         // single-row pill shape; max-w guards pathological locales.
-        "fixed z-50 flex max-w-[calc(100vw-16px)] items-center whitespace-nowrap rounded-full bg-tools-pill backdrop-blur-[10px]",
+        "fixed z-50 flex max-w-[calc(100vw-16px)] items-center whitespace-nowrap rounded-full",
+        onTools ? "bg-tools-pill backdrop-blur-[10px]" : "voice bg-background shadow-float",
         compact ? "p-1" : "p-[clamp(3px,0.5vw,6px)]",
         "transition-[left,bottom,translate,opacity] duration-500 ease-tools",
         "bottom-[calc(16px+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 sm:bottom-[calc(38px+env(safe-area-inset-bottom))]",
@@ -58,7 +61,10 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
       <span
         ref={indicatorRef}
         aria-hidden
-        className="absolute top-1 bottom-1 z-0 rounded-full bg-tools-bright transition-[left,width] duration-400 ease-tools"
+        className={cn(
+          "absolute top-1 bottom-1 z-0 rounded-full transition-[left,width] duration-400 ease-tools",
+          onTools ? "bg-tools-bright" : "bg-secondary",
+        )}
       />
       {NAV_VIEWS.map((v) => {
         const active = v.id === view;
@@ -72,7 +78,7 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
               compact
                 ? "relative z-10 px-[14px] text-[12px] leading-[34px] duration-300 ease-[ease]"
                 : "relative z-10 px-[clamp(10px,2vw,26px)] text-[clamp(12px,1.4vw,16px)] leading-[clamp(34px,3.6vw,52px)] duration-300 ease-[ease]",
-              active ? "text-tools-ink" : "text-tools-bright",
+              onTools ? (active ? "text-tools-ink" : "text-tools-bright") : active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <a href={`#/${v.id}`} data-active={active} aria-current={active ? "page" : undefined}>

@@ -1,9 +1,20 @@
-import { IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { IBM_Plex_Mono, Mona_Sans } from "next/font/google";
+import localFont from "next/font/local";
 
-/** UI text. Exposed as --font-jakarta (see globals.css @theme). */
-export const jakarta = Plus_Jakarta_Sans({
+/** Body text. Self-hosted because Google's build of Inter drops the character
+ * variants (cv01, cv05, cv09, cv11, ss03, ss07) the design depends on. */
+export const inter = localFont({
+  src: "./_fonts/InterVariable.woff2",
+  weight: "100 900",
+  variable: "--font-inter",
+  display: "swap",
+});
+
+/** Display text: the open substitute for GT Walsheim Medium. */
+export const mona = Mona_Sans({
   subsets: ["latin"],
-  variable: "--font-jakarta",
+  weight: "variable",
+  variable: "--font-mona",
   display: "swap",
 });
 

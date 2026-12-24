@@ -62,7 +62,7 @@ export default function BrowserStudio({ active }: { active: boolean }) {
         <section
           aria-label="Agent controls"
           className={cn(
-            "min-h-0 w-full min-w-0 flex-col border-r lg:flex lg:w-[400px] lg:shrink-0",
+            "min-h-0 w-full min-w-0 flex-col border-r border-hairline-soft lg:flex lg:w-[400px] lg:shrink-0",
             mobilePane === "agent" ? "flex" : "hidden",
           )}
         >

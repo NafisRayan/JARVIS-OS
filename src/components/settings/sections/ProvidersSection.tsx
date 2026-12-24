@@ -61,7 +61,7 @@ function ProfileForm({ ed, d, keySaved }: { ed: ReturnType<typeof useProviderEdi
           />
         )}
       </Field>
-      <Button variant="outline" onClick={() => void ed.fetchModels()} disabled={ed.busy} className="justify-self-start">
+      <Button variant="secondary" onClick={() => void ed.fetchModels()} disabled={ed.busy} className="justify-self-start">
         Fetch models
       </Button>
       {ed.models && ed.models.length > 0 && (
@@ -166,7 +166,7 @@ export function ProvidersSection() {
       {d ? (
         <ProfileForm ed={ed} d={d} keySaved={Boolean(providers?.find((p) => p.id === ed.editing?.id)?.apiKeySet)} />
       ) : (
-        <Button variant="outline" onClick={ed.startAdd} className="self-start">
+        <Button variant="secondary" onClick={ed.startAdd} className="self-start">
           <Plus aria-hidden /> Add profile
         </Button>
       )}

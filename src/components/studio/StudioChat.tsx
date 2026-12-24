@@ -9,8 +9,8 @@ export function StudioMessage({ role, children }: { role: "user" | "assistant" |
   return (
     <div
       className={cn(
-        "max-w-[90%] rounded-lg px-3 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap",
-        role === "user" ? "self-end bg-primary text-primary-foreground" : "self-start bg-muted",
+        "max-w-[90%] rounded-xl px-[15px] py-2.5 text-sm break-words whitespace-pre-wrap",
+        role === "user" ? "self-end bg-secondary" : "self-start bg-card",
       )}
     >
       {children}
@@ -54,7 +54,7 @@ export function ApprovalActions({ disabled, onDecide }: { disabled: boolean; onD
       <Button disabled={disabled} onClick={() => onDecide(true)}>
         <Check aria-hidden /> Approve
       </Button>
-      <Button variant="outline" disabled={disabled} onClick={() => onDecide(false)}>
+      <Button variant="secondary" disabled={disabled} onClick={() => onDecide(false)}>
         <X aria-hidden /> Deny
       </Button>
     </>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { render, renderHook, act, screen } from "@testing-library/react";
+import { cleanup, render, renderHook, act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UIMessage } from "ai";
 import { MessageList } from "@/components/chat/MessageList";
@@ -11,11 +11,11 @@ import { useVoiceOut } from "@/hooks/useVoiceOut";
 const user = (text: string, extra: UIMessage["parts"] = []): UIMessage => ({ id: "u1", role: "user", parts: [{ type: "text", text }, ...extra] });
 const reply = (text: string, extra: unknown[] = []): UIMessage => ({ id: "a1", role: "assistant", parts: [...(extra as UIMessage["parts"]), { type: "text", text }] });
 
-function list(messages: UIMessage[]) {
+function list(messages: UIMessage[], streaming = false) {
   const on = { onFollowup: vi.fn(), onRegenerate: vi.fn(), onReadAloud: vi.fn(), onSelectVersion: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn(), onApprove: vi.fn(), onDismissError: vi.fn() };
   render(
     <TooltipProvider>
-      <MessageList messages={messages} streaming={false} storageError={false} error="" followups={[]} {...on} />
+      <MessageList messages={messages} streaming={streaming} storageError={false} error="" followups={[]} {...on} />
     </TooltipProvider>,
   );
   return on;
@@ -37,6 +37,24 @@ describe("chat messages", () => {
     await u.click(screen.getByRole("button", { name: "Edit" }));
     await u.type(screen.getByRole("textbox", { name: "Edit message" }), " again{Enter}");
     expect(onEdit).toHaveBeenCalledExactlyOnceWith("u1", "first again");
+  });
+
+  it("shows it is thinking from send until the reply has something to read", () => {
+    const tool = { type: "tool-web_search", toolCallId: "t", state: "input-available", input: {} };
+    const empty = { id: "a1", role: "assistant", parts: [{ type: "step-start" }, { type: "text", text: "" }] } as UIMessage;
+    const cases: [UIMessage[], boolean, boolean][] = [
+      [[user("hi")], true, true],
+      [[user("hi"), empty], true, true],
+      [[user("hi"), reply("Hello")], true, false],
+      [[user("hi"), reply("", [{ type: "reasoning", text: "Hmm" }])], true, false],
+      [[user("hi"), reply("", [tool])], true, false],
+      [[user("hi")], false, false],
+    ];
+    for (const [messages, streaming, shown] of cases) {
+      list(messages, streaming);
+      expect(screen.queryAllByRole("status").some((el) => el.textContent === "Thinking…")).toBe(shown);
+      cleanup();
+    }
   });
 
   it("plays generated clips inline and leaves other links alone", () => {

@@ -53,7 +53,7 @@ export function DevicesSection() {
       {pair ? (
         <div className="flex flex-col items-center gap-3">
           {/* White in both themes: scanners need a light quiet zone around the code. */}
-          <div className="w-48 bg-white p-2" dangerouslySetInnerHTML={{ __html: pair.qrSvg }} />
+          <div className="w-48 rounded-lg bg-primary p-2.5" dangerouslySetInnerHTML={{ __html: pair.qrSvg }} />
           <code className="font-mono text-2xl">{pair.code}</code>
           <Hint className="break-all">{pair.url}</Hint>
           <Hint>Expires in 2 minutes · single use</Hint>
@@ -84,7 +84,7 @@ export function DevicesSection() {
             <IconButton label={`Rename ${d.name}`} onClick={() => void rename(d)}>
               <Pencil aria-hidden />
             </IconButton>
-            <Button variant="outline" size="sm" aria-label={`Revoke ${d.name}`} onClick={() => void revoke(d)}>
+            <Button variant="secondary" size="sm" aria-label={`Revoke ${d.name}`} onClick={() => void revoke(d)}>
               Revoke
             </Button>
           </ListRow>

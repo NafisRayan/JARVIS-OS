@@ -27,7 +27,7 @@ export function SessionBar({
   onDelete: (id: number) => void;
 }) {
   return (
-    <div className="grid shrink-0 grid-cols-1 gap-2 border-b p-3">
+    <div className="grid shrink-0 grid-cols-1 gap-2 border-b border-hairline-soft p-[15px]">
       <div className="flex gap-2">
         <Input
           value={newName}
@@ -36,7 +36,7 @@ export function SessionBar({
           aria-label="New browser session name"
           className="flex-1"
         />
-        <Button variant="outline" disabled={creating} onClick={onCreate} aria-label="Create browser session">
+        <Button variant="secondary" disabled={creating} onClick={onCreate} aria-label="Create browser session">
           <Plus aria-hidden /> New
         </Button>
       </div>

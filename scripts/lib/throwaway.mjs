@@ -39,6 +39,32 @@ export async function signIn(request, baseUrl) {
   await requireThrowawayDb(request, baseUrl);
 }
 
+/** Text whose tops or tails (g, p, y) are cut by a box that hides its overflow.
+ * Boxes that scroll or clamp to a number of lines hide text on purpose. */
+export function clippedText(page) {
+  return page.evaluate(() => {
+    const found = new Set();
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode()); ) {
+      const el = n.parentElement;
+      if (!n.data.trim() || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || el.closest("[inert],.sr-only,#view-tools")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const text = range.getClientRects()[0];
+      if (!text) continue;
+      for (let box = el, depth = 0; box && depth < 3; box = box.parentElement, depth++) {
+        const cs = getComputedStyle(box);
+        if (/auto|scroll/.test(cs.overflowY)) break;
+        if (!/hidden|clip/.test(cs.overflowY)) continue;
+        const r = box.getBoundingClientRect();
+        if (r.height > 2 && (text.top < r.top - 1 || (text.bottom > r.bottom + 1 && text.top < r.bottom))) found.add(`"${n.data.trim().slice(0, 40)}"`);
+        break;
+      }
+    }
+    return [...found];
+  });
+}
+
 /** Collects what a user would call broken: page errors, console errors and
  * API calls that fail on the server. */
 export function watchProblems(page, report) {

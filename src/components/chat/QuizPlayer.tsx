@@ -87,7 +87,7 @@ export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
         <div className="flex items-center gap-3">
           <div className="flex flex-1 gap-1.5" aria-hidden>
             {quiz.questions.map((_, i) => (
-              <span key={i} className={cn("h-1 flex-1 rounded-sm", i <= index ? "bg-primary" : "bg-muted")} />
+              <span key={i} className={cn("h-1 flex-1 rounded-sm", i <= index ? "bg-primary" : "bg-control")} />
             ))}
           </div>
           <span className="text-sm text-muted-foreground">
@@ -116,14 +116,14 @@ export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
             return (
               <div key={i} className="grid min-w-0 gap-2">
                 <Button
-                  variant={right ? "secondary" : "outline"}
+                  variant={right ? "default" : "secondary"}
                   onClick={() => pick(i)}
                   // The right and the picked answer stay at full strength; the
                   // rest dim. pick() ignores clicks once answered.
                   disabled={answered && !right && !wrong}
                   aria-disabled={answered}
                   // Options can run over several lines.
-                  className="h-auto w-full items-start justify-start text-left whitespace-normal"
+                  className="h-auto min-h-11 w-full items-start justify-start rounded-xl py-3 text-left text-row whitespace-normal"
                 >
                   <span>{LETTERS[i]}.</span>
                   <span className="min-w-0 flex-1 font-normal">{opt}</span>
@@ -142,7 +142,7 @@ export default function QuizPlayer({ quiz }: { quiz: QuizData }) {
         </div>
 
         <div className="flex justify-between gap-3">
-          <Button variant="outline" className="flex-1" onClick={back} disabled={index === 0}>
+          <Button variant="secondary" className="flex-1" onClick={back} disabled={index === 0}>
             Back
           </Button>
           <Button className="flex-1" onClick={next} disabled={!answered}>

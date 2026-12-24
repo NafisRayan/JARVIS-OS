@@ -11,7 +11,7 @@ import type { SettingsForm, SettingsValues } from "../use-settings-form";
 export function SearchSection({ form: { values, patch } }: { form: SettingsForm }) {
   const [key, setKey] = useState("");
   return (
-    <SectionCard title="Web search" description="DuckDuckGo works without a key. Brave or Tavily are faster and more reliable with your own API key.">
+    <SectionCard title="Web search" description="DuckDuckGo needs no key, but it often blocks automated searches; JARVIS then tries Bing and Marginalia. Brave or Tavily with your own API key work reliably.">
       <Field label="Provider">
         {(id) => (
           <SelectMenu

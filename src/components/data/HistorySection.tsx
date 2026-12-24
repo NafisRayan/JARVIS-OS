@@ -51,12 +51,12 @@ export function HistorySection() {
       </form>
 
       <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline">
+        <Button asChild variant="secondary">
           <a href="/api/history/export?format=md" download>
             <Download aria-hidden /> Export .md
           </a>
         </Button>
-        <Button asChild variant="outline">
+        <Button asChild variant="secondary">
           <a href="/api/history/export?format=json" download>
             <Download aria-hidden /> Export .json
           </a>

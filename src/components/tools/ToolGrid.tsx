@@ -69,7 +69,7 @@ export function ToolGrid({ active, onPick }: { active: boolean; onPick: (title: 
       {status === "loading" && (
         <p
           role="status"
-          className="absolute top-1/2 left-1/2 -translate-1/2 font-tools-mono text-xs tracking-[0.14em] text-tools-grey-2 motion-safe:animate-tools-pulse"
+          className="absolute top-1/2 left-1/2 -translate-1/2 font-tools-mono text-[12px] leading-[16px] tracking-[0.14em] text-tools-grey-2 motion-safe:animate-tools-pulse"
         >
           LOADING TILES
         </p>

@@ -102,7 +102,7 @@ export function DefaultProviderSection({ form, lookup }: Props & { lookup: Retur
       <TextSetting form={form} name="baseUrl" label="Base URL" type="url" placeholder="https://openrouter.ai/api/v1" />
       <SecretSetting form={form} name="apiKey" label="API key" placeholder="sk-…" />
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" onClick={() => void lookup.fetchModels(values)} disabled={lookup.fetching}>
+        <Button variant="secondary" onClick={() => void lookup.fetchModels(values)} disabled={lookup.fetching}>
           {lookup.fetching ? "Fetching…" : "Fetch models"}
         </Button>
         <Hint className="min-w-0 break-all">Current: {values.model || "none"}</Hint>

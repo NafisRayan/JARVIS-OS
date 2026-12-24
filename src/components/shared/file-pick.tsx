@@ -8,7 +8,7 @@ export function FilePick({
   onFiles,
   accept,
   multiple,
-  variant = "outline",
+  variant = "secondary",
   ...props
 }: { onFiles: (files: File[]) => void; accept?: string; multiple?: boolean } & Omit<
   ComponentProps<typeof Button>,

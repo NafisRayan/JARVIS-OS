@@ -42,7 +42,7 @@ export function UserMessage({ message: m, streaming, onEdit, onDelete }: Props) 
         part.type === "file" && part.mediaType.startsWith("image/") ? (
           // User attachments are data URLs: next/image can't optimize them.
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={i} src={part.url} alt="Attachment" className="w-[200px] max-w-[60%] rounded-lg border" />
+          <img key={i} src={part.url} alt="Attachment" className="w-[200px] max-w-[60%] rounded-lg" />
         ) : null,
       )}
       {draft !== null ? (
@@ -62,7 +62,7 @@ export function UserMessage({ message: m, streaming, onEdit, onDelete }: Props) 
           />
           <p className="text-sm text-muted-foreground">Sending replaces this message and the replies after it.</p>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setDraft(null)}>
+            <Button variant="secondary" size="sm" onClick={() => setDraft(null)}>
               Cancel
             </Button>
             <Button size="sm" onClick={save} disabled={!draft.trim() || streaming}>
@@ -73,7 +73,7 @@ export function UserMessage({ message: m, streaming, onEdit, onDelete }: Props) 
       ) : (
         <>
           {text && (
-            <p className="max-w-[85%] rounded-lg bg-primary px-4 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap text-primary-foreground">
+            <p className="max-w-[85%] rounded-xl bg-card px-[15px] py-2.5 text-sm break-words whitespace-pre-wrap">
               {text}
             </p>
           )}
