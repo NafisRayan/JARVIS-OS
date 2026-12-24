@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
+import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from "ai";
+import { fitImages } from "@/lib/image-budget";
 
 /* Chat context shared across the app: the active project and persona travel
  * with every /api/chat request (including automatic re-sends after a tool
@@ -95,6 +96,9 @@ export function parityChatOptions() {
     transport: new DefaultChatTransport({
       api: "/api/chat",
       body: () => ({ ...getChatContext(), clientDevice: clientDevice(), knownIds: knownMessageIds }),
+      prepareSendMessagesRequest: ({ id, messages, body, trigger, messageId }) => ({
+        body: { ...body, id, messages: fitImages(messages), trigger, messageId },
+      }),
     }),
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
   };
@@ -104,10 +108,10 @@ export function parityChatOptions() {
  * survives a reload — the server otherwise only saves at stream end.
  * `knownIds` scopes the server's reconcile to the ids the view held before
  * the edit, so dropped ids are cleaned up but other sessions' rows survive. */
-export function persistTranscript(messages: unknown[], knownIds?: string[]) {
+export function persistTranscript(messages: UIMessage[], knownIds?: string[]) {
   void fetch("/api/chat", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages, ...(knownIds ? { knownIds } : {}) }),
+    body: JSON.stringify({ messages: fitImages(messages), ...(knownIds ? { knownIds } : {}) }),
   }).catch(() => {});
 }
