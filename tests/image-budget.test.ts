@@ -31,15 +31,34 @@ describe("fitImages", () => {
   });
 });
 
-describe("photos already stored", () => {
-  beforeEach(() => vi.resetModules());
+describe("saving a trimmed request", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    // The db handle lives on globalThis; drop it so each test starts empty.
+    delete (globalThis as { __jarvisDb?: unknown }).__jarvisDb;
+  });
 
-  it("survive a request that left them out", async () => {
+  async function store() {
     process.env.DATABASE_URL = "pglite:";
     const { db } = await import("@/db");
     const { createTables } = await import("./helpers/ddl");
     await createTables(db);
-    const { saveChat, loadChat } = await import("@/lib/chatStore");
+    return import("@/lib/chatStore");
+  }
+
+  it("never stores the note when the photo was not saved before", async () => {
+    const { saveChat, loadChat } = await store();
+    const photoOnly: UIMessage = { ...photo("only", 100), parts: photo("only", 100).parts.slice(1) };
+    const chat = [photo("a", 100), photoOnly, reply, photo("b", 100)];
+    await saveChat(fitImages(chat, 100));
+    const saved = await loadChat();
+    expect(JSON.stringify(saved)).not.toContain("left out");
+    expect(saved.map((m) => m.id)).toEqual(["a", "r", "b"]);
+    expect(saved[0].parts).toEqual([{ type: "text", text: "see a" }]);
+  });
+
+  it("keeps photos that are already stored", async () => {
+    const { saveChat, loadChat } = await store();
     const chat = [photo("a", 100), reply];
     await saveChat(chat);
     const next = [...chat, photo("b", 100)];

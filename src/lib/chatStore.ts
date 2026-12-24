@@ -2,6 +2,7 @@ import { asc, desc, inArray } from "drizzle-orm";
 import type { UIMessage } from "ai";
 import { db } from "@/db";
 import { messages as messagesTable } from "@/db/schema";
+import { withoutOmittedNotes } from "@/lib/image-budget";
 import { stampApprovalIssuedAt, toolApprovalSecret } from "@/lib/approvals";
 
 const HISTORY_LIMIT = 50;
@@ -121,6 +122,9 @@ export async function saveChat(messages: UIMessage[], reconcileIds?: readonly st
 
     const rows = incoming
       .filter((m) => !knownIds.has(m.id))
+      // Usually the full message is already stored; when it isn't, keep its
+      // text but never the "photo left out" note.
+      .flatMap((m) => withoutOmittedNotes(m) ?? [])
       .map((m) => ({
         role: m.role as "user" | "assistant",
         content: messageText(m),
