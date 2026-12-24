@@ -2,13 +2,9 @@
  * same keys (tests/i18n.test.ts enforces it); a missing key falls back to en. */
 
 export const en = {
-  "settings.appearance": "Appearance & language",
-  "settings.appearanceHint": "Theme and interface language. JARVIS also replies in this language.",
-  "settings.theme": "Theme",
+  "settings.appearance": "Language",
+  "settings.appearanceHint": "The interface language. JARVIS also replies in this language.",
   "settings.language": "Language",
-  "theme.dark": "Dark",
-  "theme.light": "Light",
-  "theme.system": "Match system",
   "chat.newChat": "New chat",
   "chat.placeholder": "Ask JARVIS…",
   "chat.project": "Project",
@@ -57,13 +53,9 @@ export type Key = keyof typeof en;
 type Dict = Record<Key, string>;
 
 const bn: Dict = {
-  "settings.appearance": "চেহারা ও ভাষা",
-  "settings.appearanceHint": "থিম ও ইন্টারফেসের ভাষা। JARVIS এই ভাষাতেই উত্তর দেবে।",
-  "settings.theme": "থিম",
+  "settings.appearance": "ভাষা",
+  "settings.appearanceHint": "ইন্টারফেসের ভাষা। JARVIS এই ভাষাতেই উত্তর দেবে।",
   "settings.language": "ভাষা",
-  "theme.dark": "ডার্ক",
-  "theme.light": "লাইট",
-  "theme.system": "সিস্টেম অনুযায়ী",
   "chat.newChat": "নতুন চ্যাট",
   "chat.placeholder": "JARVIS-কে জিজ্ঞেস করুন…",
   "chat.project": "প্রজেক্ট",
@@ -109,13 +101,9 @@ const bn: Dict = {
 };
 
 const hi: Dict = {
-  "settings.appearance": "रूप और भाषा",
-  "settings.appearanceHint": "थीम और इंटरफ़ेस भाषा। JARVIS इसी भाषा में जवाब देगा।",
-  "settings.theme": "थीम",
+  "settings.appearance": "भाषा",
+  "settings.appearanceHint": "इंटरफ़ेस की भाषा। JARVIS इसी भाषा में जवाब देगा।",
   "settings.language": "भाषा",
-  "theme.dark": "डार्क",
-  "theme.light": "लाइट",
-  "theme.system": "सिस्टम के अनुसार",
   "chat.newChat": "नई चैट",
   "chat.placeholder": "JARVIS से पूछें…",
   "chat.project": "प्रोजेक्ट",
@@ -161,13 +149,9 @@ const hi: Dict = {
 };
 
 const es: Dict = {
-  "settings.appearance": "Apariencia e idioma",
-  "settings.appearanceHint": "Tema e idioma de la interfaz. JARVIS también responde en este idioma.",
-  "settings.theme": "Tema",
+  "settings.appearance": "Idioma",
+  "settings.appearanceHint": "Idioma de la interfaz. JARVIS también responde en este idioma.",
   "settings.language": "Idioma",
-  "theme.dark": "Oscuro",
-  "theme.light": "Claro",
-  "theme.system": "Según el sistema",
   "chat.newChat": "Nuevo chat",
   "chat.placeholder": "Pregunta a JARVIS…",
   "chat.project": "Proyecto",
@@ -213,13 +197,9 @@ const es: Dict = {
 };
 
 const fr: Dict = {
-  "settings.appearance": "Apparence et langue",
-  "settings.appearanceHint": "Thème et langue de l’interface. JARVIS répond aussi dans cette langue.",
-  "settings.theme": "Thème",
+  "settings.appearance": "Langue",
+  "settings.appearanceHint": "Langue de l’interface. JARVIS répond aussi dans cette langue.",
   "settings.language": "Langue",
-  "theme.dark": "Sombre",
-  "theme.light": "Clair",
-  "theme.system": "Selon le système",
   "chat.newChat": "Nouvelle discussion",
   "chat.placeholder": "Demandez à JARVIS…",
   "chat.project": "Projet",
@@ -265,13 +245,9 @@ const fr: Dict = {
 };
 
 const de: Dict = {
-  "settings.appearance": "Darstellung & Sprache",
-  "settings.appearanceHint": "Design und Sprache der Oberfläche. JARVIS antwortet auch in dieser Sprache.",
-  "settings.theme": "Design",
+  "settings.appearance": "Sprache",
+  "settings.appearanceHint": "Sprache der Oberfläche. JARVIS antwortet auch in dieser Sprache.",
   "settings.language": "Sprache",
-  "theme.dark": "Dunkel",
-  "theme.light": "Hell",
-  "theme.system": "Wie System",
   "chat.newChat": "Neuer Chat",
   "chat.placeholder": "Frag JARVIS…",
   "chat.project": "Projekt",
@@ -317,13 +293,9 @@ const de: Dict = {
 };
 
 const ar: Dict = {
-  "settings.appearance": "المظهر واللغة",
-  "settings.appearanceHint": "السمة ولغة الواجهة. يرد JARVIS أيضًا بهذه اللغة.",
-  "settings.theme": "السمة",
+  "settings.appearance": "اللغة",
+  "settings.appearanceHint": "لغة الواجهة. يرد JARVIS أيضًا بهذه اللغة.",
   "settings.language": "اللغة",
-  "theme.dark": "داكن",
-  "theme.light": "فاتح",
-  "theme.system": "حسب النظام",
   "chat.newChat": "محادثة جديدة",
   "chat.placeholder": "اسأل JARVIS…",
   "chat.project": "مشروع",

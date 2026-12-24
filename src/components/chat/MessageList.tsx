@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, useEffect, useRef, type ReactNode } from "react";
+import { Children, memo, useEffect, useRef, type ReactNode } from "react";
 import type { UIMessage } from "ai";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -88,31 +88,46 @@ function Sources({ sources }: { sources: Source[] }) {
 }
 
 const md: Components = {
-  h1: (props) => <h3 className="mb-3 text-xl font-semibold tracking-tight" {...dom(props)} />,
-  h2: (props) => <h4 className="mb-3 text-lg font-semibold tracking-tight" {...dom(props)} />,
-  h3: (props) => <h5 className="mb-2 font-semibold" {...dom(props)} />,
+  h1: (props) => <h3 className="mb-3 text-xl" {...dom(props)} />,
+  h2: (props) => <h4 className="mb-3 text-lg font-medium" {...dom(props)} />,
+  h3: (props) => <h5 className="mb-2 font-medium" {...dom(props)} />,
   p: (props) => <p className="mb-4 last:mb-0" {...dom(props)} />,
   a: ({ href, children }) =>
     // Generated clips play inline instead of opening as a file.
     href && /^\/api\/videos\/\d+\/?(?:[?#].*)?$/.test(href) ? (
-      <video src={href} controls preload="metadata" aria-label={plainText(children) || "Generated video clip"} className="my-2 max-h-72 max-w-full rounded-md" />
+      <video src={href} controls preload="metadata" aria-label={plainText(children) || "Generated video clip"} className="my-2 max-h-72 max-w-full rounded-lg" />
     ) : (
-      <a href={href} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-4">
+      <a href={href} target="_blank" rel="noreferrer" className="text-link underline-offset-4 hover:underline">
         {children}
       </a>
     ),
   ul: (props) => <ul className="mb-4 list-disc pl-6 last:mb-0" {...dom(props)} />,
   ol: (props) => <ol className="mb-4 list-decimal pl-6 last:mb-0" {...dom(props)} />,
-  pre: (props) => <pre className="mb-4 overflow-x-auto rounded-md border bg-muted p-4 last:mb-0" {...dom(props)} />,
-  code: (props) => <code className="font-mono text-[0.9em]" {...dom(props)} />,
+  pre: (props) => <pre className="mb-4 overflow-x-auto rounded-md bg-control p-4 last:mb-0" {...dom(props)} />,
+  code: (props) => <code className="font-mono text-[0.9em] tracking-normal" {...dom(props)} />,
   table: (props) => (
     <div className="mb-4 overflow-x-auto last:mb-0">
       <table className="w-full border-collapse text-left" {...dom(props)} />
     </div>
   ),
-  th: (props) => <th className="border-b px-3 py-2 font-medium" {...dom(props)} />,
-  td: (props) => <td className="border-b px-3 py-2" {...dom(props)} />,
+  th: (props) => <th className="border-b px-3 py-2 text-row font-medium" {...dom(props)} />,
+  td: (props) => <td className="border-b border-hairline-soft px-3 py-2 text-row" {...dom(props)} />,
 };
+
+/** Memoized: parsing is slow, and only the reply being written changes. */
+const Markdown = memo(function Markdown({ text }: { text: string }) {
+  return (
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={md}>
+      {text}
+    </ReactMarkdown>
+  );
+});
+
+/** Whether a message has anything to show yet. The reply is added empty as soon
+ * as the stream opens, well before the model's first word. */
+function hasContent(m: UIMessage): boolean {
+  return m.parts.some((p) => (p.type === "text" || p.type === "reasoning" ? p.text.trim() !== "" : p.type.startsWith("tool-")));
+}
 
 /** Scrollable transcript: user bubbles, assistant markdown with tool chips and
  * actions, errors, and follow-up suggestions. Sticks to the bottom while a
@@ -123,13 +138,19 @@ export function MessageList(p: Props) {
 
   // Follow the tail: instant jump when the transcript changes (session load,
   // new message), smooth follow while a reply streams.
+  const untouched = !p.messages.some((m) => m.role === "user");
   useEffect(() => {
+    if (untouched) return; // keep the headline in view
     bottomRef.current?.scrollIntoView({ behavior: p.streaming ? "smooth" : "auto", block: "end" });
-  }, [p.streaming, lastMessage]);
+  }, [p.streaming, lastMessage, untouched]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 lg:px-6">
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        {/* An untouched chat opens on one statement, like every other view. */}
+        {untouched && (
+          <h2 className="pt-6 font-display text-4xl font-medium text-balance sm:pt-16">Ask JARVIS anything</h2>
+        )}
         {p.storageError && <Notice>Storage is offline. Chat history is unavailable.</Notice>}
 
         {p.messages.map((m, idx) => {
@@ -159,16 +180,14 @@ export function MessageList(p: Props) {
               <ThinkingBlock message={m} streaming={p.streaming && isLast} />
               <ApprovalCards message={m} isLast={isLast} respond={p.onApprove} />
               {text && (
-                <div className="text-sm leading-relaxed break-words">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={md}>
-                    {text}
-                  </ReactMarkdown>
+                <div className="text-sm break-words">
+                  <Markdown text={text} />
                 </div>
               )}
               <Sources sources={webSources(m)} />
               {quiz && (
                 <div className="flex flex-col gap-3">
-                  <p className="text-lg font-semibold">{quiz.title}</p>
+                  <p className="text-lg font-medium">{quiz.title}</p>
                   <QuizPlayer quiz={quiz} />
                 </div>
               )}
@@ -188,7 +207,7 @@ export function MessageList(p: Props) {
           );
         })}
 
-        <LoadingTip waiting={p.streaming && lastMessage?.role === "user"} />
+        <LoadingTip waiting={p.streaming && !!lastMessage && (lastMessage.role === "user" || !hasContent(lastMessage))} />
         {p.error &&
           (parseAdvice(p.error) ? (
             <AdviceCard error={p.error} onDismiss={p.onDismissError} />
@@ -208,7 +227,7 @@ export function MessageList(p: Props) {
             {p.followups.map((f) => (
               <li key={f} className="flex max-w-full">
                 {/* Suggestions can be full sentences: wrap them instead of cutting them off. */}
-                <Button variant="outline" size="sm" onClick={() => p.onFollowup(f)} className="h-auto min-h-8 shrink text-left whitespace-normal">
+                <Button variant="secondary" size="sm" onClick={() => p.onFollowup(f)} className="h-auto min-h-9 shrink rounded-xl py-2.5 text-left whitespace-normal">
                   {f}
                 </Button>
               </li>

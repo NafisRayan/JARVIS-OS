@@ -493,7 +493,7 @@ export class InfiniteGrid extends EventTarget {
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.viewport(0, 0, W, H);
-    gl.clearColor(0.012, 0.012, 0.012, 1);
+    gl.clearColor(9 / 255, 9 / 255, 9 / 255, 1);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);

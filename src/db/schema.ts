@@ -55,6 +55,7 @@ export const settings = pgTable("settings", {
   idleLockMinutes: integer("idle_lock_minutes").notNull().default(0),
   setupDone: boolean("setup_done").notNull().default(false),
   featurePicks: text("feature_picks").notNull().default("[]"),
+  /** Unused since the app became dark only. Kept so no migration drops a column. */
   theme: text("theme", { enum: ["system", "dark", "light"] }).notNull().default("dark"),
   uiLanguage: text("ui_language").notNull().default("en"),
   updatedAt: timestamp("updated_at", { withTimezone: true })

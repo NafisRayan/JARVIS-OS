@@ -24,7 +24,7 @@ export default function AppError({
         <div className="grid gap-2">
           <Button onClick={() => reset()}>Try again</Button>
           <Button
-            variant="outline"
+            variant="secondary"
             // Full page load: a client navigation could keep the broken state.
             // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             onClick={() => window.location.assign("/")}

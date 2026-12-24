@@ -30,7 +30,7 @@ export function ToolGrid({ active, onPick }: { active: boolean; onPick: (title: 
     let grid: InfiniteGrid | null = null;
     const onResize = () => grid?.setOptions(gridOptionsFor(innerWidth, innerHeight));
 
-    // Wait for webfonts so the baked tile text uses IBM Plex Mono.
+    // Wait for webfonts so the baked tile text uses Inter and Mona Sans.
     document.fonts.ready
       .then(buildToolCards)
       .then((cards) => {
@@ -69,9 +69,9 @@ export function ToolGrid({ active, onPick }: { active: boolean; onPick: (title: 
       {status === "loading" && (
         <p
           role="status"
-          className="absolute top-1/2 left-1/2 -translate-1/2 font-tools-mono text-xs tracking-[0.14em] text-tools-grey-2 motion-safe:animate-tools-pulse"
+          className="absolute top-1/2 left-1/2 -translate-1/2 text-sm text-muted-foreground motion-safe:animate-tools-pulse"
         >
-          LOADING TILES
+          Loading tiles…
         </p>
       )}
 

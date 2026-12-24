@@ -56,7 +56,7 @@ export default function CodingStudio({ active }: { active: boolean }) {
     <StudioShell>
       <StudioHeader
         leading={
-          <IconButton label="Open workspaces" variant="outline" className="lg:hidden" onClick={() => s.setDrawerOpen(true)}>
+          <IconButton label="Open workspaces" variant="secondary" className="lg:hidden" onClick={() => s.setDrawerOpen(true)}>
             <Menu aria-hidden />
           </IconButton>
         }
@@ -84,7 +84,7 @@ export default function CodingStudio({ active }: { active: boolean }) {
       )}
 
       {/* Mobile pane switcher (< lg) */}
-      <div className="shrink-0 border-b p-2 lg:hidden">
+      <div className="shrink-0 border-b border-hairline-soft p-2 lg:hidden">
         <SegmentedTabs
           aria-label="Pane"
           items={MOBILE_TABS}
@@ -97,7 +97,7 @@ export default function CodingStudio({ active }: { active: boolean }) {
       </div>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <aside aria-label="Workspaces" className="hidden w-64 shrink-0 border-r lg:block">
+        <aside aria-label="Workspaces" className="hidden w-64 shrink-0 border-r border-hairline-soft lg:block">
           {workspaceList}
         </aside>
 
@@ -137,7 +137,7 @@ export default function CodingStudio({ active }: { active: boolean }) {
             mobilePane === "chat" ? "hidden lg:flex" : "flex flex-1 lg:flex-none",
           )}
         >
-          <div className="hidden shrink-0 border-b p-2 lg:block">
+          <div className="hidden shrink-0 border-b border-hairline-soft p-2 lg:block">
             <SegmentedTabs aria-label="Inspector pane" items={INSPECTOR_TABS} active={inspectorTab} onSelect={setInspectorTab} />
           </div>
           <div className="min-h-0 flex-1 overflow-hidden">

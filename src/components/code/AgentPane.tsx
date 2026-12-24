@@ -3,10 +3,10 @@
 import type { ReactNode, RefObject } from "react";
 import { Send, Shield, Square } from "lucide-react";
 import { ApprovalActions, DecisionCard, StudioMessage } from "@/components/studio/StudioChat";
+import { SpotlightCard } from "@/components/shared/kit";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { CodingPendingApproval, CodingStreamEvent } from "@/lib/coding-agent";
@@ -20,36 +20,29 @@ const STARTER_PROMPTS = [
 
 function StarterPrompts({ onPick }: { onPick: (prompt: string) => void }) {
   return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle role="heading" aria-level={2}>
-          Build, test, and preview in an isolated Linux sandbox
-        </EmptyTitle>
-        <EmptyDescription>
-          Pi reads your workspace files, edits code, runs npm/git/test commands, and exposes live preview URLs.
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
+    <div className="mx-auto my-auto grid w-full max-w-xl gap-2.5">
+      <SpotlightCard tone="magenta" title="Build, test, and preview in an isolated Linux sandbox">
+        <p>Pi reads your workspace files, edits code, runs npm/git/test commands, and exposes live preview URLs.</p>
+      </SpotlightCard>
         {/* h-auto: the prompts wrap onto several lines. */}
         {STARTER_PROMPTS.map((sp) => (
           <Button
             key={sp}
-            variant="outline"
+            variant="secondary"
             onClick={() => onPick(sp)}
-            className="h-auto w-full shrink justify-start text-left whitespace-normal"
+            className="h-auto min-h-11 w-full shrink justify-start rounded-xl py-3 text-left text-row whitespace-normal"
           >
             {sp}
           </Button>
         ))}
-      </EmptyContent>
-    </Empty>
+    </div>
   );
 }
 
 function EventBadge({ children }: { children: ReactNode }) {
   return (
     <Badge variant="outline" className="max-w-full shrink">
-      <span className="truncate font-mono">{children}</span>
+      <span className="truncate">{children}</span>
     </Badge>
   );
 }
@@ -87,7 +80,7 @@ function LiveProgress({ status, reasoning, events }: { status: string | null; re
       <Spinner aria-hidden />
       {status && <AlertTitle role="status">{status}</AlertTitle>}
       <AlertDescription className="min-w-0">
-        {reasoning && <p className="line-clamp-4 font-mono break-words">{reasoning}</p>}
+        {reasoning && <p className="line-clamp-4 break-words">{reasoning}</p>}
         {events.length > 0 && (
           <div className="flex max-w-full flex-wrap gap-1.5">
             {events.slice(-8).map((ev, i) => (
@@ -119,7 +112,7 @@ function Composer({
         e.preventDefault();
         onSend();
       }}
-      className="flex shrink-0 items-end gap-2 border-t p-3"
+      className="flex shrink-0 items-end gap-2 border-t border-hairline-soft p-[15px]"
     >
       <Textarea
         rows={1}
@@ -136,7 +129,7 @@ function Composer({
         className="max-h-36 min-w-0 flex-1 resize-none"
       />
       {streaming ? (
-        <Button variant="outline" onClick={onStop}>
+        <Button variant="secondary" onClick={onStop}>
           <Square aria-hidden /> Stop
         </Button>
       ) : (
@@ -194,7 +187,7 @@ export function AgentPane({
             title={`Approval required: ${p.name}`}
             actions={<ApprovalActions disabled={streaming} onDecide={(approved) => onRespond(p.approvalId, approved)} />}
           >
-            <pre className="max-h-24 overflow-auto rounded-md bg-muted p-2 font-mono text-xs break-words whitespace-pre-wrap">
+            <pre className="max-h-24 overflow-auto rounded-md bg-control p-2 font-mono text-xs break-words whitespace-pre-wrap">
               {typeof p.input === "string" ? p.input : JSON.stringify(p.input, null, 2).slice(0, 600)}
             </pre>
           </DecisionCard>

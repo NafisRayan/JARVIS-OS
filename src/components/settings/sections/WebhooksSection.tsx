@@ -41,7 +41,7 @@ export function WebhooksSection({ hookSecret }: { hookSecret: string }) {
               className="min-w-0 flex-1"
             />
             {hookSecret && (
-              <IconButton label="Copy hook secret" variant="outline" onClick={() => void copy()}>
+              <IconButton label="Copy hook secret" variant="secondary" onClick={() => void copy()}>
                 <Copy aria-hidden />
               </IconButton>
             )}

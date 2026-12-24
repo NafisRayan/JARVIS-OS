@@ -73,7 +73,7 @@ export function BrowserAgentPane({
 }) {
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-[15px]">
         {!selected ? (
           <Hint>
             Create a session to let JARVIS browse the web, fill forms, and hand control back to you for logins or CAPTCHAs.
@@ -92,7 +92,7 @@ export function BrowserAgentPane({
         )}
 
         {activityLog.length > 0 && (
-          <div className="rounded-md border p-3 font-mono text-xs text-muted-foreground">
+          <div className="rounded-md bg-control p-[15px] text-xs text-muted-foreground">
             {activityLog.slice(-6).map((line, i) => (
               <div key={i} className="truncate">
                 → {line}
@@ -107,7 +107,7 @@ export function BrowserAgentPane({
         <div ref={endRef} />
       </div>
 
-      <form onSubmit={onSend} className="flex shrink-0 gap-2 border-t p-3">
+      <form onSubmit={onSend} className="flex shrink-0 gap-2 border-t border-hairline-soft p-[15px]">
         <Input
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
@@ -117,7 +117,7 @@ export function BrowserAgentPane({
           className="flex-1"
         />
         {streaming ? (
-          <Button variant="outline" aria-label="Stop browser turn" onClick={onStop}>
+          <Button variant="secondary" aria-label="Stop browser turn" onClick={onStop}>
             <Square aria-hidden /> Stop
           </Button>
         ) : (

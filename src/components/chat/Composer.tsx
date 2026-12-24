@@ -18,6 +18,7 @@ import { IconButton, SegmentedTabs } from "@/components/shared/kit";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { VoicePhase } from "@/hooks/useVoiceInput";
+import { useDraft } from "./draft";
 import type { JarvisChat } from "./useJarvisChat";
 
 const MODES: ReadonlyArray<{ id: AgentMode; label: string }> = [
@@ -43,12 +44,13 @@ type Props = {
 /** Directive input, mode switch, image attach, mic, send/stop. */
 export function Composer({ chat, clearNav, visionCapable }: Props) {
   const [uploadErr, setUploadErr] = useState("");
+  const input = useDraft(chat.draft);
   const { voice } = chat;
   const voiceBusy = voice.phase === "loading" || voice.phase === "transcribing";
   // While a reply streams, typed messages queue (sent in order afterwards).
-  const canSend = chat.input.trim().length > 0 || ((chat.image !== null || chat.attachments.length > 0) && !chat.streaming);
+  const canSend = input.trim().length > 0 || ((chat.image !== null || chat.attachments.length > 0) && !chat.streaming);
   const submit = () => {
-    if (canSend) chat.send(chat.input, chat.image);
+    if (canSend) chat.send(input, chat.image);
   };
 
   async function attach(files: File[]) {
@@ -97,7 +99,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
           <div className="flex items-start gap-1">
             {/* Local data URL preview — nothing for next/image to optimize. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={chat.image} alt="Attached image" className="size-24 rounded-md border object-cover" />
+            <img src={chat.image} alt="Attached image" className="size-24 rounded-lg object-cover" />
             <IconButton label="Remove image" size="icon-xs" onClick={() => chat.setImage(null)}>
               <X />
             </IconButton>
@@ -109,11 +111,14 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
           </p>
         )}
 
-        <div className="flex flex-col gap-1 rounded-lg border border-input p-2 shadow-xs transition-[color,box-shadow] focus-within:border-ring dark:bg-input/30">
+        <div
+          data-surface="raised"
+          className="flex flex-col gap-1 rounded-xl border border-transparent bg-card p-2.5 transition-[border-color,box-shadow] focus-within:border-ring focus-within:shadow-focus"
+        >
           {/* The surrounding box is the field: the textarea itself is borderless. */}
           <Textarea
             rows={2}
-            value={voice.listening ? voice.interim : chat.input}
+            value={voice.listening ? voice.interim : input}
             onChange={(e) => chat.setInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -123,7 +128,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
             }}
             placeholder={VOICE_STATUS[voice.phase] ?? "Type a message"}
             aria-label="Message"
-            className="max-h-[180px] resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
+            className="max-h-[180px] min-h-12 resize-none border-0 bg-transparent px-2.5 py-1.5 focus-visible:shadow-none"
           />
 
           <div className="flex items-center gap-1">
@@ -140,7 +145,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
                 <IconButton
                   label={VOICE_STATUS[voice.phase] && !voice.listening ? VOICE_STATUS[voice.phase]! : voice.listening ? "Stop listening" : "Dictate"}
                   disabled={voiceBusy}
-                  variant={voice.listening ? "secondary" : "ghost"}
+                  variant={voice.listening ? "default" : "secondary"}
                   onClick={() => (voice.listening ? voice.stop() : voice.start())}
                   aria-pressed={voice.listening}
                 >

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useView } from "@/components/shell/useView";
 import { useCloseOnLeave } from "@/hooks/useCloseOnLeave";
-import { CheckField, Field, Hint, IconButton, SectionCard, Status, SubHeading } from "@/components/shared/kit";
+import { CheckField, Field, Hint, IconButton, SpotlightCard, Status, SubHeading } from "@/components/shared/kit";
 import { Option, SelectMenu } from "@/components/shared/select-menu";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -197,7 +197,7 @@ export function SetupWizard({ setup, onClose }: { setup: Setup; onClose: () => v
           )}
           {step === 0 && (
             <>
-              <Button variant="outline" disabled={busy || !form.baseUrl} onClick={() => void test()}>
+              <Button variant="secondary" disabled={busy || !form.baseUrl} onClick={() => void test()}>
                 Test
               </Button>
               <Button disabled={busy || !form.model} onClick={() => void saveProvider()}>
@@ -208,7 +208,7 @@ export function SetupWizard({ setup, onClose }: { setup: Setup; onClose: () => v
           {step === 1 && <Button onClick={() => setStep(2)}>Continue</Button>}
           {step === 2 && (
             <>
-              <Button variant="outline" onClick={() => void testVoice()}>
+              <Button variant="secondary" onClick={() => void testVoice()}>
                 <Play aria-hidden /> Play
               </Button>
               <Button onClick={() => void finish()}>{t("setup.done")}</Button>
@@ -225,30 +225,31 @@ export function Checklist({ setup, onOpenWizard }: { setup: Setup; onOpenWizard?
   const [hidden, setHidden] = useState(false);
   if (hidden || setup.progress >= 100) return null;
   return (
-    <SectionCard
+    <SpotlightCard
+      tone="violet"
       title="Getting started"
-      description={`${setup.progress}% complete`}
       action={
-        <IconButton label="Hide checklist" size="icon-sm" onClick={() => setHidden(true)}>
+        <IconButton label="Hide checklist" variant="translucent" onClick={() => setHidden(true)}>
           <X aria-hidden />
         </IconButton>
       }
     >
+      <p className="text-subhead">{setup.progress}% complete</p>
       <Progress aria-label="Setup progress" value={setup.progress} />
       <ul className="grid gap-2 text-sm">
         {setup.checklist.map((c) => (
-          <li key={c.id} className={cn("flex items-center gap-2", c.done && "text-muted-foreground line-through")}>
+          <li key={c.id} className={cn("flex items-center gap-2", c.done && "line-through opacity-70")}>
             {c.done ? <CheckCircle2 className="size-4 shrink-0" role="img" aria-label="Done" /> : <Circle className="size-4 shrink-0" role="img" aria-label="To do" />}
             {c.label}
           </li>
         ))}
       </ul>
       {onOpenWizard && (
-        <Button variant="outline" size="sm" className="self-start" onClick={onOpenWizard}>
+        <Button variant="translucent" size="sm" className="self-start" onClick={onOpenWizard}>
           Run setup again
         </Button>
       )}
-    </SectionCard>
+    </SpotlightCard>
   );
 }
 
@@ -285,7 +286,7 @@ export function GuideButton() {
   }
   return (
     <>
-      <IconButton label={t("guide.title")} size="icon-sm" onClick={() => setOpen(true)}>
+      <IconButton label={t("guide.title")} onClick={() => setOpen(true)}>
         <HelpCircle aria-hidden />
       </IconButton>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -358,7 +359,7 @@ export function SharedSheet({ onAsk, onImprove }: { onAsk: (text: string) => voi
           {!msg && (
             <>
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={() =>
                   void fetch("/api/data/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: text.slice(0, 60) || "Shared", body: text }) }).then(() =>
                     setMsg("Saved as a note."),
@@ -367,7 +368,7 @@ export function SharedSheet({ onAsk, onImprove }: { onAsk: (text: string) => voi
               >
                 Save note
               </Button>
-              <Button variant="outline" onClick={() => (onAsk(text), close())}>
+              <Button variant="secondary" onClick={() => (onAsk(text), close())}>
                 Ask JARVIS
               </Button>
               <Button onClick={() => (onImprove(text), close())}>Improve</Button>

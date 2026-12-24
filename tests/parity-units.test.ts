@@ -155,46 +155,42 @@ describe("i18n (9.2)", () => {
   });
 });
 
-describe("theme contrast (9.1)", () => {
+describe("design contrast", () => {
   const css = readFileSync("src/app/globals.css", "utf8");
-  const lightAt = css.indexOf(':root[data-theme="light"] {');
-  const dark = css.slice(0, lightAt);
-  const light = css.slice(lightAt);
-  /** Relative luminance of a `#rrggbb` or `oklch(L C H)` token. */
-  const lum = (block: string, name: string): number => {
-    const raw = block.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1] ?? "";
-    if (raw.startsWith("#")) {
-      const c = [1, 3, 5].map((i) => parseInt(raw.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-    }
-    const ok = raw.match(/^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/);
-    if (!ok) throw new Error(`no opaque colour for ${name}: "${raw}"`);
-    const [L, C, H] = ok.slice(1).map(Number);
-    const a = C * Math.cos((H * Math.PI) / 180);
-    const b = C * Math.sin((H * Math.PI) / 180);
-    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-    const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map((x) => Math.min(1, Math.max(0, x)));
-    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  const token = (name: string) => css.match(new RegExp(`${name}:\\s*(#[0-9a-f]{6})`, "i"))?.[1] ?? "";
+  const lum = (hex: string) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   };
-  const PAIRS = [
-    ["--foreground", "--background"],
-    ["--muted-foreground", "--background"],
-    ["--muted-foreground", "--card"],
-    ["--card-foreground", "--card"],
-    ["--primary-foreground", "--primary"],
-    ["--secondary-foreground", "--secondary"],
-    ["--destructive", "--background"],
-    ["--color-tools-bright", "--color-tools-bg"],
-    ["--color-tools-grey", "--color-tools-bg"],
-    ["--color-tools-soft", "--color-tools-panel"],
-    ["--color-tools-ink", "--color-tools-bright"],
-  ] as const;
-  it.each(PAIRS.flatMap(([fg, bg]) => [["dark", fg, bg], ["light", fg, bg]] as const))("%s: %s on %s ≥ 4.5:1", (theme, fg, bg) => {
-    const block = theme === "dark" ? dark : light;
-    const [x, y] = [lum(block, fg), lum(block, bg)].sort((p, q) => q - p);
-    expect((x + 0.05) / (y + 0.05)).toBeGreaterThanOrEqual(4.5);
+  const ratio = (a: string, b: string) => {
+    if (!a || !b) throw new Error("missing token");
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+
+  const surfaces = ["--background", "--card", "--secondary"];
+  const inks = ["--foreground", "--muted-foreground", "--link", "--destructive", "--success", "--warning"];
+  it.each([
+    ...surfaces.flatMap((bg) => inks.map((fg) => [fg, bg] as const)),
+    ["--primary-foreground", "--primary"] as const,
+    ["--color-tools-grey", "--color-tools-bg"] as const,
+    ["--color-tools-soft", "--color-tools-panel"] as const,
+    ["--color-tools-ink", "--color-tools-bright"] as const,
+  ])("%s on %s is readable", (fg, bg) => {
+    expect(ratio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps white text readable on the body of every spotlight card", () => {
+    const stops = [...css.matchAll(/@utility spotlight-\w+ \{\s*background: radial-gradient\([^#]*?(#[0-9a-f]{6}) 40%, (#[0-9a-f]{6}) 100%/gi)];
+    expect(stops).toHaveLength(4);
+    for (const [, mid, deep] of stops) {
+      expect(ratio("#ffffff", mid)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio("#ffffff", deep)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("is dark only", () => {
+    expect(css).not.toMatch(/data-theme|prefers-color-scheme|dark:/);
   });
 });
 

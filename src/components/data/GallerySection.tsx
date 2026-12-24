@@ -1,15 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, ImageIcon } from "lucide-react";
+import { Download } from "lucide-react";
 import { api } from "@/components/chat/parity/kit";
 import { useConfirm } from "@/components/shared/confirm";
-import { SectionCard, Status } from "@/components/shared/kit";
+import { SectionCard, SpotlightCard, Status } from "@/components/shared/kit";
 import { Option, SelectMenu } from "@/components/shared/select-menu";
 import { Button } from "@/components/ui/button";
 import { useCloseOnLeave } from "@/hooks/useCloseOnLeave";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useT } from "@/lib/i18n";
 import { STYLE_PRESETS } from "@/lib/image-styles";
 
@@ -64,23 +63,17 @@ export function GallerySection({ onUseInChat }: { onUseInChat?: (text: string) =
       description="Every image JARVIS generated. Open one to download, restyle or send it back to chat."
     >
       {images.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <ImageIcon aria-hidden />
-            </EmptyMedia>
-            <EmptyTitle>No images yet</EmptyTitle>
-            <EmptyDescription>Ask JARVIS to draw something.</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <SpotlightCard tone="coral" title="No images yet">
+          <p>Ask JARVIS to draw something.</p>
+        </SpotlightCard>
       ) : (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {images.map((img) => (
             // The image fills the button, so the stock text height and padding go.
             <Button
               key={img.id}
-              variant="outline"
-              className="aspect-square h-auto w-full overflow-hidden p-0"
+              variant="secondary"
+              className="aspect-square h-auto w-full overflow-hidden rounded-lg p-0"
               onClick={(e) => {
                 tileRef.current = e.currentTarget;
                 setOpen(img);
@@ -94,7 +87,7 @@ export function GallerySection({ onUseInChat }: { onUseInChat?: (text: string) =
       )}
       {more && (
         <Button
-          variant="outline"
+          variant="secondary"
           className="self-start"
           onClick={() => {
             const n = page + 1;
@@ -119,7 +112,7 @@ export function GallerySection({ onUseInChat }: { onUseInChat?: (text: string) =
               <DialogDescription className="break-words">{open.prompt}</DialogDescription>
             </DialogHeader>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={open.url} alt={open.prompt} className="mx-auto max-h-[60vh] max-w-full rounded-md" />
+            <img src={open.url} alt={open.prompt} className="mx-auto max-h-[60vh] max-w-full rounded-lg" />
             <div className="flex flex-wrap items-center gap-2">
               <SelectMenu value={style} onChange={setStyle} aria-label="Style">
                 {Object.keys(STYLE_PRESETS).map((s) => (
@@ -128,10 +121,10 @@ export function GallerySection({ onUseInChat }: { onUseInChat?: (text: string) =
                   </Option>
                 ))}
               </SelectMenu>
-              <Button variant="outline" onClick={() => void restyle(open)}>
+              <Button variant="secondary" onClick={() => void restyle(open)}>
                 Restyle
               </Button>
-              <Button asChild variant="outline">
+              <Button asChild variant="secondary">
                 <a href={`${open.url}?download=1`}>
                   <Download aria-hidden /> Download
                 </a>

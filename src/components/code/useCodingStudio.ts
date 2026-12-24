@@ -154,6 +154,7 @@ export function useCodingStudio(active: boolean) {
   }, [selectedId, loadWorkspaceDetail]);
 
   useEffect(() => {
+    if (!messages.length && !streaming) return; // keep the intro card in view
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages.length, liveEvents.length, streaming]);
 

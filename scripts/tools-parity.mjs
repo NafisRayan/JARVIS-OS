@@ -5,7 +5,7 @@
 //   node scripts/tools-parity.mjs compare <baselineDir> <candidateDir>
 //
 // The server must run with a throwaway database. The passphrase is read from
-// PARITY_PASSPHRASE; PARITY_THEME is dark (default) or light. BROWSER_CHANNEL defaults to msedge.
+// PARITY_PASSPHRASE. BROWSER_CHANNEL defaults to msedge.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -65,9 +65,6 @@ async function capture(baseUrl, outDir) {
     await signIn(ctx.request, baseUrl);
     // Finish first-run setup so the wizard never covers the page.
     await ctx.request.post(`${baseUrl}/api/setup`, { data: { picks: [], done: true }, headers: { origin: baseUrl } });
-    const theme = process.env.PARITY_THEME ?? "dark";
-    await ctx.request.put(`${baseUrl}/api/settings`, { data: { theme }, headers: { origin: baseUrl } });
-    await ctx.addInitScript((t) => localStorage.setItem("jarvis-theme", t), theme);
     const page = await ctx.newPage();
     await page.clock.setFixedTime(new Date("2026-01-01T12:00:00Z"));
     await page.goto(`${baseUrl}/#/tools`, { waitUntil: "load" });

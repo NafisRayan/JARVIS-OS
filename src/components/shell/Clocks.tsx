@@ -33,7 +33,7 @@ export function Clocks({ className }: { className?: string }) {
   const now = minute === null ? null : new Date(minute * 60_000);
 
   return (
-    <div className={cn("flex flex-col gap-[3px] font-tools-mono text-[13px] tracking-[0.03em]", className)}>
+    <div className={cn("flex flex-col gap-[3px] text-[13px]", className)}>
       {CLOCKS.map((c) => (
         <div
           key={c.tz}

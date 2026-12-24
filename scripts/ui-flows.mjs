@@ -6,7 +6,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { signIn, watchProblems } from "./lib/throwaway.mjs";
+import { clippedText, signIn, watchProblems } from "./lib/throwaway.mjs";
 
 const [base, out] = process.argv.slice(2);
 if (!base || !out) throw new Error("usage: ui-flows.mjs <baseUrl> <outDir>");
@@ -33,6 +33,8 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844
     errors.length = 0;
     try {
       await fn();
+      const cut = await clippedText(page);
+      if (cut.length) throw new Error(`text cut off: ${cut.join(", ")}`);
       if (errors.length) throw new Error(`page errors: ${[...new Set(errors)].join(" | ")}`);
       console.log(`ok    ${size} ${name}`);
     } catch (e) {

@@ -70,7 +70,7 @@ export function DiagnosticsSection() {
               This device: {clientInfo().screen} · {clientInfo().language} · {clientInfo().online ? "online" : "offline"}
             </span>
           </div>
-          <pre className="max-h-64 overflow-auto rounded-md border p-3 font-mono text-xs break-words whitespace-pre-wrap text-muted-foreground">
+          <pre className="max-h-64 overflow-auto rounded-md bg-control p-3 font-mono text-xs break-words whitespace-pre-wrap text-muted-foreground">
             {d.logs.length ? d.logs.map((l) => `${l.at.slice(11, 19)} ${l.level.toUpperCase()} ${l.msg}`).join("\n") : "No log lines yet."}
           </pre>
         </>
@@ -79,7 +79,7 @@ export function DiagnosticsSection() {
         <Button disabled={!d} onClick={download}>
           Download problem report
         </Button>
-        <Button variant="outline" onClick={load}>
+        <Button variant="secondary" onClick={load}>
           Refresh
         </Button>
       </div>

@@ -37,7 +37,7 @@ export function TopicSections({ page }: { page: SettingsPage }) {
     return page.status === "error" ? (
       <div className="flex flex-col items-start gap-3">
         <Notice>Failed to load settings — your session may have expired.</Notice>
-        <Button variant="outline" onClick={page.retry}>
+        <Button variant="secondary" onClick={page.retry}>
           Retry
         </Button>
       </div>

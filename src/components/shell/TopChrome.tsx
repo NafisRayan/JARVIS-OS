@@ -19,7 +19,7 @@ export function DataSettingsPill({ activeView }: { activeView?: "data" | "settin
     );
 
   return (
-    <div className="flex shrink-0 items-center rounded-full bg-tools-pill p-1 backdrop-blur-[10px]">
+    <div className={cn("flex shrink-0 items-center rounded-full p-1", activeView ? "bg-tools-pill-solid" : "bg-tools-pill backdrop-blur-[10px]")}>
       {activeView && (
         <Button asChild variant="toolsNav" size="none" className={linkClass(false)}>
           <a href="#/tools">Tools</a>
@@ -73,7 +73,7 @@ export function TopChrome({ visible, soundOn, onToggleSound, onTalk }: Props) {
 
       <SoundToggle on={soundOn} onToggle={onToggleSound} />
 
-      <p className="hidden max-w-[230px] font-tools-mono text-[13.5px] leading-[1.28] font-semibold tracking-[0.02em] xl:block">
+      <p className="hidden max-w-[230px] text-[13px] leading-[1.3] font-medium xl:block">
         JARVIS IS A PERSONAL AI THAT LISTENS, RESEARCHES AND ACTS FOR YOU.
       </p>
 
@@ -84,7 +84,7 @@ export function TopChrome({ visible, soundOn, onToggleSound, onTalk }: Props) {
         variant="toolsPrimary"
         size="none"
         onClick={onTalk}
-        className="ml-auto shrink-0 px-5 py-3 text-sm font-medium tracking-[-0.01em] sm:px-6 sm:py-3.5 sm:text-[15px] lg:ml-0 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[17px]"
+        className="ml-auto shrink-0 px-5 py-3 text-[14px] font-medium tracking-[-0.01em] sm:px-6 sm:py-3.5 sm:text-[15px] lg:ml-0 2xl:px-[30px] 2xl:py-[21px] 2xl:text-[17px] leading-[20px] sm:leading-[21.4286px] 2xl:leading-[24.2857px]"
       >
         Let&apos;s Talk
       </Button>

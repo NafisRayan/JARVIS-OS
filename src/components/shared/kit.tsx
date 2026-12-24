@@ -41,8 +41,46 @@ export function SectionCard({
         {description && <CardDescription>{description}</CardDescription>}
         {action && <CardAction>{action}</CardAction>}
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">{children}</CardContent>
+      <CardContent className="flex flex-col gap-[15px]">{children}</CardContent>
     </Card>
+  );
+}
+
+/** Page headline: one poster-sized statement per view. */
+export function PageTitle({ className, ...props }: ComponentProps<"h1">) {
+  return <h1 className={cn("font-display text-4xl font-medium text-balance", className)} {...props} />;
+}
+
+const SPOTLIGHT = {
+  violet: "spotlight-violet",
+  magenta: "spotlight-magenta",
+  orange: "spotlight-orange",
+  coral: "spotlight-coral",
+} as const;
+
+/** Gradient spotlight card: the atmosphere of an otherwise monochrome page.
+ * One or two per page at most, never a section background. */
+export function SpotlightCard({
+  tone = "violet",
+  title,
+  action,
+  children,
+  className,
+}: {
+  tone?: keyof typeof SPOTLIGHT;
+  title: ReactNode;
+  action?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cn("relative flex min-w-0 flex-col gap-5 rounded-2xl p-[30px] text-sm text-foreground", SPOTLIGHT[tone], className)}>
+      <div className="flex items-start justify-between gap-4">
+        <h2 className="font-display text-2xl font-medium text-balance">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -80,7 +118,7 @@ export function CheckField({
   return (
     <div className={cn("flex min-w-0 items-center gap-2", className)}>
       <Checkbox id={id} onCheckedChange={(v) => onCheckedChange?.(v === true)} {...props} />
-      <Label htmlFor={id} className="min-w-0 leading-normal font-normal">
+      <Label htmlFor={id} className="min-w-0 text-sm font-normal">
         {label}
       </Label>
     </div>
@@ -112,7 +150,7 @@ export function RadioField({ label, className, ...props }: { label: ReactNode } 
   return (
     <div className={cn("flex min-w-0 items-center gap-2", className)}>
       <RadioGroupItem id={id} {...props} />
-      <Label htmlFor={id} className="min-w-0 leading-normal font-normal">
+      <Label htmlFor={id} className="min-w-0 text-sm font-normal">
         {label}
       </Label>
     </div>
@@ -145,7 +183,7 @@ export function Notice({ children, className }: { children: ReactNode; className
 
 /** Sub-heading inside a card. */
 export function SubHeading({ className, ...props }: ComponentProps<"h3">) {
-  return <h3 className={cn("text-sm font-medium", className)} {...props} />;
+  return <h3 className={cn("text-lg", className)} {...props} />;
 }
 
 /** Wrap any control that needs a hover/focus tooltip. */
@@ -163,11 +201,13 @@ export function Tip({ label, side, children }: { label: ReactNode; side?: Compon
   );
 }
 
-/** Icon-only button; `label` is both the accessible name and the tooltip. */
+/** Icon-only button; `label` is both the accessible name and the tooltip. Full
+ * size is a charcoal circle; the small sizes stay bare so rows of them read
+ * quietly. */
 export function IconButton({
   label,
-  variant = "ghost",
   size = "icon",
+  variant = size === "icon" ? "secondary" : "ghost",
   side,
   ...props
 }: { label: string; side?: ComponentProps<typeof TooltipContent>["side"] } & Omit<ComponentProps<typeof Button>, "aria-label">) {
@@ -217,12 +257,12 @@ export function SegmentedTabs<T extends string>({
 
 /** Bordered, scrollable list. */
 export function List({ className, ...props }: ComponentProps<"ul">) {
-  return <ul className={cn("max-h-90 divide-y overflow-y-auto rounded-md border", className)} {...props} />;
+  return <ul className={cn("max-h-90 divide-y divide-hairline-soft overflow-y-auto rounded-md border", className)} {...props} />;
 }
 
 /** List row: content grows, trailing actions stay put. */
 export function ListRow({ className, ...props }: ComponentProps<"li">) {
-  return <li className={cn("flex items-center gap-2 px-3 py-2 text-sm", className)} {...props} />;
+  return <li className={cn("flex items-center gap-2 px-[15px] py-2.5 text-row", className)} {...props} />;
 }
 
 /** Loading / error / empty states around a section's list. */
@@ -245,7 +285,7 @@ export function ListBody<T>({
     return (
       <div className="flex flex-col items-start gap-3">
         <Notice>Failed to load {noun} — your session may have expired.</Notice>
-        <Button variant="outline" size="sm" onClick={retry}>
+        <Button variant="secondary" size="sm" onClick={retry}>
           <RotateCw aria-hidden /> Retry
         </Button>
       </div>

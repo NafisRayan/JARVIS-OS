@@ -6,7 +6,7 @@ import { PREFS_BOOT_SCRIPT } from "@/components/chat/parity/prefs-boot";
 import { ConfirmProvider } from "@/components/shared/confirm";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { jakarta, plexMono } from "./fonts";
+import { inter, mona, plexMono } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,12 +19,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#070709",
+  themeColor: "#090909",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${jakarta.variable} ${plexMono.variable} h-full antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${mona.variable} ${plexMono.variable} h-full antialiased`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: PREFS_BOOT_SCRIPT }} />
       </head>

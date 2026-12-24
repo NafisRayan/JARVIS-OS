@@ -56,7 +56,7 @@ export function ChatView({ chat, initialModel, storageError, visionCapable: init
       />
 
       <div className="relative flex h-full min-w-0 flex-1 flex-col">
-        <header className="flex flex-col gap-2 border-b px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 lg:px-6">
+        <header className="flex flex-col gap-2 px-[15px] pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 lg:px-5">
           <div className="flex items-center gap-2">
             <IconButton
               label="Show chat history"

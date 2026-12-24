@@ -81,7 +81,7 @@ export function ModelPicker({ model, onChange, className }: ModelPickerProps) {
     <Popover open={open} onOpenChange={onOpenChange}>
       <Tip label={model || "Choose a model"}>
         <PopoverTrigger asChild>
-          <Button variant="outline" aria-label={`Change model, current: ${model || "none"}`} className={cn("min-w-0 shrink justify-between", className)}>
+          <Button variant="secondary" aria-label={`Change model, current: ${model || "none"}`} className={cn("min-w-0 shrink justify-between", className)}>
             <span className="truncate">{model ? model.split("/").pop() : "No model"}</span>
             <ChevronsUpDown aria-hidden className="opacity-50" />
           </Button>

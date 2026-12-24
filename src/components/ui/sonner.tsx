@@ -1,6 +1,5 @@
 "use client"
 
-import { useSyncExternalStore } from "react"
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -10,32 +9,11 @@ import {
 } from "lucide-react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
-/** The app keeps its theme on <html data-theme>, not in next-themes. */
-function useAppTheme(): NonNullable<ToasterProps["theme"]> {
-  return useSyncExternalStore(
-    (notify) => {
-      const observer = new MutationObserver(notify)
-      observer.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ["data-theme"],
-      })
-      return () => observer.disconnect()
-    },
-    () => {
-      const theme = document.documentElement.dataset.theme
-      return theme === "light" || theme === "system" ? theme : "dark"
-    },
-    () => "dark"
-  )
-}
-
 const Toaster = ({ ...props }: ToasterProps) => {
-  const theme = useAppTheme()
-
   return (
     <Sonner
-      theme={theme}
-      className="toaster group"
+      theme="dark"
+      className="toaster group voice"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
@@ -47,8 +25,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
         {
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
+          "--normal-border": "transparent",
+          "--border-radius": "15px",
         } as React.CSSProperties
       }
       {...props}

@@ -10,6 +10,7 @@ import { useVoiceOut } from "@/hooks/useVoiceOut";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { parityChatOptions, persistTranscript, setChatContext, setChatKnownIds } from "@/components/chat/parity/chat-store";
 import { stampApprovals, useSendQueue, useShortcuts, useVersions, type Attachment, isAttachmentText } from "@/components/chat/parity/ChatExtras";
+import { createDraft } from "./draft";
 
 async function fetchFollowups(reply: string): Promise<string[]> {
   const res = await fetch("/api/followups", {
@@ -25,7 +26,8 @@ async function fetchFollowups(reply: string): Promise<string[]> {
 /** All chat state: transcript, composer, sessions, voice in/out. */
 export function useJarvisChat(bootstrap: ChatBootstrap, soundOn: boolean) {
   const [mode, setMode] = useState<AgentMode>("chat");
-  const [input, setInput] = useState("");
+  const [draft] = useState(createDraft);
+  const setInput = draft.set;
   const [image, setImage] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [followups, setFollowups] = useState<string[]>([]);
@@ -147,7 +149,7 @@ export function useJarvisChat(bootstrap: ChatBootstrap, soundOn: boolean) {
         { body: { mode } },
       );
     },
-    [streaming, stopSpeech, resetTransient, sendMessage, mode, attachments],
+    [streaming, stopSpeech, resetTransient, sendMessage, mode, attachments, setInput],
   );
 
   // Mode rides in the transport body too, so approval auto-resends keep it.
@@ -166,7 +168,7 @@ export function useJarvisChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       }
       send(text, attachment);
     },
-    [streaming, queue, send],
+    [streaming, queue, send, setInput],
   );
 
   // Regenerate keeps earlier answers as switchable versions.
@@ -302,7 +304,7 @@ export function useJarvisChat(bootstrap: ChatBootstrap, soundOn: boolean) {
       clearError();
       voice.clearError();
     },
-    input,
+    draft,
     setInput,
     image,
     setImage,

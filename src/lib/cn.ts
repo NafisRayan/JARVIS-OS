@@ -7,14 +7,14 @@ const twMerge = extendTailwindMerge({
   extend: {
     theme: {
       color: [
-        "tools-bg", "tools-panel", "tools-field", "tools-tag", "tools-chrome", "tools-chrome-hover", "tools-pill", "tools-hairline",
-        "tools-grey", "tools-grey-2", "tools-soft", "tools-ink", "tools-bright",
-        "surface", "surface-hover", "muted", "link", "success", "danger", "warning",
-        "accent-deep", "accent-soft", "on-accent-soft", "on-brand", "knob", "on-knob",
+        "tools-bg", "tools-panel", "tools-pill", "tools-pill-solid",
+        "tools-grey", "tools-soft", "tools-ink", "tools-bright",
+        "control", "control-hover", "hairline-soft", "link", "success", "warning",
       ],
+      shadow: ["float", "focus"],
     },
     classGroups: {
-      "font-family": [{ font: ["tools-sans", "tools-mono"] }],
+      "font-size": [{ text: ["micro", "button", "row", "subhead"] }],
       ease: [{ ease: ["tools"] }],
       duration: [{ duration: ["250", "450"] }],
     },

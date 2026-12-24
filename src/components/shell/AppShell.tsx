@@ -30,8 +30,7 @@ function ViewPane({ id, active, children }: { id: AppView; active: boolean; chil
       inert={!active}
       className={cn(
         "fixed inset-0 transition-[opacity,translate] duration-450 ease-tools will-change-[opacity,translate]",
-        // Tools keeps its own theme; every other view uses the shadcn tokens.
-        id !== "tools" && "bg-background font-sans text-foreground",
+        id !== "tools" && "voice bg-background text-foreground",
         active
           ? "visible translate-none opacity-100"
           : cn(
@@ -108,7 +107,7 @@ export function AppShell({ bootstrap }: { bootstrap: ChatBootstrap }) {
   }, [setView, voice]);
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-tools-bg font-tools-sans text-tools-bright antialiased">
+    <div className="fixed inset-0 overflow-hidden voice bg-tools-bg text-tools-bright antialiased">
       <TopChrome visible={view === "tools" && !listOpen} soundOn={soundOn} onToggleSound={toggleSound} onTalk={talk} />
 
       <main>

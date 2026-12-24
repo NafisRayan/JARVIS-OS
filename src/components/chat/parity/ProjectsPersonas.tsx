@@ -61,7 +61,7 @@ function ProviderField({ value, providers, onChange }: { value: number | null | 
 function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
   return (
     <>
-      <Button variant="outline" size="sm" aria-label={`Edit ${name}`} onClick={onEdit}>
+      <Button variant="secondary" size="sm" aria-label={`Edit ${name}`} onClick={onEdit}>
         Edit
       </Button>
       <Button variant="ghost" size="sm" aria-label={`Delete ${name}`} onClick={onDelete}>
@@ -75,7 +75,7 @@ function SaveCancel({ onSave, onCancel }: { onSave: () => void; onCancel: () => 
   return (
     <div className="flex gap-2">
       <Button onClick={onSave}>Save</Button>
-      <Button variant="outline" onClick={onCancel}>
+      <Button variant="secondary" onClick={onCancel}>
         Cancel
       </Button>
     </div>
@@ -210,7 +210,7 @@ export function ProjectsSection() {
                     <Button variant="link" size="sm" className="min-w-0 flex-1 justify-start" onClick={() => void openPreview(d)}>
                       <span className="truncate">{d.name}</span>
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => void moveDoc(d, null)}>
+                    <Button variant="secondary" size="sm" onClick={() => void moveDoc(d, null)}>
                       Make global
                     </Button>
                   </ListRow>
@@ -218,7 +218,7 @@ export function ProjectsSection() {
                 {globalDocs.slice(0, 50).map((d) => (
                   <ListRow key={`g${d.id}`}>
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">{d.name} (global)</span>
-                    <Button variant="outline" size="sm" onClick={() => void moveDoc(d, edit.id ?? null)}>
+                    <Button variant="secondary" size="sm" onClick={() => void moveDoc(d, edit.id ?? null)}>
                       Add
                     </Button>
                   </ListRow>
@@ -233,7 +233,7 @@ export function ProjectsSection() {
                 value={note.body}
                 onChange={(e) => setNote({ ...note, body: e.target.value })}
               />
-              <Button variant="outline" className="self-start" onClick={() => void pasteNote()} disabled={!note.body.trim()}>
+              <Button variant="secondary" className="self-start" onClick={() => void pasteNote()} disabled={!note.body.trim()}>
                 Save note
               </Button>
             </>
@@ -241,10 +241,10 @@ export function ProjectsSection() {
         </>
       )}
       {preview && (
-        <div className="grid min-w-0 gap-2 rounded-md border p-4">
+        <div className="grid min-w-0 gap-2 rounded-md bg-control p-4">
           <div className="flex items-center justify-between gap-2">
             <SubHeading className="truncate">{preview.name}</SubHeading>
-            <Button variant="outline" size="sm" onClick={() => setPreview(null)}>
+            <Button variant="secondary" size="sm" onClick={() => setPreview(null)}>
               Close
             </Button>
           </div>

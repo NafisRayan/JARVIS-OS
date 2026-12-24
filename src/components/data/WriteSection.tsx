@@ -72,13 +72,13 @@ export function WriteSection({ initial = "" }: { initial?: string }) {
         </Button>
       </div>
       {out && (
-        <div className="flex min-w-0 flex-col gap-3 rounded-md border p-4">
+        <div className="flex min-w-0 flex-col gap-3 rounded-md bg-control p-4">
           <DiffView before={text} after={out} />
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => void navigator.clipboard.writeText(out).then(() => setStatus("Copied."))}>
+            <Button variant="secondary" onClick={() => void navigator.clipboard.writeText(out).then(() => setStatus("Copied."))}>
               {t("action.copy")}
             </Button>
-            <Button variant="outline" onClick={() => setText(out)}>
+            <Button variant="secondary" onClick={() => setText(out)}>
               Use as input
             </Button>
           </div>

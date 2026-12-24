@@ -36,16 +36,16 @@ export function StudioHeader({
 }) {
   return (
     <header
-      className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-3 md:min-h-20 md:pr-[330px]"
+      className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline-soft px-5 py-3 md:min-h-20 md:pr-[330px]"
     >
       <div className="flex max-w-full min-w-0 items-center gap-2">
         {leading}
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{title}</h1>
+            <h1 className="truncate font-display text-xl font-medium">{title}</h1>
             {badge}
           </div>
-          {subtitle && <p className="truncate text-sm text-muted-foreground">{subtitle}</p>}
+          {subtitle && <p className="truncate text-xs font-medium text-muted-foreground">{subtitle}</p>}
         </div>
       </div>
       <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">{children}</div>
@@ -56,7 +56,7 @@ export function StudioHeader({
 /** Banner under the header: a dismissible error, or a standing setup warning. */
 export function StudioBanner({ message, onDismiss }: { message: string; onDismiss?: () => void }) {
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b p-2">
+    <div className="flex shrink-0 items-center gap-2 p-2.5">
       <Alert variant={onDismiss ? "destructive" : "default"} role={onDismiss ? "alert" : "status"} className="min-w-0 flex-1">
         <TriangleAlert aria-hidden />
         <AlertDescription className="max-h-32 min-w-0 overflow-y-auto break-words">{message}</AlertDescription>
