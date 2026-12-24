@@ -12,7 +12,7 @@ const base =
 const touch =
   "pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5"
 
-/* The pink keyboard-focus ring used only on the Tools page. */
+/* Keyboard focus on the Tools page's own controls. */
 const toolsFocus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tools-focus"
 
@@ -31,17 +31,13 @@ const buttonVariants = cva(
         ghost: [base, "text-foreground hover:bg-accent"],
         link: [base, "rounded-sm text-link underline-offset-4 hover:underline active:scale-100"],
         /* /#/tools chrome. Pair with size="none". */
-        toolsChrome: [
-          toolsFocus,
-          "flex items-center justify-center rounded-full bg-tools-chrome text-tools-bright backdrop-blur-md transition-[background-color,scale] duration-200 ease-tools hover:scale-105 hover:bg-tools-chrome-hover",
-        ],
         toolsRow: [
           toolsFocus,
-          "w-full text-left transition-colors duration-250 ease-[ease] hover:bg-tools-bright/[0.045]",
+          "w-full text-left transition-colors duration-250 ease-[ease] hover:bg-accent",
         ],
         toolsPrimary: [
           toolsFocus,
-          "rounded-full bg-tools-bright text-tools-ink transition-transform duration-250 ease-tools hover:scale-105",
+          "rounded-full bg-tools-bright text-tools-ink transition-[background-color,scale] duration-200 hover:bg-tools-bright/90 active:scale-[0.96]",
         ],
         toolsToggle: [
           toolsFocus,
@@ -54,9 +50,9 @@ const buttonVariants = cva(
         toolsNav: [toolsFocus, "rounded-full font-medium transition-colors"],
         toolsText: [
           toolsFocus,
-          "font-tools-mono text-tools-soft transition-[background-color,border-color,color,opacity] duration-250 ease-[ease] hover:text-tools-bright",
+          "text-tools-soft transition-[background-color,border-color,color,opacity] duration-250 ease-[ease] hover:text-tools-bright",
         ],
-        toolsTile: [toolsFocus, "shrink-0 overflow-hidden rounded-[12px]"],
+        toolsTile: [toolsFocus, "shrink-0 overflow-hidden rounded-lg"],
       },
       size: {
         default: "h-11 px-[15px]",

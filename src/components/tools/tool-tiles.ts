@@ -2,12 +2,28 @@ import { TOOLS, toolImageUrl, type Tool } from "./catalog";
 import type { GridCard, GridOptions } from "./infinite-grid";
 
 const TILE = 512;
-const SANS = "-apple-system, 'Helvetica Neue', Arial, sans-serif";
+/** 15px corners at the size a tile usually has on screen. */
+const RADIUS = 40;
 
-/** The self-hosted IBM Plex Mono family (next/font hashes the family name). */
-function monoFamily(): string {
-  const v = getComputedStyle(document.documentElement).getPropertyValue("--font-plex-mono").trim();
-  return v || "'IBM Plex Mono', monospace";
+type Fonts = { body: string; display: string };
+
+/** The app's own fonts (next/font hashes the family names). Mona Sans may not
+ * be on screen yet, and canvas text does not wait for it, so load both. */
+async function tileFonts(): Promise<Fonts> {
+  const css = getComputedStyle(document.documentElement);
+  const family = (name: string) => `${css.getPropertyValue(name).trim() || "Inter"}, system-ui, sans-serif`;
+  const fonts = { body: family("--font-inter"), display: family("--font-mona") };
+  await Promise.all([`500 15px ${fonts.body}`, `500 36px ${fonts.display}`].map((font) => document.fonts.load(font))).catch(() => {});
+  return fonts;
+}
+
+/** Page-coloured square with rounded corners cut in: JPEG has no transparency. */
+function roundCorners(x: CanvasRenderingContext2D) {
+  x.fillStyle = "#090909";
+  x.fillRect(0, 0, TILE, TILE);
+  x.beginPath();
+  x.roundRect(0, 0, TILE, TILE, RADIUS);
+  x.clip();
 }
 
 function loadImage(src: string, timeoutMs = 8000): Promise<HTMLImageElement> {
@@ -35,8 +51,9 @@ function canvas2d(): [HTMLCanvasElement, CanvasRenderingContext2D] {
 }
 
 /** Bakes one tile: photo + category (top-left), title, tag pills, LIVE. */
-async function renderToolTile(tool: Tool, mono: string): Promise<string> {
+async function renderToolTile(tool: Tool, fonts: Fonts): Promise<string> {
   const [c, x] = canvas2d();
+  roundCorners(x);
   const img = await loadImage(toolImageUrl(tool)).catch(() => null);
   if (img) {
     const s = Math.max(TILE / img.naturalWidth, TILE / img.naturalHeight);
@@ -44,7 +61,7 @@ async function renderToolTile(tool: Tool, mono: string): Promise<string> {
     const dh = img.naturalHeight * s;
     x.drawImage(img, (TILE - dw) / 2, (TILE - dh) / 2, dw, dh);
   } else {
-    x.fillStyle = "#131313";
+    x.fillStyle = "#141414";
     x.fillRect(0, 0, TILE, TILE);
   }
 
@@ -60,14 +77,15 @@ async function renderToolTile(tool: Tool, mono: string): Promise<string> {
   x.fillStyle = bottom;
   x.fillRect(0, TILE * 0.62, TILE, TILE * 0.38);
 
-  x.fillStyle = "rgba(255,255,255,.92)";
-  x.font = `600 20px ${mono}`;
+  x.fillStyle = "#ffffff";
+  x.font = `500 20px ${fonts.body}`;
   x.textBaseline = "top";
   x.fillText(tool.cat, 30, 26);
 
   // Title: word-wrapped, up to the tile width.
   x.fillStyle = "#ffffff";
-  x.font = `600 34px ${SANS}`;
+  x.font = `500 36px ${fonts.display}`;
+  x.letterSpacing = "-1.1px";
   const lines: string[] = [];
   let line = "";
   for (const w of tool.title.split(" ")) {
@@ -83,21 +101,22 @@ async function renderToolTile(tool: Tool, mono: string): Promise<string> {
   const titleY = TILE - 150 - (lines.length - 1) * 38;
   lines.forEach((l, i) => x.fillText(l, 30, titleY + i * 38));
 
-  x.font = `500 15px ${mono}`;
+  x.letterSpacing = "0px";
+  x.font = `500 15px ${fonts.body}`;
   let tx = 30;
   const ty = TILE - 62;
   for (const tag of tool.tags) {
     const tw = x.measureText(tag).width;
-    x.fillStyle = "rgba(24,24,24,.85)";
+    x.fillStyle = "rgba(28,28,28,.85)";
     x.beginPath();
-    x.roundRect(tx, ty, tw + 24, 32, 16);
+    x.roundRect(tx, ty, tw + 24, 32, 12);
     x.fill();
     x.fillStyle = "#ffffff";
     x.fillText(tag, tx + 12, ty + 9);
     tx += tw + 36;
   }
 
-  x.fillStyle = "rgba(255,255,255,.75)";
+  x.fillStyle = "#ffffff";
   x.textAlign = "right";
   x.fillText("LIVE", TILE - 30, TILE - 50);
 
@@ -105,8 +124,9 @@ async function renderToolTile(tool: Tool, mono: string): Promise<string> {
 }
 
 /** Canvas-only poster used when a tile fails to bake. Never throws. */
-function fallbackTile(tool: Tool, mono: string): string {
+function fallbackTile(tool: Tool, fonts: Fonts): string {
   const [c, x] = canvas2d();
+  roundCorners(x);
   const grad = x.createLinearGradient(0, 0, TILE, TILE);
   grad.addColorStop(0, "#0e7490");
   grad.addColorStop(1, "#312e81");
@@ -114,23 +134,23 @@ function fallbackTile(tool: Tool, mono: string): string {
   x.fillRect(0, 0, TILE, TILE);
   x.fillStyle = "#ffffff";
   x.textAlign = "center";
-  x.font = `700 40px ${mono}`;
+  x.font = `500 40px ${fonts.display}`;
   x.fillText(tool.title.slice(0, 24), TILE / 2, TILE / 2);
-  x.font = `500 15px ${mono}`;
+  x.font = `500 15px ${fonts.body}`;
   x.fillText("LIVE — JARVIS", TILE / 2, TILE / 2 + 40);
   return c.toDataURL("image/png");
 }
 
 /** All tools → grid cards with baked images. One failing tile never blanks the grid. */
 export async function buildToolCards(): Promise<GridCard[]> {
-  const mono = monoFamily();
+  const fonts = await tileFonts();
   return Promise.all(
     TOOLS.map(async (t) => {
       let image: string;
       try {
-        image = await renderToolTile(t, mono);
+        image = await renderToolTile(t, fonts);
       } catch {
-        image = fallbackTile(t, mono);
+        image = fallbackTile(t, fonts);
       }
       return { title: t.title, badge: t.cat, image, description: t.seed, tags: t.tags, date: "LIVE" };
     }),

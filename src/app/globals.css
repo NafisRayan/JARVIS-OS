@@ -137,34 +137,24 @@
 }
 
 /*
- * Tools-page theme (#/tools and the floating nav). Everything else uses
- * the shadcn tokens above. Near-black canvas, white type, hairlines, pills.
- * Utilities: bg-tools-bg, text-tools-grey, border-tools-hairline, bg-tools-pill,
- * font-tools-sans / font-tools-mono, ease-tools, animate-tools-eq / animate-tools-pulse.
+ * Chrome that floats over the Tools grid, and the nav. Same values as the
+ * tokens above; only the see-through pill is its own.
+ * Utilities: bg-tools-bg, text-tools-grey, bg-tools-pill, ease-tools,
+ * animate-tools-eq / animate-tools-pulse.
  */
 @theme {
-  --color-tools-bg: #030303;
-  --color-tools-panel: #121212;
-  --color-tools-field: #0c0c0c;
-  --color-tools-tag: #242424;
-  --color-tools-chrome: rgb(46 46 46 / 0.72);
-  --color-tools-chrome-hover: rgb(70 70 70 / 0.85);
+  --color-tools-bg: #090909;
+  --color-tools-panel: #141414;
   --color-tools-pill: rgb(255 255 255 / 0.16);
   /* tools-pill over the canvas: the nav where page content scrolls under it. */
   --color-tools-pill-solid: #303030;
-  --color-tools-hairline: rgb(255 255 255 / 0.14);
-  /* #8a8a8a keeps ≥4.5:1 on #030303 at the 10–13px mono sizes this token serves. */
-  --color-tools-grey: #8a8a8a;
-  --color-tools-grey-2: #a8a8a8;
-  --color-tools-soft: #d9d9d9;
-  --color-tools-ink: #0d0d0d;
+  --color-tools-grey: #999999;
+  --color-tools-soft: #999999;
+  --color-tools-ink: #000000;
   /* Pure-white accents (primary pills, bright borders) — tokenized so the
    * 100+ components using them follow one definition. */
   --color-tools-bright: #ffffff;
-  --color-tools-focus: #f0abfc;
-
-  --font-tools-sans: -apple-system, "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
-  --font-tools-mono: var(--font-plex-mono), "Courier New", monospace;
+  --color-tools-focus: #0099ff;
 
   --ease-tools: cubic-bezier(0.22, 0.9, 0.28, 1);
 
@@ -210,15 +200,6 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 120px;
 }
-/* The Tools page and floating nav keep the type settings they were drawn with;
- * the body voice below must not leak into them. */
-@utility tools-type {
-  font-size: 16px;
-  line-height: 1.5;
-  letter-spacing: normal;
-  font-feature-settings: normal;
-}
-
 /* Shortened text hides its overflow, which also shaves g, p and y when the
    line is as tight as button text. Give it room without moving anything. */
 @utility truncate {

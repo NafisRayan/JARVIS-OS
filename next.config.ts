@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     optimizePackageImports: ["lucide-react"],
+    // A cached build once came out with old CSS (a new Tailwind class had no
+    // style). Builds take longer without the cache but always match the code.
+    turbopackFileSystemCacheForBuild: false,
   },
   serverExternalPackages: [
     "@electric-sql/pglite",

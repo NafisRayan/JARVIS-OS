@@ -73,7 +73,7 @@ export function TopChrome({ visible, soundOn, onToggleSound, onTalk }: Props) {
 
       <SoundToggle on={soundOn} onToggle={onToggleSound} />
 
-      <p className="hidden max-w-[230px] font-tools-mono text-[13.5px] leading-[1.28] font-semibold tracking-[0.02em] xl:block">
+      <p className="hidden max-w-[230px] text-[13px] leading-[1.3] font-medium xl:block">
         JARVIS IS A PERSONAL AI THAT LISTENS, RESEARCHES AND ACTS FOR YOU.
       </p>
 

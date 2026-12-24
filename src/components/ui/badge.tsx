@@ -16,9 +16,6 @@ const badgeVariants = cva(
         destructive: [base, "bg-control text-destructive"],
         /* Quiet metadata. As a link it reads in the accent colour. */
         outline: [base, "bg-control text-muted-foreground [a&]:text-link [a&]:hover:underline"],
-        /* /#/tools mono tag. */
-        toolsTag:
-          "rounded-full bg-tools-tag px-2.5 pt-1 pb-[5px] font-tools-mono text-[10px] tracking-[0.05em] whitespace-nowrap text-tools-soft",
       },
     },
     defaultVariants: {

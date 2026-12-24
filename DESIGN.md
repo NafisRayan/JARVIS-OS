@@ -3,9 +3,9 @@
 A near-black canvas, poster-sized white headlines, charcoal cards that show hierarchy by lift, and one or two
 glowing gradient cards. Based on Framer's marketing system, adapted to an app. Dark only.
 
-**Exception:** the Tools page (`#/tools`) keeps its own look, and so does the nav on every view. Their tokens, type and
-Button/Input/Badge variants start with `tools` (ESLint reserves them), `tools-type` shields them from the body
-voice, and `scripts/tools-parity.mjs` must report 0 differences after any design change.
+The Tools page (`#/tools`) follows it too. Its curved photo grid is WebGL, so tile text, corners and background are
+drawn in `tool-tiles.ts` and `infinite-grid.ts`: change them there as well when a colour or font changes. Tokens and Button
+variants that start with `tools` belong to that page and the nav (ESLint reserves them).
 
 Source of truth: `src/app/globals.css` (tokens), `src/components/ui` (primitives), `src/components/shared/kit.tsx`
 (compositions). The brief named its tokens without values; the hex values below are Framer's published ones.
@@ -60,7 +60,7 @@ tight tracking breaks joined scripts.
   `destructive` charcoal with coral text, `ghost`, `link`. Presses shrink. 44px tall; small sizes extend their touch area.
 - **IconButton**: 40px charcoal circle (44px on touch); small sizes are bare.
 - **Tabs**: canvas track, selected item lifts to surface-2. No colour.
-- **Nav**: the Tools page's pill on every view (white selected item, Tools type). See-through `tools-pill` track on Tools,
+- **Nav**: the Tools page's pill on every view (white selected item). See-through `tools-pill` track on Tools,
   the same grey as solid `tools-pill-solid` elsewhere so content scrolling under it stays hidden.
 - **SpotlightCard**: one or two per page, always a card, never a section background. Today: Getting started (violet),
   empty gallery (coral), Code intro (magenta), empty browser (orange).

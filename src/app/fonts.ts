@@ -18,7 +18,7 @@ export const mona = Mona_Sans({
   display: "swap",
 });
 
-/** Mono labels, code + baked grid-tile text. Exposed as --font-plex-mono. */
+/** Code. Exposed as --font-plex-mono. */
 export const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
