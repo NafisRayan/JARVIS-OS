@@ -60,7 +60,8 @@ tight tracking breaks joined scripts.
   `destructive` charcoal with coral text, `ghost`, `link`. Presses shrink. 44px tall; small sizes extend their touch area.
 - **IconButton**: 40px charcoal circle (44px on touch); small sizes are bare.
 - **Tabs**: canvas track, selected item lifts to surface-2. No colour.
-- **Nav**: the Tools page's pill on every view (`tools-pill` track, white selected item, Tools type).
+- **Nav**: the Tools page's pill on every view (white selected item, Tools type). See-through `tools-pill` track on Tools,
+  the same grey as solid `tools-pill-solid` elsewhere so content scrolling under it stays hidden.
 - **SpotlightCard**: one or two per page, always a card, never a section background. Today: Getting started (violet),
   empty gallery (coral), Code intro (magenta), empty browser (orange).
 

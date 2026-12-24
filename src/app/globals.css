@@ -150,6 +150,8 @@
   --color-tools-chrome: rgb(46 46 46 / 0.72);
   --color-tools-chrome-hover: rgb(70 70 70 / 0.85);
   --color-tools-pill: rgb(255 255 255 / 0.16);
+  /* tools-pill over the canvas: the nav where page content scrolls under it. */
+  --color-tools-pill-solid: #303030;
   --color-tools-hairline: rgb(255 255 255 / 0.14);
   /* #8a8a8a keeps ≥4.5:1 on #030303 at the 10–13px mono sizes this token serves. */
   --color-tools-grey: #8a8a8a;

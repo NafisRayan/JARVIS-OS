@@ -19,7 +19,7 @@ export function DataSettingsPill({ activeView }: { activeView?: "data" | "settin
     );
 
   return (
-    <div className="flex shrink-0 items-center rounded-full bg-tools-pill p-1 backdrop-blur-[10px]">
+    <div className={cn("flex shrink-0 items-center rounded-full p-1", activeView ? "bg-tools-pill-solid" : "bg-tools-pill backdrop-blur-[10px]")}>
       {activeView && (
         <Button asChild variant="toolsNav" size="none" className={linkClass(false)}>
           <a href="#/tools">Tools</a>

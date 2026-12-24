@@ -17,7 +17,8 @@ type Props = {
 /** Floating Tools / Chat / Data / Settings capsule. It glides between three spots:
  * bottom-center (default, and always on phones), bottom-left inside the chat
  * sidebar footer (lg+), and top-right on Data and Settings (md+). It looks the
- * same on every view: the Tools page's chrome and type. */
+ * same on every view: the Tools page's chrome and type. Only Tools lets its
+ * images show through; elsewhere the pill is solid so controls can't. */
 export function PillNav({ view, hidden, dockedLeft }: Props) {
   const { containerRef, indicatorRef } = useSlidingIndicator<HTMLElement, HTMLSpanElement>(view);
   const compactLg = view === "chat" && dockedLeft;
@@ -47,7 +48,8 @@ export function PillNav({ view, hidden, dockedLeft }: Props) {
         // viewport (clamp), so the capsule fits every width from 320px phones
         // to ultra-wide without stepped jumps. whitespace-nowrap keeps the
         // single-row pill shape; max-w guards pathological locales.
-        "fixed z-50 flex max-w-[calc(100vw-16px)] items-center whitespace-nowrap rounded-full bg-tools-pill backdrop-blur-[10px]",
+        "fixed z-50 flex max-w-[calc(100vw-16px)] items-center whitespace-nowrap rounded-full",
+        view === "tools" ? "bg-tools-pill backdrop-blur-[10px]" : "bg-tools-pill-solid",
         compact ? "p-1" : "p-[clamp(3px,0.5vw,6px)]",
         "transition-[left,bottom,translate,opacity] duration-500 ease-tools",
         "bottom-[calc(16px+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 sm:bottom-[calc(38px+env(safe-area-inset-bottom))]",
