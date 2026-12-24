@@ -55,13 +55,17 @@ function plainText(children: ReactNode): string {
 
 type Source = { title: string; url: string };
 
-/** Pages the reply's web search returned. Search output is untrusted, so only
- * http(s) links are kept. */
+/** Pages the reply's web searches returned, across retries. Search output is
+ * untrusted, so only http(s) links are kept. */
 function webSources(m: UIMessage): Source[] {
-  const search = m.parts.find((part) => part.type === "tool-web_search" && "state" in part && part.state === "output-available") as
-    | { output?: { results?: Source[] } }
-    | undefined;
-  return (search?.output?.results ?? []).filter((s) => /^https?:\/\//i.test(s?.url ?? "") && URL.canParse(s.url)).slice(0, 3);
+  const byUrl = new Map<string, Source>();
+  for (const part of m.parts) {
+    if (part.type !== "tool-web_search" || !("state" in part) || part.state !== "output-available") continue;
+    for (const s of (part.output as { results?: Source[] } | undefined)?.results ?? []) {
+      if (/^https?:\/\//i.test(s?.url ?? "") && URL.canParse(s.url) && !byUrl.has(s.url)) byUrl.set(s.url, s);
+    }
+  }
+  return [...byUrl.values()].slice(0, 3);
 }
 
 function Sources({ sources }: { sources: Source[] }) {

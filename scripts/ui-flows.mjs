@@ -61,7 +61,7 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844
       await page.getByRole("dialog").waitFor();
     });
     await api("POST", "/api/setup", { picks: [], done: true });
-    const made = await (await api("POST", "/api/providers", { name: "Mock", kind: "ollama", baseUrl: "http://localhost:5175/v1", apiKey: "x", model: "mock-1" })).json();
+    const made = await (await api("POST", "/api/providers", { name: "Mock", kind: "ollama", baseUrl: "http://localhost:5175/v1", apiKey: "x", model: "mock-1", visionCapable: true })).json();
     if (made.provider) await api("PUT", "/api/providers", { activeId: made.provider.id });
     else console.log("provider seed:", JSON.stringify(made));
     for (const name of ["Thesis", "Garden"]) await api("POST", "/api/projects", { name });
@@ -103,6 +103,31 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844
       await open("/#/chat");
       await page.getByText(text).filter({ visible: true }).first().waitFor();
       if ((await page.locator("p.whitespace-pre-wrap", { hasText: "What is on my list?" }).count()) > before - 1) throw new Error("the original came back after a reload");
+    });
+    await flow("large-photo-is-shrunk", async () => {
+      // Noise barely compresses, so this is a worst-case phone photo.
+      const big = await page.evaluate(async () => {
+        const c = new OffscreenCanvas(3000, 2250);
+        const x = c.getContext("2d");
+        const d = x.createImageData(3000, 2250);
+        for (let i = 0; i < d.data.length; i += 65536) crypto.getRandomValues(d.data.subarray(i, i + 65536));
+        for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255;
+        x.putImageData(d, 0, 0);
+        const bytes = new Uint8Array(await (await c.convertToBlob({ type: "image/jpeg", quality: 0.9 })).arrayBuffer());
+        let s = "";
+        for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+        return btoa(s);
+      });
+      const buffer = Buffer.from(big, "base64");
+      if (buffer.length < 4.5e6) throw new Error("test photo too small to prove anything");
+      await page.locator("input[type=file][multiple]").first().setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer });
+      await page.getByAltText("Attached image").waitFor();
+      const [req] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/chat")), page.getByRole("button", { name: "Send" }).click()]);
+      const sent = req.postDataBuffer().length;
+      if (sent > 1.5e6) throw new Error(`sent ${sent} bytes`);
+      console.log(`      ${size}: ${(buffer.length / 1e6).toFixed(1)} MB photo, ${(sent / 1e6).toFixed(2)} MB request`);
+      await by("button", "Send").waitFor({ timeout: 20000 });
+      await page.waitForTimeout(500);
     });
     await flow("message-menu-delete", async () => {
       await by("button", /more actions/i).last().click();

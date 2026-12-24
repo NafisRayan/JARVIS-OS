@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { UIMessage } from "ai";
 import { MessageList } from "@/components/chat/MessageList";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { fitWithin } from "@/lib/image-shrink";
 import { useVoiceOut } from "@/hooks/useVoiceOut";
 
 const user = (text: string, extra: UIMessage["parts"] = []): UIMessage => ({ id: "u1", role: "user", parts: [{ type: "text", text }, ...extra] });
@@ -44,6 +45,13 @@ describe("chat messages", () => {
     expect(screen.getByRole("link", { name: "site" })).toHaveAttribute("href", "https://x.example/api/videos/7");
   });
 
+  it("finds sources from a retried search", () => {
+    const search = (id: string, results: unknown[]) => ({ type: "tool-web_search", toolCallId: id, state: "output-available", input: {}, output: { results } });
+    const hit = { title: "Found", url: "https://found.example/" };
+    list([reply("text", [search("1", []), search("2", [hit]), search("3", [hit])])]);
+    expect(screen.getAllByRole("link", { name: "Found" })).toHaveLength(1);
+  });
+
   it("links web sources but drops unsafe or broken ones", () => {
     const results = [
       { title: "Good", url: "https://www.news.example/a" },
@@ -54,6 +62,15 @@ describe("chat messages", () => {
     expect(screen.getByRole("link", { name: "Good" })).toHaveTextContent("news.example");
     expect(screen.queryByRole("link", { name: "Script" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Broken" })).toBeNull();
+  });
+});
+
+describe("photo size", () => {
+  it("shrinks to 1024 px on the long side and never enlarges", () => {
+    expect(fitWithin(4032, 3024)).toEqual({ width: 1024, height: 768 });
+    expect(fitWithin(3024, 4032)).toEqual({ width: 768, height: 1024 });
+    expect(fitWithin(640, 480)).toEqual({ width: 640, height: 480 });
+    expect(fitWithin(9000, 2)).toEqual({ width: 1024, height: 1 });
   });
 });
 

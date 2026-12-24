@@ -468,15 +468,6 @@ export async function uploadAttachment(file: File): Promise<Attachment> {
   return data;
 }
 
-export function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-
 function HiddenFileInput({ onFiles, ...props }: { onFiles: (files: File[]) => Promise<void> } & Pick<ComponentProps<"input">, "ref" | "accept" | "capture" | "multiple">) {
   return (
     <Input

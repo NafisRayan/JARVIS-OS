@@ -4,13 +4,13 @@ import { useState } from "react";
 import { ArrowUp, Mic, Square, X } from "lucide-react";
 import type { AgentMode } from "@/lib/jarvis-agent";
 import { cn } from "@/lib/cn";
+import { shrinkImage } from "@/lib/image-shrink";
 import {
   AttachmentChips,
   ContextPicker,
   AttachButton,
   GenerationParamsButton,
   QueueChips,
-  readAsDataUrl,
   uploadAttachment,
   type Attachment,
 } from "@/components/chat/parity/ChatExtras";
@@ -65,7 +65,7 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
         if (f.type.startsWith("image/")) {
           if (keptFirstImage) continue;
           keptFirstImage = true;
-          if (visionCapable) chat.setImage(await readAsDataUrl(f));
+          if (visionCapable) chat.setImage(await shrinkImage(f));
           else setUploadErr("Active model doesn't support images");
         } else {
           nextAttachments.push(await uploadAttachment(f));
