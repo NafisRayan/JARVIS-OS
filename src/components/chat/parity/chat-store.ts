@@ -1,9 +1,10 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
+import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from "ai";
+import { fitImages } from "@/lib/image-budget";
 
-/* Chat context shared by both UIs: the active project and persona travel
+/* Chat context shared across the app: the active project and persona travel
  * with every /api/chat request (including automatic re-sends after a tool
  * approval), together with non-secret client device details. */
 
@@ -53,7 +54,7 @@ export function useChatContext(): ChatContext {
 }
 
 /** Message ids the active chat view holds (bootstrap + live merges), synced
- * from both UIs on every history/messages change and sent with each request
+ * from the chat view on every history/messages change and sent with each request
  * so the server's save reconcile can tell "this client dropped the id"
  * (delete) from "this client is viewing a different session" (spare). Module
  * state like ChatContext — never persisted to localStorage. */
@@ -89,12 +90,15 @@ export function clientDevice() {
   };
 }
 
-/** Options to spread into useChat in both skins. */
+/** Options to spread into useChat. */
 export function parityChatOptions() {
   return {
     transport: new DefaultChatTransport({
       api: "/api/chat",
       body: () => ({ ...getChatContext(), clientDevice: clientDevice(), knownIds: knownMessageIds }),
+      prepareSendMessagesRequest: ({ id, messages, body, trigger, messageId }) => ({
+        body: { ...body, id, messages: fitImages(messages), trigger, messageId },
+      }),
     }),
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
   };
@@ -104,10 +108,10 @@ export function parityChatOptions() {
  * survives a reload — the server otherwise only saves at stream end.
  * `knownIds` scopes the server's reconcile to the ids the view held before
  * the edit, so dropped ids are cleaned up but other sessions' rows survive. */
-export function persistTranscript(messages: unknown[], knownIds?: string[]) {
+export function persistTranscript(messages: UIMessage[], knownIds?: string[]) {
   void fetch("/api/chat", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages, ...(knownIds ? { knownIds } : {}) }),
+    body: JSON.stringify({ messages: fitImages(messages), ...(knownIds ? { knownIds } : {}) }),
   }).catch(() => {});
 }

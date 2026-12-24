@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
-import { useOsView } from "@/components/os/hooks/useOsView";
+import { useView } from "@/components/shell/useView";
 import { useCloseOnLeave } from "@/hooks/useCloseOnLeave";
 import { CheckField, Field, Hint, IconButton, SectionCard, Status, SubHeading } from "@/components/shared/kit";
 import { Option, SelectMenu } from "@/components/shared/select-menu";
@@ -34,12 +33,11 @@ const PICKS: Array<[string, string]> = [
   ["code", "💻 Running code"],
 ];
 
-/** /os keeps the chat view mounted but hidden behind the other views. Dialogs
+/** The shell keeps the chat view mounted but hidden behind the other views. Dialogs
  * are portalled out of that hidden pane, so they must check it themselves. */
 function useChatVisible() {
-  const pathname = usePathname() ?? "";
-  const [view] = useOsView();
-  return !pathname.startsWith("/os") || view === "chat";
+  const [view] = useView();
+  return view === "chat";
 }
 
 export function useSetup() {
@@ -320,7 +318,7 @@ export function GuideButton() {
   );
 }
 
-/** Share-target landing: /os?shared=<inboxId> → Improve / Ask / Save note. */
+/** Share-target landing: /?shared=<inboxId> → Improve / Ask / Save note. */
 export function SharedSheet({ onAsk, onImprove }: { onAsk: (text: string) => void; onImprove: (text: string) => void }) {
   const visible = useChatVisible();
   const [item, setItem] = useState<{ id: number; content: string; name: string; kind: string } | null>(null);

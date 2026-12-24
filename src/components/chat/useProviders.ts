@@ -110,7 +110,7 @@ const JSON_HEADERS = { "Content-Type": "application/json" } as const;
 
 /** Provider profiles for Settings and the composer quick-switch: list,
  * create/update, delete, activate, and /models lookup for a draft. Shared by
- * both skins; each skin renders its own markup. State lives in the module
+ * the chat header and Settings; callers render the markup. State lives in the module
  * store (providers-store.ts), so every mounted instance sees each change. */
 export function useProviders() {
   const { providers, activeId, active, error } = useSyncExternalStore(
@@ -183,7 +183,7 @@ export function useProviders() {
 
 type ProvidersApi = ReturnType<typeof useProviders>;
 
-/** Add/edit form state for the Settings profile sections (both skins). */
+/** Add/edit form state for the Settings profile section. */
 export function useProviderEditor(api: ProvidersApi) {
   const confirm = useConfirm();
   const [editing, setEditing] = useState<{ id?: number; draft: ProviderDraft } | null>(null);

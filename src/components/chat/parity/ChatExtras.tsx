@@ -11,6 +11,7 @@ import {
   Copy,
   Ellipsis,
   FileText,
+  Paperclip,
   Pencil,
   RefreshCw,
   Share2,
@@ -19,7 +20,6 @@ import {
   Trash2,
   Volume2,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Hint, IconButton, SectionCard } from "@/components/shared/kit";
@@ -240,7 +240,6 @@ export function MessageActions({
   onDelete,
   onReadAloud,
   onSelectVersion,
-  hideCopy = false,
 }: {
   message: UIMessage;
   question?: string;
@@ -250,8 +249,6 @@ export function MessageActions({
   onDelete?: () => void;
   onReadAloud?: () => void;
   onSelectVersion?: (i: number) => void;
-  /** The caller already shows its own copy button. */
-  hideCopy?: boolean;
 }) {
   const t = useT();
   const text = message.parts
@@ -278,11 +275,9 @@ export function MessageActions({
   return (
     <div className="flex flex-wrap items-center gap-0.5 text-muted-foreground">
       {onSelectVersion && <VersionSwitcher message={message} onSelect={onSelectVersion} />}
-      {!hideCopy && (
-        <IconButton label={t("action.copy")} size="icon-sm" onClick={() => void navigator.clipboard.writeText(text)}>
-          <Copy />
-        </IconButton>
-      )}
+      <IconButton label={t("action.copy")} size="icon-sm" onClick={() => void navigator.clipboard.writeText(text)}>
+        <Copy />
+      </IconButton>
       {isAssistant && onReadAloud && (
         <IconButton label={t("action.readAloud")} size="icon-sm" onClick={onReadAloud}>
           <Volume2 />
@@ -461,7 +456,7 @@ export function GenerationParamsButton() {
 
 /* ---------------- 5.4 Attachments + camera ---------------- */
 export type Attachment = { name: string; block: string; truncated: boolean };
-export const ATTACHMENT_ACCEPT =
+const ATTACHMENT_ACCEPT =
   ".pdf,.txt,.md,.json,.csv,.tsv,.xml,.yaml,.yml,.log,.html,.css,.js,.jsx,.ts,.tsx,.py,.go,.rs,.java,.kt,.c,.cpp,.h,.cs,.php,.sh,.sql,.swift,.rb";
 
 export async function uploadAttachment(file: File): Promise<Attachment> {
@@ -473,90 +468,61 @@ export async function uploadAttachment(file: File): Promise<Attachment> {
   return data;
 }
 
-export function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-
-/** Icon button that opens the file picker. The input resets only after
- * `onFiles` settles: resetting first invalidates the File handle in some
- * Chromium builds (see DocumentsSection). */
-export function FileIconButton({
-  label,
-  icon: Icon,
-  onFiles,
-  disabled,
-  ...input
-}: {
-  label: string;
-  icon: LucideIcon;
-  onFiles: (files: File[]) => Promise<void>;
-  disabled?: boolean;
-} & Pick<ComponentProps<"input">, "accept" | "capture" | "multiple">) {
-  const ref = useRef<HTMLInputElement>(null);
+function HiddenFileInput({ onFiles, ...props }: { onFiles: (files: File[]) => Promise<void> } & Pick<ComponentProps<"input">, "ref" | "accept" | "capture" | "multiple">) {
   return (
-    <>
-      <IconButton label={label} disabled={disabled} onClick={() => ref.current?.click()}>
-        <Icon />
-      </IconButton>
-      <Input
-        ref={ref}
-        type="file"
-        hidden
-        {...input}
-        onChange={(e) => {
-          const el = e.target;
-          const files = Array.from(el.files ?? []);
-          if (!files.length) return;
-          void onFiles(files).finally(() => {
-            el.value = "";
-          });
-        }}
-      />
-    </>
+    <Input
+      type="file"
+      hidden
+      {...props}
+      onChange={(e) => {
+        const el = e.target;
+        const files = Array.from(el.files ?? []);
+        // Reset only after `onFiles` settles: resetting first invalidates the
+        // File handle in some Chromium builds.
+        if (files.length) void onFiles(files).finally(() => (el.value = ""));
+      }}
+    />
   );
 }
 
-export function AttachButtons({ onFile, onPhoto, disabled }: { onFile: (a: Attachment) => void; onPhoto?: (dataUrl: string) => void; disabled?: boolean }) {
+/** Attach button. On touch devices that can send photos it offers the camera
+ * too: the Android app's file picker has no camera of its own. */
+export function AttachButton({ photo, onFiles }: { photo: boolean; onFiles: (files: File[]) => Promise<void> }) {
   const t = useT();
-  const [err, setErr] = useState("");
-  async function attempt(fn: () => Promise<void>) {
-    setErr("");
-    try {
-      await fn();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Attach failed");
-    }
-  }
+  const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  useCloseOnLeave(open, () => setOpen(false));
+
   return (
-    <span className="inline-flex items-center gap-1">
-      <FileIconButton
-        label={t("attach.file")}
-        icon={FileText}
-        accept={ATTACHMENT_ACCEPT}
-        disabled={disabled}
-        onFiles={([file]) => attempt(async () => onFile(await uploadAttachment(file)))}
-      />
-      {onPhoto && (
-        <FileIconButton
-          label={t("attach.camera")}
-          icon={Camera}
-          accept="image/*"
-          capture="environment"
-          disabled={disabled}
-          onFiles={([file]) => attempt(async () => onPhoto(await readAsDataUrl(file)))}
-        />
+    <>
+      <IconButton
+        label="Upload image or file"
+        className={photo ? "[@media(pointer:coarse)]:hidden" : undefined}
+        onClick={() => fileRef.current?.click()}
+      >
+        <Paperclip />
+      </IconButton>
+      {photo && (
+        <DropdownMenu open={open} onOpenChange={setOpen}>
+          <DropdownMenuTrigger asChild>
+            <IconButton label="Attach" className="hidden [@media(pointer:coarse)]:inline-flex">
+              <Paperclip />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem onSelect={() => cameraRef.current?.click()}>
+              <Camera aria-hidden /> {t("attach.camera")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
+              <Paperclip aria-hidden /> {t("attach.file")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
-      {err && (
-        <span role="alert" className="text-sm text-destructive">
-          {err}
-        </span>
-      )}
-    </span>
+      <HiddenFileInput ref={fileRef} accept={`image/*,${ATTACHMENT_ACCEPT}`} multiple onFiles={onFiles} />
+      {photo && <HiddenFileInput ref={cameraRef} accept="image/*" capture="environment" onFiles={onFiles} />}
+    </>
   );
 }
 

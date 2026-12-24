@@ -62,7 +62,7 @@ Everything else works without any keys.
 ## 5. Chatting
 
 Type in the composer and press Enter. Replies stream in with per-message actions:
-**Copy · Read aloud · Good/Bad · Regenerate · Edit** — and each reply is spoken aloud automatically.
+**Copy · Read aloud · Regenerate · Share · Save as note · Delete** (and **Edit** on your own messages) — and each reply is spoken aloud automatically.
 
 ![Reply rendered](qa-evidence/features/chat/screens/02-reply-rendered.png)
 
@@ -70,7 +70,7 @@ Type in the composer and press Enter. Replies stream in with per-message actions
 
 ![Multi-turn reply](qa-evidence/features/chat/screens/03-multiturn-reply.png)
 
-- **New chat** clears the transcript and shows the suggestion chips (Latest news · My to-do list · My schedule · Check my email · Quiz me · Explore a topic):
+- **New session** starts a fresh chat (the old one stays in the sidebar) and an empty chat shows the suggestion chips (Latest news · My to-do list · My schedule · Check my email · Quiz me · Explore a topic):
 
 ![Empty state with chips](qa-evidence/features/chat/screens/06-empty-state-chips.png)
 
@@ -203,7 +203,7 @@ The result is rendered directly in the chat and stored (gallery API: `/api/image
 
 ## 16. My data — manage everything
 
-The **My data** page (`/os#/data`, or `/basic/data` from the classic sidebar) is your control panel:
+The **My data** page (`/#/data`) is your control panel:
 **To-dos** (add/complete/delete) · **Notes** (add/delete) · **JARVIS's memory** (view/add/**Forget** — forgotten memories stop influencing replies immediately) · **Reminders** · **Events** · **Chat history search + export** · **Automations**.
 
 ![My data page](qa-evidence/features/data/screens/01-data-page.png)

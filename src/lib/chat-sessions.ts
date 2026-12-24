@@ -51,9 +51,8 @@ function validQuiz(value: unknown): QuizData | null {
   return { title, questions: checked };
 }
 
-/** Appends messages not yet in `history` (matched by id). Shared by the /os
- * and /basic chat clients so finished exchanges land in the history lists in
- * both UIs without double-inserting across reloads. */
+/** Appends messages not yet in `history` (matched by id). Finished
+ * exchanges land in the history list without double-inserting across reloads. */
 export function mergeHistory(history: UIMessage[], messages: UIMessage[]): UIMessage[] {
   const known = new Set(history.map((m) => m.id));
   const fresh = messages.filter((m) => !known.has(m.id));

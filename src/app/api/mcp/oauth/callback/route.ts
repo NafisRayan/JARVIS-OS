@@ -18,5 +18,5 @@ export async function GET(request: Request) {
       result = "error";
     }
   }
-  return NextResponse.redirect(new URL(`/os?mcp=${result}#/settings`, url.origin));
+  return NextResponse.redirect(new URL(`/?mcp=${result}#/settings`, url.origin));
 }

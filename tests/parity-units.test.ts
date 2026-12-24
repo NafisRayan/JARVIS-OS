@@ -186,10 +186,10 @@ describe("theme contrast (9.1)", () => {
     ["--primary-foreground", "--primary"],
     ["--secondary-foreground", "--secondary"],
     ["--destructive", "--background"],
-    ["--color-os-bright", "--color-os-bg"],
-    ["--color-os-grey", "--color-os-bg"],
-    ["--color-os-soft", "--color-os-panel"],
-    ["--color-os-ink", "--color-os-bright"],
+    ["--color-tools-bright", "--color-tools-bg"],
+    ["--color-tools-grey", "--color-tools-bg"],
+    ["--color-tools-soft", "--color-tools-panel"],
+    ["--color-tools-ink", "--color-tools-bright"],
   ] as const;
   it.each(PAIRS.flatMap(([fg, bg]) => [["dark", fg, bg], ["light", fg, bg]] as const))("%s: %s on %s ≥ 4.5:1", (theme, fg, bg) => {
     const block = theme === "dark" ? dark : light;

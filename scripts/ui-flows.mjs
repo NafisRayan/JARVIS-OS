@@ -49,48 +49,91 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844
     await page.getByRole("alert").filter({ hasText: /wrong/i }).waitFor();
     await page.getByLabel("Passphrase").fill(process.env.PARITY_PASSPHRASE);
     await page.keyboard.press("Enter");
-    await page.waitForURL(/\/os/);
+    await page.waitForURL(`${base}/`);
   });
   const api = (method, url, data) => ctx.request.fetch(base + url, { method, data, headers: { origin: base } });
   const { providers } = await (await api("GET", "/api/providers")).json();
   if (!providers.length) {
     await flow("setup-wizard", async () => {
-      await open("/os#/chat");
+      await open("/#/chat");
       await page.getByRole("dialog").waitFor();
       await page.keyboard.press("Escape");
       await page.getByRole("dialog").waitFor();
     });
     await api("POST", "/api/setup", { picks: [], done: true });
-    const made = await (await api("POST", "/api/providers", { name: "Mock", kind: "ollama", baseUrl: "http://localhost:5175/v1", apiKey: "x", model: "mock-1" })).json();
+    const made = await (await api("POST", "/api/providers", { name: "Mock", kind: "ollama", baseUrl: "http://localhost:5175/v1", apiKey: "x", model: "mock-1", visionCapable: true })).json();
     if (made.provider) await api("PUT", "/api/providers", { activeId: made.provider.id });
     else console.log("provider seed:", JSON.stringify(made));
     for (const name of ["Thesis", "Garden"]) await api("POST", "/api/projects", { name });
   }
 
-  for (const [skin, url, box] of [["os", "/os#/chat", "Type a message"], ["basic", "/basic", "Ask JARVIS anything"]]) {
-    await flow(`${skin}-chat-send`, async () => {
-      await open(url);
-      await page.getByPlaceholder(box).fill("What is on my list?");
+  {
+    await flow("chat-send", async () => {
+      await open("/#/chat");
+      await page.getByPlaceholder("Type a message").fill("What is on my list?");
       await page.keyboard.press("Enter");
       await page.getByText("All systems nominal", { exact: false }).last().waitFor({ timeout: 20000 });
     });
-    await flow(`${skin}-model-picker`, async () => {
+    await flow("model-picker", async () => {
       await by("combobox", /model/i).or(by("button", /model/i)).first().click();
       for (const [term, pick] of [["-2", "mock-2"], ["-1", "mock-1"]]) {
         await page.getByPlaceholder("Search models…").fill(term);
         await page.waitForTimeout(300);
-        await page.screenshot({ path: join(out, `${size}-${skin}-model-search.png`) });
+        await page.screenshot({ path: join(out, `${size}-model-search.png`) });
         await page.keyboard.press("Enter");
         await by("button", new RegExp(`current: ${pick}`)).waitFor();
         if (term === "-2") await by("button", /change model/i).click();
       }
     });
     await page.keyboard.press("Escape");
-    await flow(`${skin}-message-menu-delete`, async () => {
+    await flow("edit-message", async () => {
+      const text = `Edited ${Date.now()}`;
+      const mine = page.getByText("What is on my list?", { exact: true }).filter({ visible: true });
+      const before = await mine.count();
+      const edit = by("button", "Edit").last();
+      await edit.click({ force: true });
+      await page.getByLabel("Edit message").press("Escape");
+      if ((await mine.count()) !== before) throw new Error("cancel lost the message");
+      await edit.click({ force: true });
+      await page.getByLabel("Edit message").fill(text);
+      await page.screenshot({ path: join(out, `${size}-message-editor.png`) });
+      await page.keyboard.press("Enter");
+      await page.getByText("All systems nominal", { exact: false }).last().waitFor({ timeout: 20000 });
+      await page.waitForTimeout(1500);
+      await open("/#/chat");
+      await page.getByText(text).filter({ visible: true }).first().waitFor();
+      if ((await page.locator("p.whitespace-pre-wrap", { hasText: "What is on my list?" }).count()) > before - 1) throw new Error("the original came back after a reload");
+    });
+    await flow("large-photo-is-shrunk", async () => {
+      // Noise barely compresses, so this is a worst-case phone photo.
+      const big = await page.evaluate(async () => {
+        const c = new OffscreenCanvas(3000, 2250);
+        const x = c.getContext("2d");
+        const d = x.createImageData(3000, 2250);
+        for (let i = 0; i < d.data.length; i += 65536) crypto.getRandomValues(d.data.subarray(i, i + 65536));
+        for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255;
+        x.putImageData(d, 0, 0);
+        const bytes = new Uint8Array(await (await c.convertToBlob({ type: "image/jpeg", quality: 0.9 })).arrayBuffer());
+        let s = "";
+        for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+        return btoa(s);
+      });
+      const buffer = Buffer.from(big, "base64");
+      if (buffer.length < 4.5e6) throw new Error("test photo too small to prove anything");
+      await page.locator("input[type=file][multiple]").first().setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer });
+      await page.getByAltText("Attached image").waitFor();
+      const [req] = await Promise.all([page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/chat")), page.getByRole("button", { name: "Send" }).click()]);
+      const sent = req.postDataBuffer().length;
+      if (sent > 1.5e6) throw new Error(`sent ${sent} bytes`);
+      console.log(`      ${size}: ${(buffer.length / 1e6).toFixed(1)} MB photo, ${(sent / 1e6).toFixed(2)} MB request`);
+      await by("button", "Send").waitFor({ timeout: 20000 });
+      await page.waitForTimeout(500);
+    });
+    await flow("message-menu-delete", async () => {
       await by("button", /more actions/i).last().click();
       await page.getByRole("menuitem", { name: /delete/i }).waitFor();
       await page.waitForTimeout(300);
-      await page.screenshot({ path: join(out, `${size}-${skin}-message-menu.png`) });
+      await page.screenshot({ path: join(out, `${size}-message-menu.png`) });
       const replies = page.getByText("All systems nominal", { exact: false }).filter({ visible: true });
       const before = await replies.count();
       await page.getByRole("menuitem", { name: /delete/i }).click();
@@ -98,34 +141,42 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844
       if ((await replies.count()) !== before - 1) throw new Error("reply not deleted");
     });
     await page.keyboard.press("Escape");
-    await flow(`${skin}-generation-settings`, async () => {
+    await flow("generation-settings", async () => {
       await by("button", /generation/i).first().click();
       await page.getByRole("slider").first().waitFor();
       await page.waitForTimeout(400);
     });
     await page.keyboard.press("Escape");
-    await flow(`${skin}-guide`, async () => {
+    await flow("guide", async () => {
       await by("button", /guide|help/i).first().click();
       await page.getByRole("dialog").waitFor();
       await page.waitForTimeout(600);
     });
     await page.keyboard.press("Escape");
-    if (mobile) await flow(`${skin}-sidebar-sheet`, async () => {
+    if (mobile) await flow("sidebar-sheet", async () => {
       await by("button", /sidebar|sessions|menu|history/i).first().click();
       await page.getByRole("dialog").waitFor();
       await page.waitForTimeout(700);
     });
   }
 
-  await flow("os-project-picker", async () => {
-    await open("/os#/chat");
+  await flow("project-picker", async () => {
+    await open("/#/chat");
     await by("combobox", /project/i).first().click();
     await page.getByRole("option", { name: "Garden" }).first().waitFor();
   });
   await page.keyboard.press("Escape");
 
+  await flow("old-urls-still-work", async () => {
+    for (const [from, to] of [["/os", "/#/tools"], ["/os#/chat", "/#/chat"], ["/basic", "/#/chat"], ["/basic/data", "/#/data"], ["/settings", "/#/settings"], ["/phantom", "/#/tools"], ["/os?shared=7#/chat", "/#/chat"]]) {
+      await open(from);
+      const at = new URL(page.url());
+      const got = at.pathname + (at.hash || "#/tools");
+      if (got !== to) throw new Error(`${from} went to ${page.url()}`);
+    }
+  });
   await flow("data-todo-add-delete-undo", async () => {
-    await open("/basic/data");
+    await open("/#/data");
     const text = `Todo ${size} ${Date.now()}`;
     await page.getByPlaceholder("New to-do…").fill(text);
     await page.keyboard.press("Enter");
@@ -138,32 +189,24 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844
   });
 
   for (const topic of ["Model", "Knowledge", "Channels", "Automation", "System"]) {
-    await flow(`os-settings-${topic.toLowerCase()}`, async () => {
-      if (topic === "Model") await open("/os#/settings");
+    await flow(`settings-${topic.toLowerCase()}`, async () => {
+      if (topic === "Model") await open("/#/settings");
       await by("tab", topic).click();
       await page.waitForTimeout(900);
       if (await page.getByText(/failed to load/i).filter({ visible: true }).count()) throw new Error("load failure shown");
     });
-    await flow(`basic-settings-${topic.toLowerCase()}`, async () => {
-      await open("/basic/settings");
-      if (mobile) { await by("button", /topics/i).first().click(); await page.waitForTimeout(500); }
-      await by("button", new RegExp(`^${topic}`)).first().click();
-      await page.waitForTimeout(900);
-      if (await page.getByText(/failed to load/i).filter({ visible: true }).count()) throw new Error("load failure shown");
-    });
-    if (topic !== "System") await open("/os#/settings");
   }
   await flow("settings-autosave", async () => {
-    await open("/os#/settings");
+    await open("/#/settings");
     const city = page.getByLabel("Location").filter({ visible: true }).first();
-    await city.fill(`Dhaka ${size}`);
+    const name = `Dhaka ${Date.now()}`; // new each run, or nothing would save
+    await city.fill(name);
     await page.getByText(/^Saved/).first().waitFor();
-    await open("/basic/settings");
     const got = await (await api("GET", "/api/settings")).json();
-    if (!JSON.stringify(got).includes(`Dhaka ${size}`)) throw new Error("not persisted");
+    if (!JSON.stringify(got).includes(name)) throw new Error("not persisted");
   });
   await flow("api-key-pause-keeps-whole-key", async () => {
-    await open("/os#/settings");
+    await open("/#/settings");
     const sent = [];
     page.on("request", (r) => r.method() === "PUT" && r.url().endsWith("/api/settings") && sent.push(r.postDataJSON()));
     const key = page.getByLabel("API key", { exact: true }).filter({ visible: true });
@@ -177,7 +220,7 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844
   });
   await flow("back-closes-overlays", async () => {
     for (const openOverlay of [() => by("button", /guide|help/i).first().click(), () => by("button", /change model/i).click(), ...(mobile ? [] : [() => by("button", "Chat options").first().click({ force: true })])]) {
-      await open("/os#/tools");
+      await open("/#/tools");
       await page.evaluate(() => void (location.hash = "#/chat"));
       await page.waitForTimeout(800);
       await openOverlay();
@@ -191,7 +234,7 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844
   await flow("agent-mode-needs-enter", async () => {
     const made = await api("POST", "/api/code/workspaces", { name: `Keys ${size}` });
     if (!made.ok()) throw new Error(`workspace: ${made.status()} ${await made.text()}`);
-    await open("/os#/code");
+    await open("/#/code");
     const sent = [];
     page.on("request", (r) => r.method() === "PATCH" && sent.push(r.postData()));
     await by("tab", "Sandbox").focus();
@@ -204,17 +247,17 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844
     if (sent.length) throw new Error(`letter key sent ${sent}`);
   });
   if (mobile) await flow("drawer-closes-when-docked", async () => {
-    await open("/basic");
-    await by("button", /sidebar|menu/i).first().click();
-    await page.getByRole("dialog").waitFor();
+    await open("/#/chat");
+    await by("button", /sidebar|sessions|menu|history/i).first().click();
+    await page.locator("[data-slot=sheet-content]").waitFor();
     await page.setViewportSize({ width: 1180, height: 820 });
     await page.waitForTimeout(700);
-    const left = await page.getByRole("dialog").count();
+    const left = await page.locator("[data-slot=sheet-content]").count();
     await page.setViewportSize({ width, height });
     if (left) throw new Error("drawer still open at 1180px");
   });
   if (mobile) await flow("code-workspaces-sheet", async () => {
-    await open("/os#/code");
+    await open("/#/code");
     await by("button", /workspace/i).first().click();
     await page.getByRole("dialog").waitFor();
     await page.waitForTimeout(700);

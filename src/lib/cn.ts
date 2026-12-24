@@ -2,20 +2,20 @@ import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
 /* tailwind-merge needs to know the project's custom tokens, otherwise
- * `text-os-grey` and `text-[10px]` are guessed wrongly and one is dropped. */
+ * `text-tools-grey` and `text-[10px]` are guessed wrongly and one is dropped. */
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
       color: [
-        "os-bg", "os-panel", "os-field", "os-tag", "os-chrome", "os-chrome-hover", "os-pill", "os-hairline",
-        "os-grey", "os-grey-2", "os-soft", "os-ink", "os-bright",
+        "tools-bg", "tools-panel", "tools-field", "tools-tag", "tools-chrome", "tools-chrome-hover", "tools-pill", "tools-hairline",
+        "tools-grey", "tools-grey-2", "tools-soft", "tools-ink", "tools-bright",
         "surface", "surface-hover", "muted", "link", "success", "danger", "warning",
         "accent-deep", "accent-soft", "on-accent-soft", "on-brand", "knob", "on-knob",
       ],
     },
     classGroups: {
-      "font-family": [{ font: ["os-sans", "os-mono"] }],
-      ease: [{ ease: ["os"] }],
+      "font-family": [{ font: ["tools-sans", "tools-mono"] }],
+      ease: [{ ease: ["tools"] }],
       duration: [{ duration: ["250", "450"] }],
     },
   },

@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 export const DOCKED = "(min-width: 64rem)";
 
 /**
- * Close an overlay when its page goes away underneath it. /os keeps every view
+ * Close an overlay when its page goes away underneath it. The shell keeps every view
  * mounted and switches by hash, so without this a dialog opened in Chat stays
  * on top of Tools after browser Back.
  */

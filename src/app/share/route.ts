@@ -26,12 +26,12 @@ async function handle(request: Request, fields: { title?: string; text?: string;
       ).id;
     } else {
       const text = [fields.title, fields.text, fields.url].filter((s) => s && s.trim()).join("\n").trim();
-      if (!text) return NextResponse.redirect(new URL("/os", origin), 303);
+      if (!text) return NextResponse.redirect(new URL("/", origin), 303);
       id = (await addInboxItem({ kind: classifyText(text), content: text, fromDeviceName: "Share sheet" })).id;
     }
-    return NextResponse.redirect(new URL(`/os?shared=${id}#/chat`, origin), 303);
+    return NextResponse.redirect(new URL(`/?shared=${id}#/chat`, origin), 303);
   } catch {
-    return NextResponse.redirect(new URL("/os?shared=error#/chat", origin), 303);
+    return NextResponse.redirect(new URL("/?shared=error#/chat", origin), 303);
   }
 }
 

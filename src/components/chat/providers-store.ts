@@ -26,7 +26,7 @@ type ListBody = {
 
 const INITIAL: ProvidersState = { providers: null, activeId: null, active: null, error: "" };
 
-/** Module-level store shared by every useProviders instance. /os keeps the
+/** Module-level store shared by every useProviders instance. The shell keeps the
  * chat header and Settings mounted at once, so a profile added, activated or
  * deleted in one must reach the other without a reload. Pure (no React). */
 let state: ProvidersState = INITIAL;

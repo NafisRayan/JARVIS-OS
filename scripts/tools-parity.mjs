@@ -1,4 +1,4 @@
-// Visual contract for /os#/tools. Captures every rendered element's computed
+// Visual contract for /#/tools. Captures every rendered element's computed
 // styles + geometry, plus list-view screenshots, across viewports and states.
 //
 //   node scripts/tools-parity.mjs capture <baseUrl> <outDir>
@@ -70,7 +70,7 @@ async function capture(baseUrl, outDir) {
     await ctx.addInitScript((t) => localStorage.setItem("jarvis-theme", t), theme);
     const page = await ctx.newPage();
     await page.clock.setFixedTime(new Date("2026-01-01T12:00:00Z"));
-    await page.goto(`${baseUrl}/os#/tools`, { waitUntil: "load" });
+    await page.goto(`${baseUrl}/#/tools`, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForSelector('[aria-label="Search tools"]', { state: "attached" });
     // "LOADING TILES" must be gone; on a busy machine that takes a while.

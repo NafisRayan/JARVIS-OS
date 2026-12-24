@@ -23,8 +23,13 @@ export default function AppError({
       >
         <div className="grid gap-2">
           <Button onClick={() => reset()}>Try again</Button>
-          <Button asChild variant="outline">
-            <a href="/os">Back to JARVIS</a>
+          <Button
+            variant="outline"
+            // Full page load: a client navigation could keep the broken state.
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            onClick={() => window.location.assign("/")}
+          >
+            Back to JARVIS
           </Button>
         </div>
       </CenteredCard>

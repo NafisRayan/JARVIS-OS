@@ -9,7 +9,7 @@ import {
   VIEWPORT_WIDTH,
   type BrowserPageSnapshot,
 } from "@/lib/browser-runtime";
-import { parseView } from "@/components/os/hooks/useOsView";
+import { parseView } from "@/components/shell/useView";
 
 const sampleSnapshot: BrowserPageSnapshot = {
   url: "https://shop.example.com/cart",
@@ -85,7 +85,7 @@ describe("Agent Browser security & approval policies", () => {
     });
   });
 
-  it("parses #/browser hash route in useOsView", () => {
+  it("parses #/browser hash route in useView", () => {
     expect(parseView("#/browser")).toBe("browser");
   });
 

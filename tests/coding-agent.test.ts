@@ -181,8 +181,8 @@ describe("Coding workspaces DB + API routes", () => {
     expect(delRes.status).toBe(200);
   });
 
-  it("parses #/code view in /os navigation", async () => {
-    const { parseView } = await import("@/components/os/hooks/useOsView");
+  it("parses #/code view in the navigation", async () => {
+    const { parseView } = await import("@/components/shell/useView");
     expect(parseView("#/code")).toBe("code");
   });
 });

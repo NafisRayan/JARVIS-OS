@@ -73,40 +73,40 @@
 }
 
 /*
- * Tools-page theme (/os#/tools and the floating /os nav). Everything else uses
+ * Tools-page theme (#/tools and the floating nav). Everything else uses
  * the shadcn tokens above. Near-black canvas, white type, hairlines, pills.
- * Utilities: bg-os-bg, text-os-grey, border-os-hairline, bg-os-pill,
- * font-os-sans / font-os-mono, ease-os, animate-os-eq / animate-os-pulse.
+ * Utilities: bg-tools-bg, text-tools-grey, border-tools-hairline, bg-tools-pill,
+ * font-tools-sans / font-tools-mono, ease-tools, animate-tools-eq / animate-tools-pulse.
  */
 @theme {
-  --color-os-bg: #030303;
-  --color-os-panel: #121212;
-  --color-os-field: #0c0c0c;
-  --color-os-tag: #242424;
-  --color-os-chrome: rgb(46 46 46 / 0.72);
-  --color-os-chrome-hover: rgb(70 70 70 / 0.85);
-  --color-os-pill: rgb(255 255 255 / 0.16);
-  --color-os-hairline: rgb(255 255 255 / 0.14);
+  --color-tools-bg: #030303;
+  --color-tools-panel: #121212;
+  --color-tools-field: #0c0c0c;
+  --color-tools-tag: #242424;
+  --color-tools-chrome: rgb(46 46 46 / 0.72);
+  --color-tools-chrome-hover: rgb(70 70 70 / 0.85);
+  --color-tools-pill: rgb(255 255 255 / 0.16);
+  --color-tools-hairline: rgb(255 255 255 / 0.14);
   /* #8a8a8a keeps ≥4.5:1 on #030303 at the 10–13px mono sizes this token serves. */
-  --color-os-grey: #8a8a8a;
-  --color-os-grey-2: #a8a8a8;
-  --color-os-soft: #d9d9d9;
-  --color-os-ink: #0d0d0d;
+  --color-tools-grey: #8a8a8a;
+  --color-tools-grey-2: #a8a8a8;
+  --color-tools-soft: #d9d9d9;
+  --color-tools-ink: #0d0d0d;
   /* Pure-white accents (primary pills, bright borders) — tokenized so the
    * 100+ components using them follow one definition. */
-  --color-os-bright: #ffffff;
-  --color-os-focus: #f0abfc;
+  --color-tools-bright: #ffffff;
+  --color-tools-focus: #f0abfc;
 
-  --font-os-sans: -apple-system, "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
-  --font-os-mono: var(--font-plex-mono), "Courier New", monospace;
+  --font-tools-sans: -apple-system, "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
+  --font-tools-mono: var(--font-plex-mono), "Courier New", monospace;
 
-  --ease-os: cubic-bezier(0.22, 0.9, 0.28, 1);
+  --ease-tools: cubic-bezier(0.22, 0.9, 0.28, 1);
 
-  --animate-os-eq: os-eq 0.9s ease-in-out infinite;
-  --animate-os-pulse: os-pulse 1.4s ease-in-out infinite;
-  --animate-os-fade-in: os-fade-in 0.35s ease-out both;
+  --animate-tools-eq: tools-eq 0.9s ease-in-out infinite;
+  --animate-tools-pulse: tools-pulse 1.4s ease-in-out infinite;
+  --animate-tools-fade-in: tools-fade-in 0.35s ease-out both;
 
-  @keyframes os-eq {
+  @keyframes tools-eq {
     0%,
     100% {
       opacity: 0.25;
@@ -115,7 +115,7 @@
       opacity: 1;
     }
   }
-  @keyframes os-pulse {
+  @keyframes tools-pulse {
     0%,
     100% {
       opacity: 0.35;
@@ -124,7 +124,7 @@
       opacity: 1;
     }
   }
-  @keyframes os-fade-in {
+  @keyframes tools-fade-in {
     from {
       opacity: 0;
     }
@@ -134,8 +134,8 @@
   }
 }
 
-/* Thin dark scrollbar used by /os scroll areas. */
-@utility os-scrollbar {
+/* Thin dark scrollbar used by the tools list. */
+@utility tools-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: #3a3a3a transparent;
 }
@@ -266,20 +266,20 @@ textarea {
   --ring: oklch(0.708 0 0);
   --success: oklch(0.596 0.145 163.225);
   --warning: oklch(0.666 0.179 58.318);
-  --color-os-focus: #a21caf;
-  --color-os-bg: #f7f7f7;
-  --color-os-panel: #ffffff;
-  --color-os-field: #f2f2f2;
-  --color-os-tag: #e6e6e6;
-  --color-os-chrome: rgb(255 255 255 / 0.8);
-  --color-os-chrome-hover: rgb(235 235 235 / 0.9);
-  --color-os-pill: rgb(0 0 0 / 0.08);
-  --color-os-hairline: rgb(0 0 0 / 0.14);
-  --color-os-grey: #5f5f5f;
-  --color-os-grey-2: #4f4f4f;
-  --color-os-soft: #2a2a2a;
-  --color-os-ink: #ffffff;
-  --color-os-bright: #0a0a0a;
+  --color-tools-focus: #a21caf;
+  --color-tools-bg: #f7f7f7;
+  --color-tools-panel: #ffffff;
+  --color-tools-field: #f2f2f2;
+  --color-tools-tag: #e6e6e6;
+  --color-tools-chrome: rgb(255 255 255 / 0.8);
+  --color-tools-chrome-hover: rgb(235 235 235 / 0.9);
+  --color-tools-pill: rgb(0 0 0 / 0.08);
+  --color-tools-hairline: rgb(0 0 0 / 0.14);
+  --color-tools-grey: #5f5f5f;
+  --color-tools-grey-2: #4f4f4f;
+  --color-tools-soft: #2a2a2a;
+  --color-tools-ink: #ffffff;
+  --color-tools-bright: #0a0a0a;
   color-scheme: light;
 }
 @media (prefers-color-scheme: light) {
@@ -304,20 +304,20 @@ textarea {
     --ring: oklch(0.708 0 0);
     --success: oklch(0.596 0.145 163.225);
     --warning: oklch(0.666 0.179 58.318);
-    --color-os-focus: #a21caf;
-    --color-os-bg: #f7f7f7;
-    --color-os-panel: #ffffff;
-    --color-os-field: #f2f2f2;
-    --color-os-tag: #e6e6e6;
-    --color-os-chrome: rgb(255 255 255 / 0.8);
-    --color-os-chrome-hover: rgb(235 235 235 / 0.9);
-    --color-os-pill: rgb(0 0 0 / 0.08);
-    --color-os-hairline: rgb(0 0 0 / 0.14);
-    --color-os-grey: #5f5f5f;
-    --color-os-grey-2: #4f4f4f;
-    --color-os-soft: #2a2a2a;
-    --color-os-ink: #ffffff;
-    --color-os-bright: #0a0a0a;
+    --color-tools-focus: #a21caf;
+    --color-tools-bg: #f7f7f7;
+    --color-tools-panel: #ffffff;
+    --color-tools-field: #f2f2f2;
+    --color-tools-tag: #e6e6e6;
+    --color-tools-chrome: rgb(255 255 255 / 0.8);
+    --color-tools-chrome-hover: rgb(235 235 235 / 0.9);
+    --color-tools-pill: rgb(0 0 0 / 0.08);
+    --color-tools-hairline: rgb(0 0 0 / 0.14);
+    --color-tools-grey: #5f5f5f;
+    --color-tools-grey-2: #4f4f4f;
+    --color-tools-soft: #2a2a2a;
+    --color-tools-ink: #ffffff;
+    --color-tools-bright: #0a0a0a;
     color-scheme: light;
   }
 }

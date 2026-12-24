@@ -35,16 +35,16 @@ const nextConfig: NextConfig = {
     "/api/tts": ["./src/lib/tts-worker.mjs"],
     "/api/guide": ["./USER_GUIDE.md"],
   },
-  // Two UIs: /os (default) and /basic. Old paths keep working.
+  // The app is one page at / with hash views. Older URLs (bookmarks, installed
+  // PWAs, OAuth and push links) keep working; browsers carry the hash over.
+  // Temporary (307) on purpose: browsers cache permanent ones for good.
   async redirects() {
+    const views = ["tools", "chat", "code", "browser", "data", "settings"];
     return [
-      { source: "/", destination: "/os", permanent: false },
-      { source: "/phantom", destination: "/os", permanent: true },
-      { source: "/phantom/settings", destination: "/os#/settings", permanent: true },
-      { source: "/settings", destination: "/basic/settings", permanent: true },
-      { source: "/data", destination: "/basic/data", permanent: true },
-      { source: "/code", destination: "/os#/code", permanent: false },
-      { source: "/browser", destination: "/os#/browser", permanent: false },
+      ...views.map((view) => ({ source: `/:base(basic|phantom)/${view}`, destination: `/#/${view}`, permanent: false })),
+      ...views.map((view) => ({ source: `/${view}`, destination: `/#/${view}`, permanent: false })),
+      { source: "/basic", destination: "/#/chat", permanent: false },
+      { source: "/:base(os|phantom)", destination: "/", permanent: false },
     ];
   },
   async headers() {

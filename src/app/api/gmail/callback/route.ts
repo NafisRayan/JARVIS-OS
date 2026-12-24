@@ -5,7 +5,7 @@ import { safeEqual } from "@/lib/auth";
 
 function errorRedirect(origin: string) {
   // Clear the one-time state cookie so a stale flow can't be replayed.
-  const res = NextResponse.redirect(new URL("/basic/settings?gmail=error", origin));
+  const res = NextResponse.redirect(new URL("/?gmail=error#/settings", origin));
   res.cookies.delete(OAUTH_STATE_COOKIE);
   return res;
 }
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
   try {
     await exchangeCodeForTokens(code);
     // Connected: redirect and clear the one-time state cookie.
-    const res = NextResponse.redirect(new URL("/basic/settings?gmail=connected", url.origin));
+    const res = NextResponse.redirect(new URL("/?gmail=connected#/settings", url.origin));
     res.cookies.delete(OAUTH_STATE_COOKIE);
     return res;
   } catch {

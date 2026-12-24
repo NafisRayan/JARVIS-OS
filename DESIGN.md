@@ -1,30 +1,25 @@
 # DESIGN.md — JARVIS
 
-*(Extracted from src/app/globals.css — source of truth.)*
+*(`src/app/globals.css` and `src/components/ui` are the source of truth.)*
 
-## Two themes, one app
-1. **"Neon noir"** (login, `/basic`): near-black canvas `#070709`, surface `#16161c`, brand gradient pink→magenta→violet (`#ff8ae0 → #ec4899 → #a855f7`), accent `#ec4899`, glow shadows, glass utilities.
-2. **"/os"** (default UI): near-black `#030303`, panels `#121212`, fields `#0c0c0c`, hairlines `rgb(255 255 255 / 0.14)`, pill chrome `rgb(255 255 255 / 0.16)` on translucent bars `rgb(46 46 46 / 0.72)`, greys `#6f6f6f/#9a9a9a/#d9d9d9`, ink `#0d0d0d` for on-light accents.
+## Look
+Default shadcn/ui (new-york, neutral) on every screen, in dark (default) and light.
+The Tools page (`#/tools`) and the floating nav are the signature exception: near-black canvas, white type,
+hairlines, pill chrome, IBM Plex Mono labels. Their tokens and Button/Input/Badge variants start with `tools`
+and are reserved for them (ESLint enforces it).
 
-## Typography
-- `/basic`: Jakarta (via next/font), system fallback.
-- `/os`: system sans stack (`-apple-system, Helvetica Neue, …`) + IBM Plex Mono for data/tags.
-- Small type scale, generous letter-spacing on labels/caps.
+## Rules
+- Controls come from `components/ui` or `components/shared`; raw `<button>`, `<input>` and friends fail lint.
+- `className` on a primitive is for layout only. Colours come from tokens, never literals.
+- One primary button per card or form. Destructive only for deletes. Icon-only buttons need a `label`.
+- Sentence case. Mono only for code, terminal output, ids and URLs.
+- Settings that change what an agent may do never change on an arrow or letter key alone.
 
-## Radii
-Uniform pill-heavy scale: 8/12/16/20/24/28px; chrome bars and nav are fully pill-shaped.
-
-## Motion
-- Single duration: 250ms, `ease` (basic) / `--ease-os: cubic-bezier(0.22, 0.9, 0.28, 1)` (os).
-- Signature micro-motion: equalizer bars (`os-eq` 0.9s) while speaking; pulse for recording; fade-in 350ms for views.
-- Sliding indicator on pill nav (useSlidingIndicator) — springs not used, transform transitions only.
-
-## Components
-- Pill nav (PillNav) with sliding highlight; clocks + sound toggle in top chrome.
-- Sections/cards on hairline borders, translucent fields, thin scrollbars (`os-scrollbar`).
-- Status colors: success `#34d399`, danger `#f87171`, warning `#fbbf24`.
-- Icons: lucide-react, small (14–18px), monochrome, muted → foreground on hover.
+## Type and motion
+- Plus Jakarta Sans for UI, IBM Plex Mono for code.
+- Tools page motion: `--ease-tools`, equalizer bars while speaking, sliding nav highlight.
 
 ## Constraints
-- Dark-only today (no light theme, no color-scheme switching).
-- Touch targets must survive Android (Capacitor); safe-area insets expected.
+- Works at 390px wide with no sideways page scroll; drawers become docked sidebars at `lg`.
+- Touch targets must survive Android (Capacitor); respect safe-area insets.
+- Changes to the Tools page must pass `scripts/tools-parity.mjs` against a baseline build.

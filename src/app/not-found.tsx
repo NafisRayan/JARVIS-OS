@@ -7,7 +7,7 @@ export default function NotFound() {
     <CenteredPage>
       <CenteredCard title="Page not found" description="404: the route you requested does not exist in this JARVIS instance.">
         <Button asChild className="w-full">
-          <Link href="/os">Return to JARVIS</Link>
+          <Link href="/">Return to JARVIS</Link>
         </Button>
       </CenteredCard>
     </CenteredPage>

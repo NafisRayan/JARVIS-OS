@@ -6,7 +6,7 @@ import { getSettings } from "@/lib/settings";
 import { getActiveProvider } from "@/lib/providers";
 import { loadChat } from "@/lib/chatStore";
 
-/** Data both chat UIs (/os and /basic) render into their first HTML. */
+/** Chat data rendered into the first HTML. */
 export type ChatBootstrap = {
   messages: UIMessage[];
   model: string;

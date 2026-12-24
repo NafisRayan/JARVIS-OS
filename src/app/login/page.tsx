@@ -7,7 +7,7 @@ import { Field, Notice } from "@/components/shared/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-/** Login. Serves both /os and /basic. */
+/** Passphrase or passkey sign-in. */
 export default function LoginPage() {
   const router = useRouter();
   const [passphrase, setPassphrase] = useState("");
@@ -32,7 +32,7 @@ export default function LoginPage() {
     }
     setBusy(false);
     if (res.ok) {
-      router.push("/os");
+      router.push("/");
       router.refresh();
     } else if (res.status === 429) {
       const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -60,7 +60,7 @@ export default function LoginPage() {
         body: JSON.stringify({ response }),
       });
       if (res.ok) {
-        router.push("/os");
+        router.push("/");
         router.refresh();
       } else {
         setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Passkey failed.");

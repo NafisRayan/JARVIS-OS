@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AppPrefs } from "@/components/chat/parity/AppPrefs";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/os" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 
 const json = (body: unknown, ok = true) => ({ ok, json: async () => body }) as Response;
 

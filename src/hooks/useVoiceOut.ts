@@ -8,7 +8,7 @@ export function useVoiceOut() {
   const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  // Sound on/off is one product-wide preference, shared with the /os
+  // Sound on/off is one product-wide preference, shared with the
   // SoundToggle via sound-pref. Restored on mount; changed only through
   // `setSound`, which writes storage directly — no effect, so no mount-time
   // clobber.
@@ -62,11 +62,11 @@ export function useVoiceOut() {
       setSpeaking(true);
       const superseded = () => epochRef.current !== myEpoch;
       try {
-        const voice = typeof window !== "undefined" ? localStorage.getItem("jarvis-voice") : null;
+        // No voice here: the server uses the one saved in Settings.
         const res = await fetch("/api/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: clean, ...(voice ? { voice } : {}) }),
+          body: JSON.stringify({ text: clean }),
         });
         if (!res.ok) throw new Error(`tts ${res.status}`);
         if (superseded()) return;
