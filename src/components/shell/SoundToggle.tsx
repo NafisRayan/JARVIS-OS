@@ -1,8 +1,10 @@
+import { Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 
 /** "SOUND [ON|OFF]" with a 4-bar equalizer — gates spoken replies. */
 export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle: () => void; className?: string }) {
+  const Icon = on ? Volume2 : VolumeX;
   return (
     <Button
       variant="toolsText"
@@ -15,7 +17,9 @@ export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle
         className,
       )}
     >
-      <span aria-hidden className={cn("inline-grid grid-cols-[repeat(4,3px)] gap-0.5", !on && "max-sm:opacity-40")}>
+      {/* Phones show only a speaker icon, so "Let's Talk" fits on screen. */}
+      <Icon aria-hidden className={cn("size-5 sm:hidden", on && "text-tools-bright")} />
+      <span aria-hidden className="hidden grid-cols-[repeat(4,3px)] gap-0.5 sm:inline-grid">
         {Array.from({ length: 4 }, (_, i) => (
           <i
             key={i}
@@ -24,7 +28,6 @@ export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle
           />
         ))}
       </span>
-      {/* Phones show only the bars, so "Let's Talk" fits on screen. */}
       <span className="max-sm:sr-only">SOUND [{on ? "ON" : "OFF"}]</span>
     </Button>
   );
