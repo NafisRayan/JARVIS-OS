@@ -43,7 +43,6 @@ const SettingsPatch = z
     idleLockMinutes: z.number().int().min(0).max(1440),
     setupDone: z.boolean(),
     featurePicks: z.array(z.string().max(64)).max(32),
-    theme: z.enum(["system", "dark", "light"]),
     uiLanguage: z.string().min(2).max(16),
   })
   .partial();

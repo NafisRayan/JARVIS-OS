@@ -34,7 +34,6 @@ export type Settings = {
   idleLockMinutes: number;
   setupDone: boolean;
   featurePicks: string[];
-  theme: "system" | "dark" | "light";
   uiLanguage: string;
 };
 
@@ -140,7 +139,6 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   if (patch.idleLockMinutes !== undefined) values.idleLockMinutes = Math.max(0, Math.min(1440, Math.round(patch.idleLockMinutes)));
   if (patch.setupDone !== undefined) values.setupDone = patch.setupDone;
   if (patch.featurePicks !== undefined) values.featurePicks = JSON.stringify(patch.featurePicks);
-  if (patch.theme && ["system", "dark", "light"].includes(patch.theme)) values.theme = patch.theme;
   if (patch.uiLanguage !== undefined) values.uiLanguage = patch.uiLanguage;
   await db.update(settings).set(values).where(eq(settings.id, 1));
   return getSettings();
@@ -176,7 +174,6 @@ type SettingsRowLike = {
   idleLockMinutes?: number;
   setupDone?: boolean;
   featurePicks?: string;
-  theme?: string;
   uiLanguage?: string;
 };
 
@@ -231,7 +228,6 @@ function toSettings(row: SettingsRowLike): Settings {
     idleLockMinutes: row.idleLockMinutes ?? 0,
     setupDone: row.setupDone ?? false,
     featurePicks: parseList(row.featurePicks),
-    theme: pick(row.theme, ["system", "dark", "light"] as const, "dark"),
     uiLanguage: row.uiLanguage || "en",
   };
 }

@@ -115,6 +115,12 @@ describe("search without a key", () => {
     expect(await webSearch("ada lovelace")).toEqual([HIT]);
   });
 
+  it("needs both words of a name, not just one", async () => {
+    const half = { title: "ADA.gov", url: "https://ada.gov/", description: "The Americans with Disabilities Act." };
+    engines({ ddg: ddgChallenge, bing: () => bingPage([half]), marginalia: () => marginalia([half, HIT]) });
+    expect(await webSearch("who is Ada Lovelace?")).toEqual([HIT]);
+  });
+
   it("matches names inside addresses, but not short words by accident", async () => {
     const profile = { title: "Profile", url: "https://code.example/adalovelace", description: "" };
     const accident = { title: "Canada maps", url: "https://maps.example/", description: "Roads." };

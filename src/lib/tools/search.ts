@@ -249,7 +249,8 @@ const STOP_WORDS = new Set("a an the of in on at to for from by with and or is a
 const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 
 /** Engines answer scripts they distrust with unrelated pages. A real hit
- * mentions at least half of the query's words. */
+ * mentions more than half of the query's words (both words of a name), or all
+ * of them run together ("adalovelace"). */
 function isRelevant(result: SearchResult, query: string): boolean {
   // These scripts have no spaces between words, so there is nothing to count.
   if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(query)) return true;
@@ -261,7 +262,7 @@ function isRelevant(result: SearchResult, query: string): boolean {
   const words = new Set(wordsOf(text));
   // Long words also match inside others ("rayan" in "nafisrayan"); short ones would match by accident.
   const hits = wanted.filter((w) => words.has(w) || (w.length > 3 && text.includes(w))).length;
-  return hits >= Math.ceil(wanted.length / 2);
+  return hits > wanted.length / 2 || (wanted.length > 1 && text.includes(wanted.join("")));
 }
 
 /** Strips question scaffolding the model wraps around search subjects —
