@@ -11,11 +11,11 @@ export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle
       aria-pressed={on}
       className={cn(
         // Text-only control was ~20px tall — far under the 40px touch floor.
-        "flex min-h-10 items-center gap-2.5 px-1 py-1 text-[13px] whitespace-nowrap sm:min-h-0 sm:px-0 sm:py-0 leading-[16px] sm:leading-[17.3333px]",
+        "flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-2.5 px-1 py-1 text-[13px] whitespace-nowrap sm:min-h-0 sm:min-w-0 sm:px-0 sm:py-0 leading-[16px] sm:leading-[17.3333px]",
         className,
       )}
     >
-      <span aria-hidden className="inline-grid grid-cols-[repeat(4,3px)] gap-0.5">
+      <span aria-hidden className={cn("inline-grid grid-cols-[repeat(4,3px)] gap-0.5", !on && "max-sm:opacity-40")}>
         {Array.from({ length: 4 }, (_, i) => (
           <i
             key={i}
@@ -24,7 +24,8 @@ export function SoundToggle({ on, onToggle, className }: { on: boolean; onToggle
           />
         ))}
       </span>
-      SOUND [{on ? "ON" : "OFF"}]
+      {/* Phones show only the bars, so "Let's Talk" fits on screen. */}
+      <span className="max-sm:sr-only">SOUND [{on ? "ON" : "OFF"}]</span>
     </Button>
   );
 }
