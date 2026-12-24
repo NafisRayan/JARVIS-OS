@@ -85,7 +85,7 @@ export function MemoriesSection({ active }: { active: boolean }) {
         <Input
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          placeholder="Teach JARVIS a fact about you…"
+          placeholder="A fact about you…"
           aria-label="New memory"
           className="min-w-0 flex-1"
         />

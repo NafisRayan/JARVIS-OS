@@ -3,7 +3,7 @@
 A near-black canvas, poster-sized white headlines, charcoal cards that show hierarchy by lift, and one or two
 glowing gradient cards. Based on Framer's marketing system, adapted to an app. Dark only.
 
-**Exception:** the Tools page (`#/tools`) and the nav while it is open keep their own look. Their tokens, type and
+**Exception:** the Tools page (`#/tools`) keeps its own look, and so does the nav on every view. Their tokens, type and
 Button/Input/Badge variants start with `tools` (ESLint reserves them), `tools-type` shields them from the body
 voice, and `scripts/tools-parity.mjs` must report 0 differences after any design change.
 
@@ -16,7 +16,7 @@ Source of truth: `src/app/globals.css` (tokens), `src/components/ui` (primitives
 |---|---|---|
 | `background` (canvas) | `#090909` | Every page |
 | `card`, `popover` (surface-1) | `#141414` | Cards, dialogs, menus, composer, user bubble |
-| `secondary`, `accent` (surface-2) | `#1c1c1c` | Selected tab or nav item, hover, controls on cards |
+| `secondary`, `accent` (surface-2) | `#1c1c1c` | Selected tab, hover, controls on cards |
 | `control` | one step above its parent | Charcoal pills and fields; resolves by surface |
 | `border` / `hairline-soft` | `#262626` / `#1a1a1a` | Fields and lists / pane and row dividers |
 | `foreground` / `muted-foreground` | `#ffffff` / `#999999` | Text is one or the other, nothing between |
@@ -59,7 +59,8 @@ tight tracking breaks joined scripts.
 - **Button**: `default` white pill (one per view, card or dialog), `secondary` charcoal pill, `translucent` on gradients,
   `destructive` charcoal with coral text, `ghost`, `link`. Presses shrink. 44px tall; small sizes extend their touch area.
 - **IconButton**: 40px charcoal circle (44px on touch); small sizes are bare.
-- **Tabs / nav**: canvas track, selected item lifts to surface-2. No colour.
+- **Tabs**: canvas track, selected item lifts to surface-2. No colour.
+- **Nav**: the Tools page's pill on every view (`tools-pill` track, white selected item, Tools type).
 - **SpotlightCard**: one or two per page, always a card, never a section background. Today: Getting started (violet),
   empty gallery (coral), Code intro (magenta), empty browser (orange).
 

@@ -181,7 +181,7 @@ export function AutomationsSection({ active }: { active: boolean }) {
               id={id}
               value={whenText}
               onChange={(e) => setWhenText(e.target.value)}
-              placeholder="an unread email from AWS billing exists"
+              placeholder="an email from AWS arrived"
             />
           )}
         </Field>

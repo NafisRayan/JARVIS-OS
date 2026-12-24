@@ -64,7 +64,7 @@ export function GallerySection({ onUseInChat }: { onUseInChat?: (text: string) =
     >
       {images.length === 0 ? (
         <SpotlightCard tone="coral" title="No images yet">
-          <p className="text-subhead">Ask JARVIS to draw something.</p>
+          <p>Ask JARVIS to draw something.</p>
         </SpotlightCard>
       ) : (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
