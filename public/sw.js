@@ -6,7 +6,7 @@
  * - Unhashed scripts (e.g. /whisper-worker.js) are network-first so a deploy is never masked by a stale copy.
  * - /api/* is never cached — every API call hits the network.
  */
-const CACHE = "jarvis-v2";
+const CACHE = "jarvis-v3";
 const PRECACHE = ["/offline.html", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -37,6 +37,16 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Dev origins: the dev server's chunk URLs are reused across rebuilds, so
+  // cache-first here serves stale JS against fresh HTML (hydration errors).
+  // Any SW installed on localhost predates the production-only registration
+  // guard — pass every request through and remove the registration.
+  if (url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]") {
+    event.respondWith(fetch(request));
+    self.registration.unregister().catch(() => {});
+    caches.keys().then((keys) => keys.forEach((key) => caches.delete(key)));
+    return;
+  }
   if (url.pathname.startsWith("/api/")) return; // API responses are never cached
 
   if (request.mode === "navigate") {
