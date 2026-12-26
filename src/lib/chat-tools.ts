@@ -159,6 +159,10 @@ export async function createJarvisTools(ctx: ToolContext = {}) {
   return (await createJarvisToolsWithMeta(ctx)).tools;
 }
 
+/** Name of the browser session dedicated to chat-driven browsing, so chat
+ * never hijacks a session the user is mid-task in via the Browser view. */
+const CHAT_BROWSER_SESSION_NAME = "Chat browser";
+
 /** Tools plus the names that require owner approval in this request. */
 export async function createJarvisToolsWithMeta(ctx: ToolContext = {}) {
   const settings = await getSettings();
@@ -267,7 +271,9 @@ export async function createJarvisToolsWithMeta(ctx: ToolContext = {}) {
       }),
       execute: async ({ instruction }) => {
         const sessions = await listBrowserSessions();
-        const session = sessions[0] ?? (await createBrowserSession({ name: "Chat browser" }));
+        const session =
+          sessions.find((s) => s.name === CHAT_BROWSER_SESSION_NAME) ??
+          (await createBrowserSession({ name: CHAT_BROWSER_SESSION_NAME }));
         let finalText = "";
         let pending = false;
         for await (const ev of streamBrowserTurn({ sessionId: session.id, prompt: instruction })) {

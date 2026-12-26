@@ -76,6 +76,7 @@ interface PwRoute {
 }
 interface PwLocator {
   first(): PwLocator;
+  count(): Promise<number>;
   click(opts?: { timeout?: number }): Promise<void>;
   fill(value: string, opts?: { timeout?: number }): Promise<void>;
   selectOption(value: string, opts?: { timeout?: number }): Promise<unknown>;
@@ -373,7 +374,7 @@ export async function captureViewportScreenshot(page: PwPage): Promise<BrowserVi
  * this, snapshot evaluate calls hit "Execution context was destroyed" and
  * ref locators race pages that are still loading.
  */
-export async function settleBrowserPage(page: PwPage, delayMs = 500): Promise<void> {
+export async function settleBrowserPage(page: PwPage, delayMs = 250): Promise<void> {
   await page.waitForLoadState("load", { timeout: ACTION_TIMEOUT_MS }).catch(() => {});
   await page.waitForTimeout(delayMs);
 }
@@ -512,8 +513,9 @@ export async function openPageUrl(page: PwPage, rawUrl: string): Promise<void> {
 }
 
 /** Refs are injected at snapshot time and die on navigation/DOM changes.
- * Convert Playwright's raw timeouts into an instruction the agent can act on
- * instead of an unreadable stack trace. */
+ * Only report "stale" when the ref is genuinely gone from the page — a
+ * blocked click or a slow element keeps its real error so the agent can
+ * react to the actual cause (dismiss overlay, wait, etc.). */
 function staleRefError(ref: string, action: string): Error {
   return new Error(
     `Element ${ref} no longer exists (${action} failed) — the page navigated or changed since the last snapshot. Take a fresh browser_snapshot and retry with the new refs.`,
@@ -525,12 +527,9 @@ export async function clickElementRef(page: PwPage, ref: string): Promise<void> 
   if (!/^e\d+$/.test(cleanRef)) throw new Error(`Invalid element ref: ${ref}`);
   await settleBrowserPage(page);
   const loc = page.locator(`[data-jarvis-ref="${cleanRef}"]`).first();
+  if ((await loc.count().catch(() => 0)) === 0) throw staleRefError(cleanRef, "click");
   await loc.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS }).catch(() => {});
-  try {
-    await loc.click({ timeout: ACTION_TIMEOUT_MS });
-  } catch {
-    throw staleRefError(cleanRef, "click");
-  }
+  await loc.click({ timeout: ACTION_TIMEOUT_MS });
 }
 
 export async function typeElementRef(page: PwPage, ref: string, text: string, submit?: boolean): Promise<void> {
@@ -538,12 +537,9 @@ export async function typeElementRef(page: PwPage, ref: string, text: string, su
   if (!/^e\d+$/.test(cleanRef)) throw new Error(`Invalid element ref: ${ref}`);
   await settleBrowserPage(page);
   const loc = page.locator(`[data-jarvis-ref="${cleanRef}"]`).first();
+  if ((await loc.count().catch(() => 0)) === 0) throw staleRefError(cleanRef, "fill");
   await loc.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS }).catch(() => {});
-  try {
-    await loc.fill(text, { timeout: ACTION_TIMEOUT_MS });
-  } catch {
-    throw staleRefError(cleanRef, "fill");
-  }
+  await loc.fill(text, { timeout: ACTION_TIMEOUT_MS });
   if (submit) await page.keyboard.press("Enter");
 }
 
@@ -552,11 +548,8 @@ export async function selectElementRef(page: PwPage, ref: string, value: string)
   if (!/^e\d+$/.test(cleanRef)) throw new Error(`Invalid element ref: ${ref}`);
   await settleBrowserPage(page);
   const loc = page.locator(`[data-jarvis-ref="${cleanRef}"]`).first();
-  try {
-    await loc.selectOption(value, { timeout: ACTION_TIMEOUT_MS });
-  } catch {
-    throw staleRefError(cleanRef, "select");
-  }
+  if ((await loc.count().catch(() => 0)) === 0) throw staleRefError(cleanRef, "select");
+  await loc.selectOption(value, { timeout: ACTION_TIMEOUT_MS });
 }
 
 export async function scrollPage(page: PwPage, direction: "down" | "up" | "top" | "bottom", amount = 540): Promise<void> {
