@@ -83,5 +83,10 @@
   "engines": {
     "node": ">=22.12"
   },
+  "overrides": {
+    "@earendil-works/pi-coding-agent": {
+      "undici": "7.30.5"
+    }
+  },
   "description": "Self-hosted Personal AI OS & Autonomous Pi Coding Agent built with Next.js 16, Vercel AI SDK 7, and Vercel Sandbox."
 }

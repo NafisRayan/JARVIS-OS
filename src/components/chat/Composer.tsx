@@ -131,8 +131,16 @@ export function Composer({ chat, clearNav, visionCapable }: Props) {
             className="max-h-[180px] min-h-12 resize-none border-0 bg-transparent px-2.5 py-1.5 focus-visible:shadow-none"
           />
 
-          <div className="flex items-center gap-1">
-            <SegmentedTabs items={MODES} active={chat.mode} onSelect={chat.setMode} aria-label="Mode" />
+          <div className="flex items-center gap-1 max-md:[&_button:not([data-slot=tabs-trigger])]:size-8">
+            {/* Phones shrink the toggle (smaller text/padding) so the single
+             * row still fits next to the action icons. */}
+            <SegmentedTabs
+              items={MODES}
+              active={chat.mode}
+              onSelect={chat.setMode}
+              aria-label="Mode"
+              className="max-md:[&_[data-slot=tabs-list]]:gap-1 max-md:[&_[data-slot=tabs-list]]:p-1 max-md:[&_[data-slot=tabs-trigger]]:h-9 max-md:[&_[data-slot=tabs-trigger]]:gap-1 max-md:[&_[data-slot=tabs-trigger]]:px-2.5 max-md:[&_[data-slot=tabs-trigger]]:text-xs max-[359px]:[&_[data-slot=tabs-list]]:gap-0.5! max-[359px]:[&_[data-slot=tabs-list]]:p-0.5! max-[359px]:[&_[data-slot=tabs-trigger]]:gap-1! max-[359px]:[&_[data-slot=tabs-trigger]]:h-8! max-[359px]:[&_[data-slot=tabs-trigger]]:px-2! max-[359px]:[&_[data-slot=tabs-trigger]]:text-[11px]!"
+            />
             <AttachButton photo={visionCapable} onFiles={attach} />
             <ContextPicker className="hidden md:inline-flex" />
             <div className="ml-auto flex shrink-0 items-center gap-1">
