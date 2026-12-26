@@ -37,6 +37,12 @@ import {
   addTask,
 } from "@/lib/tools/google";
 import { searchDocuments } from "@/lib/tools/documents";
+import {
+  createBrowserSession,
+  getBrowserSession,
+  listBrowserSessions,
+  streamBrowserTurn,
+} from "@/lib/browser-agent";
 import { loadEnabledSkills, skillToolName } from "@/lib/skills";
 import { calculate, currentDateTime, deviceInfo, type ClientDeviceInfo } from "@/lib/tools/utility";
 import { applyStyle, checkImagePrompt, STYLE_PRESETS } from "@/lib/image-styles";
@@ -248,6 +254,41 @@ export async function createJarvisToolsWithMeta(ctx: ToolContext = {}) {
       description: "Read the text content of a web page.",
       inputSchema: z.object({ url: z.string().url() }),
       execute: async ({ url }) => ({ content: await fetchPageText(url) }),
+    }),
+    browser_control: tool({
+      description:
+        "Drive a real web browser on the host machine through a multi-step task: navigate, click, type, scroll, and read the resulting pages. Use this when a page needs interaction, login-gated flows the user approved, or JS-heavy rendering that read_web_page cannot handle. Keep instructions concrete and self-contained. Sensitive actions (checkout, pay, delete, password fields) pause for user approval in the Browser view.",
+      inputSchema: z.object({
+        instruction: z
+          .string()
+          .min(1)
+          .max(2000)
+          .describe("What to accomplish in the browser, e.g. 'open google and search for weather in London'."),
+      }),
+      execute: async ({ instruction }) => {
+        const sessions = await listBrowserSessions();
+        const session = sessions[0] ?? (await createBrowserSession({ name: "Chat browser" }));
+        let finalText = "";
+        let pending = false;
+        for await (const ev of streamBrowserTurn({ sessionId: session.id, prompt: instruction })) {
+          if (ev.type === "text") finalText = ev.text;
+          else if (ev.type === "error") return { error: ev.message };
+          else if (ev.type === "approval-required" || ev.type === "human-required") pending = true;
+        }
+        const rec = await getBrowserSession(session.id);
+        const needsApproval = pending || Boolean(rec?.pendingAction);
+        return {
+          result: finalText || rec?.lastError || "Done.",
+          url: rec?.currentUrl ?? undefined,
+          title: rec?.pageTitle ?? undefined,
+          ...(needsApproval
+            ? {
+                needsApproval: true,
+                note: "An action is waiting for your approval — open the Browser view (/#/browser) to approve or deny it.",
+              }
+            : {}),
+        };
+      },
     }),
     get_weather: tool({
       description:

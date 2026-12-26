@@ -96,6 +96,8 @@ interface PwPage {
   };
   screenshot(opts?: { type?: "jpeg" | "png"; quality?: number; fullPage?: boolean }): Promise<Buffer>;
   route(pattern: string, handler: (route: PwRoute) => Promise<void> | void): Promise<void>;
+  waitForLoadState(state?: string, opts?: { timeout?: number }): Promise<void>;
+  waitForTimeout(ms: number): Promise<void>;
   close(): Promise<void>;
   isClosed(): boolean;
 }
@@ -366,15 +368,26 @@ export async function captureViewportScreenshot(page: PwPage): Promise<BrowserVi
 }
 
 /**
- * Extracts a compact interactive accessibility snapshot with stable `[eN]`
- * data-jarvis-ref attributes injected onto visible interactive DOM nodes.
- * ~90% fewer tokens than raw HTML while keeping exact click/type targeting.
+ * Settle the page before snapshotting or acting on refs: wait out any
+ * in-flight navigation, then a short delay for late SPA rendering. Without
+ * this, snapshot evaluate calls hit "Execution context was destroyed" and
+ * ref locators race pages that are still loading.
  */
+export async function settleBrowserPage(page: PwPage, delayMs = 500): Promise<void> {
+  await page.waitForLoadState("load", { timeout: ACTION_TIMEOUT_MS }).catch(() => {});
+  await page.waitForTimeout(delayMs);
+}
+
+/** Extracts a compact interactive accessibility snapshot with stable `[eN]`
+ * data-jarvis-ref attributes injected onto visible interactive DOM nodes.
+ * ~90% fewer tokens than raw HTML while keeping exact click/type targeting. */
 export async function capturePageSnapshot(page: PwPage): Promise<BrowserPageSnapshot> {
+  await settleBrowserPage(page);
   const url = page.url();
   const title = await page.title().catch(() => "");
 
-  const { textExcerpt, elements } = await page.evaluate(
+  const runSnapshot = () =>
+    page.evaluate(
     ({ maxEls, maxChars }) => {
       // Clear previous refs
       document.querySelectorAll("[data-jarvis-ref]").forEach((el) => el.removeAttribute("data-jarvis-ref"));
@@ -450,6 +463,24 @@ export async function capturePageSnapshot(page: PwPage): Promise<BrowserPageSnap
     },
     { maxEls: MAX_SNAPSHOT_ELEMENTS, maxChars: MAX_TEXT_EXCERPT_CHARS },
   );
+  // A navigation started mid-evaluate destroys the execution context; retry
+  // once on the settled page instead of failing the whole turn.
+  let textExcerpt: string;
+  let elements: BrowserPageSnapshot["elements"];
+  try {
+    ({ textExcerpt, elements } = (await runSnapshot()) as {
+      textExcerpt: string;
+      elements: BrowserPageSnapshot["elements"];
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/destroyed|context/i.test(msg)) throw err;
+    await settleBrowserPage(page, 1_000);
+    ({ textExcerpt, elements } = (await runSnapshot()) as {
+      textExcerpt: string;
+      elements: BrowserPageSnapshot["elements"];
+    });
+  }
 
   return { url, title, textExcerpt, elements };
 }
@@ -480,28 +511,52 @@ export async function openPageUrl(page: PwPage, rawUrl: string): Promise<void> {
   await page.goto(safeUrl, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
 }
 
+/** Refs are injected at snapshot time and die on navigation/DOM changes.
+ * Convert Playwright's raw timeouts into an instruction the agent can act on
+ * instead of an unreadable stack trace. */
+function staleRefError(ref: string, action: string): Error {
+  return new Error(
+    `Element ${ref} no longer exists (${action} failed) — the page navigated or changed since the last snapshot. Take a fresh browser_snapshot and retry with the new refs.`,
+  );
+}
+
 export async function clickElementRef(page: PwPage, ref: string): Promise<void> {
   const cleanRef = ref.replace(/^\[|\]$/g, "").trim();
   if (!/^e\d+$/.test(cleanRef)) throw new Error(`Invalid element ref: ${ref}`);
+  await settleBrowserPage(page);
   const loc = page.locator(`[data-jarvis-ref="${cleanRef}"]`).first();
   await loc.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS }).catch(() => {});
-  await loc.click({ timeout: ACTION_TIMEOUT_MS });
+  try {
+    await loc.click({ timeout: ACTION_TIMEOUT_MS });
+  } catch {
+    throw staleRefError(cleanRef, "click");
+  }
 }
 
 export async function typeElementRef(page: PwPage, ref: string, text: string, submit?: boolean): Promise<void> {
   const cleanRef = ref.replace(/^\[|\]$/g, "").trim();
   if (!/^e\d+$/.test(cleanRef)) throw new Error(`Invalid element ref: ${ref}`);
+  await settleBrowserPage(page);
   const loc = page.locator(`[data-jarvis-ref="${cleanRef}"]`).first();
   await loc.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS }).catch(() => {});
-  await loc.fill(text, { timeout: ACTION_TIMEOUT_MS });
+  try {
+    await loc.fill(text, { timeout: ACTION_TIMEOUT_MS });
+  } catch {
+    throw staleRefError(cleanRef, "fill");
+  }
   if (submit) await page.keyboard.press("Enter");
 }
 
 export async function selectElementRef(page: PwPage, ref: string, value: string): Promise<void> {
   const cleanRef = ref.replace(/^\[|\]$/g, "").trim();
   if (!/^e\d+$/.test(cleanRef)) throw new Error(`Invalid element ref: ${ref}`);
+  await settleBrowserPage(page);
   const loc = page.locator(`[data-jarvis-ref="${cleanRef}"]`).first();
-  await loc.selectOption(value, { timeout: ACTION_TIMEOUT_MS });
+  try {
+    await loc.selectOption(value, { timeout: ACTION_TIMEOUT_MS });
+  } catch {
+    throw staleRefError(cleanRef, "select");
+  }
 }
 
 export async function scrollPage(page: PwPage, direction: "down" | "up" | "top" | "bottom", amount = 540): Promise<void> {
