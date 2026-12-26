@@ -145,6 +145,8 @@
 @theme {
   --color-tools-bg: #090909;
   --color-tools-panel: #141414;
+  /* Translucent chrome for floating pills (sound toggle, bottom nav). */
+  --color-tools-chrome: rgb(46 46 46 / 0.72);
   --color-tools-pill: rgb(255 255 255 / 0.16);
   /* tools-pill over the canvas: the nav where page content scrolls under it. */
   --color-tools-pill-solid: #303030;

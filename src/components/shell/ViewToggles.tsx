@@ -18,7 +18,7 @@ export function ViewToggles({ visible, listOpen, onShowGrid, onShowList }: Props
       aria-label="Tools layout"
       inert={!visible}
       className={cn(
-        "fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-3 z-60 flex items-center rounded-full bg-background p-0.5 shadow-float",
+        "fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-3 z-60 flex items-center rounded-full bg-tools-chrome p-0.5 backdrop-blur-md",
         "transition-opacity duration-450 ease-tools sm:bottom-[calc(38px+env(safe-area-inset-bottom))] sm:left-[18px] sm:p-[3px]",
         visible ? "opacity-100" : "pointer-events-none opacity-0",
       )}
@@ -26,7 +26,7 @@ export function ViewToggles({ visible, listOpen, onShowGrid, onShowList }: Props
       <span
         aria-hidden
         className={cn(
-          "absolute top-0.5 left-0.5 size-11 rounded-full bg-secondary transition-transform duration-350 ease-tools sm:top-[3px] sm:left-[3px] sm:size-[54px]",
+          "absolute top-0.5 left-0.5 size-11 rounded-full bg-tools-bright transition-transform duration-350 ease-tools sm:top-[3px] sm:left-[3px] sm:size-[54px]",
           listOpen && "translate-x-full",
         )}
       />
@@ -36,7 +36,7 @@ export function ViewToggles({ visible, listOpen, onShowGrid, onShowList }: Props
         onClick={onShowGrid}
         aria-pressed={!listOpen}
         aria-label="Grid view"
-        className={listOpen ? "text-muted-foreground hover:text-foreground" : "text-foreground"}
+        className={listOpen ? "text-tools-grey" : "text-tools-ink"}
       >
         <LayoutGrid className="size-4 sm:size-5" />
       </Button>
@@ -46,7 +46,7 @@ export function ViewToggles({ visible, listOpen, onShowGrid, onShowList }: Props
         onClick={onShowList}
         aria-pressed={listOpen}
         aria-label="List view"
-        className={listOpen ? "text-foreground" : "text-muted-foreground hover:text-foreground"}
+        className={listOpen ? "text-tools-ink" : "text-tools-grey hover:text-tools-bright"}
       >
         <List className="size-4 sm:size-5" />
       </Button>
