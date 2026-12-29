@@ -113,6 +113,11 @@ async function suspendOn(tool: string, input: Record<string, unknown>) {
   setModel(async () => {});
   return () => turn({ approvalDecision: { actionId: pending.actionId, approved: true } });
 }
+const askHuman = () =>
+  setModel(async (t) => {
+    await t.browser_open.execute({ url: PAGE });
+    await t.browser_wait_for_human.execute({ reason: "log in" });
+  });
 const loseInstance = () => closeBrowserSession(id);
 
 beforeAll(async () => {
@@ -163,6 +168,19 @@ describe("safe mode after a resumed turn", () => {
   });
 });
 
+describe("stopping a turn", () => {
+  it("does not run actions that were still queued", async () => {
+    const ctrl = new AbortController();
+    setModel(async (t) => {
+      await t.browser_open.execute({ url: PAGE });
+      ctrl.abort();
+      await Promise.all(["Tab", "Tab", "Escape"].map((key) => t.browser_press.execute({ key })));
+    });
+    await turn({ prompt: "go", abortSignal: ctrl.signal });
+    expect(h.keys).toEqual([]);
+  });
+});
+
 describe("parallel tool calls", () => {
   it("checks each call against the page it will act on", async () => {
     setModel((t) => Promise.all([t.browser_open.execute({ url: PAGE }), t.browser_click.execute({ ref: "e1" })]));
@@ -206,6 +224,30 @@ describe("approved action after the browser was lost", () => {
     expect(h.clicks).toEqual([]);
   });
 
+  it("is dropped when something else reopened the page before the approval", async () => {
+    const approve = await suspendOn("browser_press", { key: "Enter" });
+    await loseInstance();
+    await runManualBrowserAction((await getBrowserSession(id))!, { action: "screenshot" });
+    await approve();
+    expect(h.keys).toEqual([]);
+  });
+
+  it("shows the reloaded page when it is dropped", async () => {
+    const approve = await suspendOn("browser_press", { key: "Enter" });
+    await loseInstance();
+    expect((await approve()).some((ev) => ev.type === "viewport")).toBe(true);
+  });
+
+  it("is dropped when rich text is gone", async () => {
+    const editor = { ref: "e2", role: "div", name: "Message", tag: "div" };
+    h.elements = [order, { ...editor, value: "Hello" }];
+    const approve = await suspendOn("browser_click", { ref: "e1" });
+    await loseInstance();
+    h.elements = [order, editor];
+    await approve();
+    expect(h.clicks).toEqual([]);
+  });
+
   it("is dropped when the old page cannot be reopened", async () => {
     const approve = await suspendOn("browser_press", { key: "Enter" });
     await loseInstance();
@@ -229,11 +271,24 @@ describe("other work after the browser was lost", () => {
     expect(h.prompts.at(-1)).toMatch(/reloaded/);
   });
 
-  it("does not send a manual click aimed at the old page", async () => {
+  it("answers a manual click on the old page with the new view instead of clicking", async () => {
     const { session } = await runManualBrowserAction((await getBrowserSession(id))!, { action: "navigate", url: PAGE });
     await loseInstance();
-    await expect(runManualBrowserAction(session, { action: "clickAt", x: 5, y: 5 })).rejects.toThrow(/reloaded/);
+    const result = await runManualBrowserAction(session, { action: "clickAt", x: 5, y: 5 });
     expect(h.mouse).toBe(0);
+    expect(result.notice).toMatch(/reloaded/);
+    expect(result.session.lastScreenshot).toBe(result.screenshot);
+    expect(result.screenshot).toMatch(/^data:image/);
+  });
+
+  it("warns about a lost manual step even if a screenshot reopened the page first", async () => {
+    askHuman();
+    await turn({ prompt: "go" });
+    await loseInstance();
+    await runManualBrowserAction((await getBrowserSession(id))!, { action: "screenshot" });
+    setModel(async () => {});
+    await turn({ resumeHuman: true });
+    expect(h.prompts.at(-1)).toMatch(/reloaded/);
   });
 
   it("reopens the page the agent was on, not the one the turn started with", async () => {

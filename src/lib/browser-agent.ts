@@ -17,6 +17,7 @@ import {
   closeBrowserSession,
   formatSnapshotForLlm,
   getBrowserRuntimeStatus,
+  getLivePageId,
   getOrOpenBrowserPage,
   openPageUrl,
   scrollPage,
@@ -237,9 +238,9 @@ const findByRef = (snapshot: BrowserPageSnapshot | null, ref: unknown) =>
 /** Digest of the URL and form contents, to notice typed data lost in a reload. */
 function pageStateDigest(snapshot: BrowserPageSnapshot): string {
   const fields = snapshot.elements
-    .filter((el) => ["input", "textarea", "select"].includes(el.tag))
-    .map((el) => [el.name, el.type, el.value]);
-  return createHash("sha256").update(JSON.stringify([snapshot.url, fields])).digest("hex");
+    .filter((el) => !["link", "button", "tab", "menuitem"].includes(el.role))
+    .map((el) => [el.role, el.name, el.type, el.value]);
+  return createHash("sha256").update(JSON.stringify([snapshot.url, fields, snapshot.fieldState])).digest("hex");
 }
 
 /** Executes one concrete browser tool action and returns updated snapshot + screenshot. */
@@ -312,7 +313,7 @@ export async function runManualBrowserAction(
     | { action: "reload" }
     | { action: "stop" }
     | { action: "clear" },
-): Promise<{ session: BrowserSessionRecord; screenshot?: string }> {
+): Promise<{ session: BrowserSessionRecord; screenshot?: string; notice?: string }> {
   if (action.action === "stop") {
     await closeBrowserSession(session.id);
     const updated =
@@ -341,12 +342,12 @@ export async function runManualBrowserAction(
   );
   const { page } = pooled;
 
+  let notice: string | undefined;
   if (pooled.fresh && session.currentUrl && (action.action === "clickAt" || action.action === "typeText")) {
-    // The coordinates and focus belong to a page that no longer exists.
-    throw new Error("The browser was reloaded, so your input was not sent. Reload the page view and try again.");
-  }
-
-  if (action.action === "navigate") {
+    // The coordinates and focus belong to a page that no longer exists. Send
+    // back the new view, so a second click is aimed at what is really there.
+    notice = "The browser was reloaded, so your input was not sent. Check the updated page and try again.";
+  } else if (action.action === "navigate") {
     await openPageUrl(page, action.url);
   } else if (action.action === "clickAt") {
     const pt = clampViewportPoint(action.x, action.y);
@@ -372,16 +373,17 @@ export async function runManualBrowserAction(
       lastError: null,
     })) ?? session;
 
-  return { session: updated, screenshot: shot.dataUrl };
+  return { session: updated, screenshot: shot.dataUrl, ...(notice ? { notice } : {}) };
 }
 
 /** True when an approved ref or key press can no longer be trusted on this instance. */
 async function approvedTargetLost(session: BrowserSessionRecord, pending: BrowserPendingAction): Promise<boolean> {
   if (pending.tool === "browser_open") return false;
   const pooled = await getOrOpenBrowserPage(session.id, session.runtimeMode, session.currentUrl);
-  if (!pooled.fresh) return false;
-  // No page to compare with, or an action that needs the lost keyboard focus.
-  if (!pooled.restored || !pending.input.ref) return true;
+  // Compare page ids, not `fresh`: a screenshot may already have reopened the page.
+  if (pooled.pageId === pending.pageId) return false;
+  // Without a ref the action needs the keyboard focus, which is gone.
+  if (!pending.input.ref) return true;
   const snapshot = await capturePageSnapshot(pooled.page);
   // Passwords are never captured, so a typed one cannot be shown to be intact.
   if (snapshot.elements.some((el) => el.type === "password")) return true;
@@ -450,7 +452,17 @@ export async function* streamBrowserTurn(options: {
         });
         effectivePrompt = `The user DENIED the proposed action ${pending.tool} (${pending.reason}). Acknowledge this and either find an alternative safe approach or ask how to proceed.`;
       } else if (await approvedTargetLost(session, pending)) {
-        await updateBrowserSession(session.id, { status: "idle", pendingAction: null });
+        const { page } = await getOrOpenBrowserPage(session.id, session.runtimeMode, session.currentUrl);
+        const shot = await captureViewportScreenshot(page);
+        latestScreenshot = shot.dataUrl;
+        const url = page.url();
+        const title = await page.title().catch(() => "");
+        await updateBrowserSession(session.id, {
+          status: "idle",
+          pendingAction: null,
+          lastScreenshot: shot.dataUrl,
+        });
+        yield emit({ type: "viewport", url, title, screenshot: shot.dataUrl });
         effectivePrompt = `The user approved ${pending.tool} (${pending.reason}), but the browser had to reload and the page no longer matches, so nothing was executed. Take a fresh browser_snapshot and propose the step again.`;
       } else {
         yield emit({ type: "status", status: "running", message: `Executing approved ${pending.tool}…` });
@@ -497,7 +509,7 @@ export async function* streamBrowserTurn(options: {
         lastScreenshot: shot.dataUrl,
       });
       yield emit({ type: "viewport", url: snap.url, title: snap.title, screenshot: shot.dataUrl });
-      const lost = pooled.fresh
+      const lost = pooled.pageId !== session.pendingAction.pageId
         ? " The browser was reloaded since then, so the step (for example a login) may be lost: check the page before relying on it."
         : "";
       effectivePrompt = `The user completed the manual browser step (${session.pendingAction.reason}).${lost} Continue completing the task from this updated page snapshot:\n\n${formatSnapshotForLlm(snap)}`;
@@ -556,6 +568,8 @@ export async function* streamBrowserTurn(options: {
       if (suspendedAction) {
         return "Execution paused pending user action. Stop calling tools and summarize what is awaiting the user.";
       }
+      // Stop must also cancel calls that were still waiting in the queue.
+      if (options.abortSignal?.aborted) return "Stopped by the user. Nothing was done.";
       if (approvalMode !== "auto" && "ref" in input && !findByRef(latestSnapshot, input.ref)) {
         return `Element ${String(input.ref)} is not in the latest snapshot, so nothing was done. Call browser_snapshot and use its refs.`;
       }
@@ -568,6 +582,7 @@ export async function* streamBrowserTurn(options: {
           reason: risk.reason ?? `Approve ${toolName}`,
           input,
           target: findByRef(latestSnapshot, input.ref),
+          pageId: getLivePageId(session.id),
           pageState: latestSnapshot ? pageStateDigest(latestSnapshot) : undefined,
           createdAt: new Date().toISOString(),
         };
@@ -659,6 +674,7 @@ export async function* streamBrowserTurn(options: {
             tool: "browser_wait_for_human",
             reason,
             input: { reason },
+            pageId: getLivePageId(session.id),
             createdAt: new Date().toISOString(),
           };
           stepQueue.push(emit({ type: "human-required", action: suspendedAction }));

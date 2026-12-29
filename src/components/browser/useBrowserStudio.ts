@@ -178,8 +178,9 @@ export function useBrowserStudio(active: boolean) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = (await res.json()) as { session?: SessionSummary; error?: string };
+      const data = (await res.json()) as { session?: SessionSummary; error?: string; notice?: string };
       if (!res.ok || !data.session) throw new Error(data.error || "Action failed.");
+      if (data.notice) setError(data.notice);
       setSessions((prev) => prev.map((s) => (s.id === data.session!.id ? data.session! : s)));
       setUrlInput(data.session.currentUrl ?? "");
       if (payload.action === "clear") {

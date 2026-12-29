@@ -517,6 +517,8 @@ export type BrowserPendingAction = {
   target?: { ref: string; role: string; name: string; tag: string; type?: string; href?: string };
   /** Digest of the URL and form values at approval time (no raw values stored). */
   pageState?: string;
+  /** The exact browser page the action was proposed on. */
+  pageId?: string;
   createdAt: string;
 };
 

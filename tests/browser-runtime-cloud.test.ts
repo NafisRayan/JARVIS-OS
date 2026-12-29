@@ -58,20 +58,20 @@ describe("cloud browser sessions", () => {
   it("reopens the last URL when this instance has no live page", async () => {
     const entry = await getOrOpenBrowserPage(1, "cloud", "https://example.com/cart");
     expect(entry.page.url()).toBe("https://example.com/cart");
-    expect(entry.restored).toBe(true);
+    expect(entry.fresh).toBe(true);
   });
 
   it("keeps the live page and does not navigate again", async () => {
     await getOrOpenBrowserPage(1, "cloud");
     const again = await getOrOpenBrowserPage(1, "cloud", "https://example.com/cart");
     expect(fake.state.gotos).toEqual([]);
-    expect(again.restored).toBe(false);
+    expect(again.fresh).toBe(false);
   });
 
   it("does not restore a blocked address", async () => {
     const entry = await getOrOpenBrowserPage(1, "cloud", "http://127.0.0.1/admin");
     expect(fake.state.gotos).toEqual([]);
-    expect(entry.restored).toBe(false);
+    expect(entry.page.url()).toBe("about:blank");
   });
 
   it("disconnects the hosted browser on close so it stops using quota", async () => {

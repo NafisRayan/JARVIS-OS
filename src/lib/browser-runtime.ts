@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { assertPublicUrl } from "@/lib/safe-fetch";
 
@@ -39,6 +40,8 @@ export type BrowserPageSnapshot = {
   title: string;
   textExcerpt: string;
   elements: BrowserSnapshotElement[];
+  /** Full contents of every form control, untruncated. Server-side only: may hold typed data. */
+  fieldState?: string;
 };
 
 export type BrowserViewportShot = {
@@ -123,6 +126,8 @@ interface PlaywrightLike {
 
 type PooledBrowser = {
   sessionId: number;
+  /** Identifies this exact page; a reopened page gets a new id even at the same URL. */
+  pageId: string;
   mode: BrowserRuntimeMode;
   browser: PwBrowser;
   context: PwContext;
@@ -134,8 +139,6 @@ type PooledBrowser = {
 type OpenedBrowser = PooledBrowser & {
   /** A new page was opened: earlier refs, focus, scroll, typed text and logins are gone. */
   fresh: boolean;
-  /** The new page was brought back to `restoreUrl`. */
-  restored: boolean;
 };
 
 const pool = new Map<number, PooledBrowser>();
@@ -300,7 +303,7 @@ export async function getOrOpenBrowserPage(
   const existing = pool.get(sessionId);
   if (existing && existing.mode === usableMode && existing.browser.isConnected() && !existing.page.isClosed()) {
     existing.lastUsedAt = Date.now();
-    return { ...existing, fresh: false, restored: false };
+    return { ...existing, fresh: false };
   }
   const opened = openBrowserPage(sessionId, usableMode, restoreUrl, existing);
   opening.set(sessionId, opened);
@@ -366,24 +369,28 @@ async function openBrowserPage(
 
   const entry: PooledBrowser = {
     sessionId,
+    pageId: randomUUID(),
     mode,
     browser,
     context,
     page,
     lastUsedAt: Date.now(),
   };
-  let restored = false;
   if (restoreUrl && /^https?:/i.test(restoreUrl)) {
     try {
       await openPageUrl(page, restoreUrl);
-      restored = true;
     } catch {
       // Blocked or unreachable: start blank and let the agent navigate.
     }
   }
   pool.set(sessionId, entry);
   ensureReaper();
-  return { ...entry, fresh: true, restored };
+  return { ...entry, fresh: true };
+}
+
+/** Id of the page this instance currently holds for a session, if any. */
+export function getLivePageId(sessionId: number): string | undefined {
+  return pool.get(sessionId)?.pageId;
 }
 
 export async function closeBrowserSession(sessionId: number): Promise<void> {
@@ -443,7 +450,7 @@ export async function capturePageSnapshot(page: PwPage): Promise<BrowserPageSnap
         "[role='radio']",
         "[role='tab']",
         "[role='menuitem']",
-        "[contenteditable='true']",
+        "[contenteditable]:not([contenteditable='false'])",
       ].join(",");
 
       const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector));
@@ -493,6 +500,10 @@ export async function capturePageSnapshot(page: PwPage): Promise<BrowserPageSnap
                 : undefined
               : !isPassword && (tag === "input" || tag === "textarea" || tag === "select") && inputEl.value
               ? String(inputEl.value).slice(0, 60)
+              : el.isContentEditable || role === "textbox"
+              ? (el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60) || undefined
+              : el.getAttribute("aria-checked") === "true"
+              ? "checked"
               : undefined,
           href: tag === "a" ? (el as HTMLAnchorElement).href?.slice(0, 140) : undefined,
           disabled: Boolean((el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true") || undefined,
@@ -500,30 +511,36 @@ export async function capturePageSnapshot(page: PwPage): Promise<BrowserPageSnap
       }
 
       const rawText = (document.body?.innerText || "").replace(/\s+/g, " ").trim().slice(0, maxChars);
-      return { textExcerpt: rawText, elements: out };
+      // Unlike `elements`, not truncated or limited to what is visible, so a
+      // reload that loses part of a long message is still noticed.
+      const controls = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          "input:not([type='hidden']):not([type='password']),textarea,select,[contenteditable]:not([contenteditable='false'])," +
+            "[role='textbox'],[role='searchbox'],[role='combobox'],[role='slider'],[role='spinbutton'],[aria-checked]",
+        ),
+      ).map((el) => {
+        if (el instanceof HTMLInputElement) return [el.type, el.name, el.value, el.checked];
+        if (el instanceof HTMLTextAreaElement) return [el.name, el.value];
+        if (el instanceof HTMLSelectElement) return [el.name, Array.from(el.selectedOptions, (o) => o.value)];
+        return [el.innerText, el.getAttribute("aria-checked"), el.getAttribute("aria-valuenow")];
+      });
+      return { textExcerpt: rawText, elements: out, fieldState: JSON.stringify(controls) };
     },
     { maxEls: MAX_SNAPSHOT_ELEMENTS, maxChars: MAX_TEXT_EXCERPT_CHARS },
   );
   // A navigation started mid-evaluate destroys the execution context; retry
   // once on the settled page instead of failing the whole turn.
-  let textExcerpt: string;
-  let elements: BrowserPageSnapshot["elements"];
+  let captured: Pick<BrowserPageSnapshot, "textExcerpt" | "elements" | "fieldState">;
   try {
-    ({ textExcerpt, elements } = (await runSnapshot()) as {
-      textExcerpt: string;
-      elements: BrowserPageSnapshot["elements"];
-    });
+    captured = await runSnapshot();
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (!/destroyed|context/i.test(msg)) throw err;
     await settleBrowserPage(page, 1_000);
-    ({ textExcerpt, elements } = (await runSnapshot()) as {
-      textExcerpt: string;
-      elements: BrowserPageSnapshot["elements"];
-    });
+    captured = await runSnapshot();
   }
 
-  return { url, title, textExcerpt, elements };
+  return { url, title, ...captured };
 }
 
 /** Formats a snapshot into a tight, token-efficient prompt block for the LLM. */
