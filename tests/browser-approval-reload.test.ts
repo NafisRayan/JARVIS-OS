@@ -16,6 +16,11 @@ const h = vi.hoisted(() => ({
   launches: 0,
   closes: 0,
   gotoFails: false,
+  /** The page loads but still exceeds the navigation timeout. */
+  gotoSlow: false,
+  /** Set when a timed-out navigation could still finish by itself later. */
+  lateLoad: null as null | (() => void),
+  gotoLate: false,
   contextFails: false,
   lastBrowser: null as null | { connected: boolean },
   prompts: [] as string[],
@@ -30,10 +35,23 @@ vi.mock("playwright-core", () => {
     const page = {
       goto: async (next: string) => {
         if (h.gotoFails) throw new Error("net::ERR_FAILED");
+        if (h.gotoLate) {
+          h.lateLoad = () => void (url = next);
+          throw new Error("Timeout 20000ms exceeded");
+        }
         url = next;
+        if (h.gotoSlow) throw new Error("Timeout 20000ms exceeded");
         h.gotos.push(next);
       },
       url: () => url,
+      context: () => ({
+        newCDPSession: async () => ({
+          send: async (method: string) => {
+            if (method === "Page.stopLoading") h.lateLoad = null;
+          },
+          detach: async () => {},
+        }),
+      }),
       title: async () => "Page",
       route: async () => {},
       isClosed: () => false,
@@ -130,7 +148,7 @@ beforeEach(async () => {
   vi.stubEnv("BROWSER_WS_URL", "ws://cloud.invalid");
   Object.assign(h, {
     elements: [order, field], clicks: [], keys: [], mouse: 0, typed: 0, gotos: [], prompts: [],
-    connects: 0, launches: 0, closes: 0, gotoFails: false, contextFails: false,
+    connects: 0, launches: 0, closes: 0, gotoFails: false, gotoSlow: false, gotoLate: false, lateLoad: null, contextFails: false,
   });
   id = (await createBrowserSession({ name: "t" })).id;
 });
@@ -294,6 +312,78 @@ describe("other work after the browser was lost", () => {
     h.gotos = [];
     await runManualBrowserAction(refused.session, { action: "screenshot" });
     expect(h.gotos).toEqual([PAGE]);
+  });
+
+  it("refuses a click on the blank view when the retry loads the page but times out", async () => {
+    await runManualBrowserAction((await getBrowserSession(id))!, { action: "navigate", url: PAGE });
+    await loseInstance();
+    h.gotoFails = true;
+    const blank = await runManualBrowserAction((await getBrowserSession(id))!, { action: "screenshot" });
+    h.gotoFails = false;
+    h.gotoSlow = true;
+    const refused = await runManualBrowserAction(blank.session, { action: "clickAt", x: 5, y: 5 });
+    expect(refused.notice).toBeTruthy();
+    expect(h.mouse).toBe(0);
+  });
+
+  it("refuses a click on the old view after a navigation that timed out", async () => {
+    const { session } = await runManualBrowserAction((await getBrowserSession(id))!, { action: "navigate", url: PAGE });
+    h.gotoSlow = true;
+    await expect(
+      runManualBrowserAction(session, { action: "navigate", url: "https://slow.example.com/" }),
+    ).rejects.toThrow(/Timeout/);
+    const refused = await runManualBrowserAction((await getBrowserSession(id))!, { action: "clickAt", x: 5, y: 5 });
+    expect(refused.notice).toBeTruthy();
+    expect(h.mouse).toBe(0);
+  });
+
+  it("cancels a timed-out navigation so the page cannot change after the screenshot", async () => {
+    h.gotoLate = true;
+    await expect(
+      runManualBrowserAction((await getBrowserSession(id))!, { action: "navigate", url: PAGE }),
+    ).rejects.toThrow(/Timeout/);
+    expect(h.lateLoad).toBeNull();
+  });
+
+  describe("when a restore fails in the middle of a turn", () => {
+    const LATER = "https://shop.example.com/checkout";
+    const loseThenFail = async (t: Tools) => {
+      await t.browser_open.execute({ url: LATER });
+      await loseInstance();
+      h.gotoFails = true;
+      await t.browser_snapshot.execute({});
+    };
+    beforeEach(async () => {
+      await runManualBrowserAction((await getBrowserSession(id))!, { action: "navigate", url: PAGE });
+    });
+
+    it("reopens the latest page, not the one the turn started on", async () => {
+      setModel(async (t) => {
+        await loseThenFail(t);
+        h.gotoFails = false;
+        h.gotos = [];
+        await t.browser_snapshot.execute({});
+      });
+      await turn({ prompt: "go" });
+      expect(h.gotos).toEqual([LATER]);
+    });
+
+    it("saves the latest page", async () => {
+      setModel(loseThenFail);
+      await turn({ prompt: "go" });
+      expect((await getBrowserSession(id))!.currentUrl).toBe(LATER);
+    });
+  });
+
+  it("saves the page the user was shown when a turn is stopped or fails", async () => {
+    setModel(async (t) => {
+      await t.browser_open.execute({ url: PAGE });
+      throw new Error("model failed");
+    });
+    await turn({ prompt: "go" });
+    const session = (await getBrowserSession(id))!;
+    expect(session.currentUrl).toBe(PAGE);
+    expect(session.screenshotPageId).toBeTruthy();
   });
 
   it("keeps the saved URL when an agent turn sees only a blank page", async () => {

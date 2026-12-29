@@ -104,8 +104,10 @@ interface PwPage {
   waitForTimeout(ms: number): Promise<void>;
   close(): Promise<void>;
   isClosed(): boolean;
+  context(): PwContext;
 }
 interface PwContext {
+  newCDPSession(page: PwPage): Promise<{ send(method: string): Promise<unknown>; detach(): Promise<void> }>;
   newPage(): Promise<PwPage>;
   pages(): PwPage[];
   close(): Promise<void>;
@@ -126,7 +128,7 @@ interface PlaywrightLike {
 
 type PooledBrowser = {
   sessionId: number;
-  /** Identifies this exact page; a reopened page gets a new id even at the same URL. */
+  /** Identifies this exact page; reopening it or opening a URL gives a new id, even at the same URL. */
   pageId: string;
   mode: BrowserRuntimeMode;
   browser: PwBrowser;
@@ -286,8 +288,7 @@ export const isWebUrl = (url: string | null | undefined): url is string => /^htt
 /** Brings a blank page back to the session's last URL. Leaves it blank when that fails. */
 async function restorePage(entry: PooledBrowser, restoreUrl: string): Promise<PooledBrowser> {
   try {
-    await openPageUrl(entry.page, restoreUrl);
-    entry.pageId = randomUUID();
+    await openPageUrl(entry, restoreUrl);
   } catch {
     // Blocked or unreachable: the next call tries again, or the agent navigates.
   }
@@ -565,9 +566,28 @@ export function formatSnapshotForLlm(snap: BrowserPageSnapshot): string {
   return lines.join("\n");
 }
 
-export async function openPageUrl(page: PwPage, rawUrl: string): Promise<void> {
+export async function openPageUrl(entry: PooledBrowser, rawUrl: string): Promise<void> {
   const safeUrl = await validateBrowserUrl(rawUrl);
-  await page.goto(safeUrl, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
+  // Before navigating: a page can load and still exceed the timeout, and input
+  // aimed at the previous view must not reach it.
+  entry.pageId = randomUUID();
+  try {
+    await entry.page.goto(safeUrl, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
+  } catch (err) {
+    await stopLoading(entry.page);
+    throw err;
+  }
+}
+
+/** A timed-out navigation keeps running and could replace the page after its screenshot was taken. */
+async function stopLoading(page: PwPage): Promise<void> {
+  try {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Page.stopLoading");
+    await cdp.detach();
+  } catch {
+    // Browser already gone: nothing left to stop.
+  }
 }
 
 /** Refs are injected at snapshot time and die on navigation/DOM changes.
