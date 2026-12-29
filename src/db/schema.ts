@@ -513,6 +513,8 @@ export type BrowserPendingAction = {
   tool: string;
   reason: string;
   input: Record<string, unknown>;
+  /** Element the user approved acting on, to re-check after a page reload. */
+  target?: { ref: string; role: string; name: string; tag: string; type?: string; href?: string };
   createdAt: string;
 };
 

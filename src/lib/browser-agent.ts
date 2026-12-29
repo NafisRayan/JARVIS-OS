@@ -16,6 +16,7 @@ import {
   clickElementRef,
   closeBrowserSession,
   formatSnapshotForLlm,
+  getBrowserRuntimeStatus,
   getOrOpenBrowserPage,
   openPageUrl,
   scrollPage,
@@ -23,6 +24,7 @@ import {
   typeElementRef,
   type BrowserPageSnapshot,
   type BrowserRuntimeMode,
+  type BrowserSnapshotElement,
 } from "@/lib/browser-runtime";
 import { getActiveProvider } from "@/lib/providers";
 import { logUsage } from "@/lib/usage";
@@ -177,7 +179,7 @@ export async function createBrowserSession(input: {
     .insert(browserSessions)
     .values({
       name: input.name.trim(),
-      runtimeMode: input.runtimeMode ?? "host",
+      runtimeMode: input.runtimeMode ?? getBrowserRuntimeStatus().recommendedMode,
       approvalMode: input.approvalMode ?? "safe",
       status: "idle",
     })
@@ -220,14 +222,27 @@ export async function clearBrowserSessionMessages(sessionId: number): Promise<vo
   await db.delete(browserMessages).where(eq(browserMessages.sessionId, sessionId));
 }
 
+/** After a reload, refs are re-numbered; only act if the ref still names the approved element. */
+export function matchesApprovedTarget(
+  approved: Pick<BrowserSnapshotElement, "role" | "name" | "tag" | "type" | "href"> | undefined,
+  current: BrowserSnapshotElement | undefined,
+): boolean {
+  if (!approved || !current) return false;
+  return (["role", "name", "tag", "type", "href"] as const).every((key) => approved[key] === current[key]);
+}
+
+const findByRef = (snapshot: BrowserPageSnapshot | null, ref: unknown) =>
+  snapshot?.elements.find((el) => el.ref === String(ref ?? "").replace(/^\[|\]$/g, "").trim());
+
 /** Executes one concrete browser tool action and returns updated snapshot + screenshot. */
 async function executeBrowserToolAction(
   sessionId: number,
   mode: BrowserRuntimeMode,
   toolName: string,
   input: Record<string, unknown>,
+  restoreUrl?: string | null,
 ): Promise<{ output: string; snapshot: BrowserPageSnapshot; screenshot: string }> {
-  const pooled = await getOrOpenBrowserPage(sessionId, mode);
+  const pooled = await getOrOpenBrowserPage(sessionId, mode, toolName === "browser_open" ? null : restoreUrl);
   const { page } = pooled;
 
   switch (toolName) {
@@ -311,7 +326,11 @@ export async function runManualBrowserAction(
     return { session: updated };
   }
 
-  const pooled = await getOrOpenBrowserPage(session.id, session.runtimeMode);
+  const pooled = await getOrOpenBrowserPage(
+    session.id,
+    session.runtimeMode,
+    action.action === "navigate" ? null : session.currentUrl,
+  );
   const { page } = pooled;
 
   if (action.action === "navigate") {
@@ -341,6 +360,17 @@ export async function runManualBrowserAction(
     })) ?? session;
 
   return { session: updated, screenshot: shot.dataUrl };
+}
+
+/** True when an approved ref or key press can no longer be trusted on this instance. */
+async function approvedTargetLost(session: BrowserSessionRecord, pending: BrowserPendingAction): Promise<boolean> {
+  if (pending.tool === "browser_open") return false;
+  const pooled = await getOrOpenBrowserPage(session.id, session.runtimeMode, session.currentUrl);
+  if (!pooled.restored) return false;
+  if (pending.tool === "browser_press") return true; // keyboard focus is gone
+  if (!pending.input.ref) return false;
+  const snapshot = await capturePageSnapshot(pooled.page);
+  return !matchesApprovedTarget(pending.target, findByRef(snapshot, pending.input.ref));
 }
 
 /**
@@ -397,6 +427,9 @@ export async function* streamBrowserTurn(options: {
           pendingAction: null,
         });
         effectivePrompt = `The user DENIED the proposed action ${pending.tool} (${pending.reason}). Acknowledge this and either find an alternative safe approach or ask how to proceed.`;
+      } else if (await approvedTargetLost(session, pending)) {
+        await updateBrowserSession(session.id, { status: "idle", pendingAction: null });
+        effectivePrompt = `The user approved ${pending.tool} (${pending.reason}), but the browser had to reload and the page no longer matches, so nothing was executed. Take a fresh browser_snapshot and propose the step again.`;
       } else {
         yield emit({ type: "status", status: "running", message: `Executing approved ${pending.tool}…` });
         const executed = await executeBrowserToolAction(
@@ -404,6 +437,7 @@ export async function* streamBrowserTurn(options: {
           session.runtimeMode,
           pending.tool,
           pending.input,
+          session.currentUrl,
         );
         await updateBrowserSession(session.id, {
           status: "running",
@@ -426,7 +460,7 @@ export async function* streamBrowserTurn(options: {
         yield { type: "error", message: "Session is not waiting for human takeover." };
         return;
       }
-      const pooled = await getOrOpenBrowserPage(session.id, session.runtimeMode);
+      const pooled = await getOrOpenBrowserPage(session.id, session.runtimeMode, session.currentUrl);
       const snap = await capturePageSnapshot(pooled.page);
       const shot = await captureViewportScreenshot(pooled.page);
       await updateBrowserSession(session.id, {
@@ -495,6 +529,7 @@ export async function* streamBrowserTurn(options: {
           tool: toolName,
           reason: risk.reason ?? `Approve ${toolName}`,
           input,
+          target: findByRef(latestSnapshot, input.ref),
           createdAt: new Date().toISOString(),
         };
         stepQueue.push(emit({ type: "approval-required", action: suspendedAction }));
@@ -502,7 +537,13 @@ export async function* streamBrowserTurn(options: {
       }
 
       stepQueue.push(emit({ type: "tool", tool: toolName, input }));
-      const res = await executeBrowserToolAction(session.id, session.runtimeMode, toolName, input);
+      const res = await executeBrowserToolAction(
+        session.id,
+        session.runtimeMode,
+        toolName,
+        input,
+        session.currentUrl,
+      );
       latestSnapshot = res.snapshot;
       latestScreenshot = res.screenshot;
       stepQueue.push(

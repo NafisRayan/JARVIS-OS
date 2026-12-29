@@ -128,6 +128,8 @@ type PooledBrowser = {
   context: PwContext;
   page: PwPage;
   lastUsedAt: number;
+  /** True when the last call had to reopen the previous URL on a fresh page. */
+  restored: boolean;
 };
 
 const pool = new Map<number, PooledBrowser>();
@@ -153,12 +155,9 @@ function ensureReaper() {
 
 async function closeEntry(entry: PooledBrowser): Promise<void> {
   try {
-    if (entry.mode === "host") {
-      await entry.browser.close();
-    } else {
-      await entry.page.close().catch(() => {});
-      await entry.context.close().catch(() => {});
-    }
+    // For a CDP connection this disconnects, which ends the hosted session;
+    // leaving the socket open keeps consuming the provider's browser minutes.
+    await entry.browser.close();
   } catch {
     // Best-effort cleanup.
   }
@@ -222,22 +221,9 @@ export async function validateBrowserUrl(raw: string): Promise<string> {
 }
 
 async function loadPlaywright(): Promise<PlaywrightLike> {
-  // Dynamic runtime specifier keeps Next/Turbopack from hard-failing builds
-  // when playwright-core is installed optionally on host or cloud environments.
-  const dynamicImport = new Function("specifier", "return import(specifier)") as (
-    s: string,
-  ) => Promise<PlaywrightLike>;
-  for (const pkg of ["playwright-core", "playwright"]) {
-    try {
-      const mod = await dynamicImport(pkg);
-      if (mod?.chromium) return mod;
-    } catch {
-      // Try next package name.
-    }
-  }
-  throw new Error(
-    "Playwright is not installed on this server. Run `npm install playwright-core` (and `npx playwright-core install chromium` for Host mode) or configure BROWSER_WS_URL for Cloud mode.",
-  );
+  // A literal specifier lets Next's file tracing ship the package to serverless
+  // functions; `serverExternalPackages` keeps it out of the bundle itself.
+  return (await import("playwright-core")) as unknown as PlaywrightLike;
 }
 
 /** Evicts the least-recently-used pooled session when at capacity. */
@@ -292,10 +278,13 @@ async function attachRequestGuards(page: PwPage): Promise<void> {
 export async function getOrOpenBrowserPage(
   sessionId: number,
   mode: BrowserRuntimeMode,
+  /** Last known URL: serverless instances do not share the pool. */
+  restoreUrl?: string | null,
 ): Promise<PooledBrowser> {
   const existing = pool.get(sessionId);
   if (existing && existing.mode === mode && existing.browser.isConnected() && !existing.page.isClosed()) {
     existing.lastUsedAt = Date.now();
+    existing.restored = false;
     return existing;
   }
   if (existing) {
@@ -345,7 +334,16 @@ export async function getOrOpenBrowserPage(
     context,
     page,
     lastUsedAt: Date.now(),
+    restored: false,
   };
+  if (restoreUrl && /^https?:/i.test(restoreUrl)) {
+    try {
+      await openPageUrl(page, restoreUrl);
+      entry.restored = true;
+    } catch {
+      // Blocked or unreachable: start blank and let the agent navigate.
+    }
+  }
   pool.set(sessionId, entry);
   ensureReaper();
   return entry;
