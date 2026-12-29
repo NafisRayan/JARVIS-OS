@@ -244,6 +244,9 @@ function pageStateDigest(snapshot: BrowserPageSnapshot): string {
   return createHash("sha256").update(JSON.stringify([snapshot.url, fields, snapshot.fieldState])).digest("hex");
 }
 
+const waitingStatus = (pending: BrowserPendingAction | null | undefined) =>
+  pending ? (pending.kind === "human" ? ("waiting-human" as const) : ("waiting-approval" as const)) : null;
+
 /** Every screenshot gets its own id: the same browser page can show new content after a click. */
 const newViewId = (pageId: string) => `${pageId}:${randomUUID()}`;
 const pageOfView = (viewId: string | null | undefined) => viewId?.split(":")[0];
@@ -458,6 +461,9 @@ export async function* streamBrowserTurn(options: {
     await updateBrowserSession(session.id, shown);
   };
 
+  // True while the session is saved as running.
+  let unfinished = false;
+
   try {
     const approvalMode = options.approvalMode ?? session.approvalMode;
     let effectivePrompt = options.prompt?.trim() ?? "";
@@ -504,6 +510,7 @@ export async function* streamBrowserTurn(options: {
         );
         latestSnapshot = executed.snapshot;
         await recordShown(executed.snapshot, executed.screenshot, executed.viewId);
+        unfinished = true;
         await updateBrowserSession(session.id, { status: "running", pendingAction: null });
         yield emit({
           type: "viewport",
@@ -526,6 +533,7 @@ export async function* streamBrowserTurn(options: {
       latestSnapshot = snap;
       const viewId = newViewId(pooled.pageId);
       await recordShown(snap, shot.dataUrl, viewId);
+      unfinished = true;
       await updateBrowserSession(session.id, { status: "running", pendingAction: null });
       yield emit({ type: "viewport", url: snap.url, title: snap.title, screenshot: shot.dataUrl, viewId });
       const lost = pooled.pageId !== session.pendingAction.pageId
@@ -551,6 +559,7 @@ export async function* streamBrowserTurn(options: {
       });
     }
 
+    unfinished = true;
     await updateBrowserSession(session.id, {
       status: "running",
       approvalMode,
@@ -578,35 +587,46 @@ export async function* streamBrowserTurn(options: {
     // The model may call tools in parallel; run them one at a time so each is
     // checked against the page it will act on.
     let queue: Promise<unknown> = Promise.resolve();
-    const runOrSuspend = (toolName: string, input: Record<string, unknown>): Promise<string> => {
-      const run = queue.then(() => runNext(toolName, input));
+    // Every tool goes through here, including the ones that only pause the turn.
+    const enqueue = (next: () => Promise<string>): Promise<string> => {
+      const run = queue.then(() => {
+        if (suspendedAction) {
+          return "Execution paused pending user action. Stop calling tools and summarize what is awaiting the user.";
+        }
+        // Stop must also cancel calls that were still waiting in the queue.
+        if (options.abortSignal?.aborted) return "Stopped by the user. Nothing was done.";
+        return next();
+      });
       queue = run.catch(() => {});
       return run;
     };
+    // Saved at once: a dropped stream may never reach the end of the turn.
+    const suspend = async (action: BrowserPendingAction) => {
+      suspendedAction = action;
+      await updateBrowserSession(session.id, { status: waitingStatus(action) ?? "running", pendingAction: action });
+      stepQueue.push(emit({ type: action.kind === "human" ? "human-required" : "approval-required", action }));
+    };
+    const runOrSuspend = (toolName: string, input: Record<string, unknown>) =>
+      enqueue(() => runNext(toolName, input));
     const runNext = async (toolName: string, input: Record<string, unknown>): Promise<string> => {
-      if (suspendedAction) {
-        return "Execution paused pending user action. Stop calling tools and summarize what is awaiting the user.";
-      }
-      // Stop must also cancel calls that were still waiting in the queue.
-      if (options.abortSignal?.aborted) return "Stopped by the user. Nothing was done.";
       if (approvalMode !== "auto" && "ref" in input && !findByRef(latestSnapshot, input.ref)) {
         return `Element ${String(input.ref)} is not in the latest snapshot, so nothing was done. Call browser_snapshot and use its refs.`;
       }
       const risk = classifyBrowserActionRisk(approvalMode, toolName, input, latestSnapshot);
       if (risk.requiresApproval) {
-        suspendedAction = {
+        const reason = risk.reason ?? `Approve ${toolName}`;
+        await suspend({
           actionId: randomUUID(),
           kind: "approval",
           tool: toolName,
-          reason: risk.reason ?? `Approve ${toolName}`,
+          reason,
           input,
           target: findByRef(latestSnapshot, input.ref),
           pageId: pageOfView(shown.screenshotPageId ?? session.screenshotPageId),
           pageState: latestSnapshot ? pageStateDigest(latestSnapshot) : undefined,
           createdAt: new Date().toISOString(),
-        };
-        stepQueue.push(emit({ type: "approval-required", action: suspendedAction }));
-        return `APPROVAL_REQUIRED: ${suspendedAction.reason}. Stop calling tools now and explain to the user what you are asking to approve.`;
+        });
+        return `APPROVAL_REQUIRED: ${reason}. Stop calling tools now and explain to the user what you are asking to approve.`;
       }
 
       stepQueue.push(emit({ type: "tool", tool: toolName, input }));
@@ -687,19 +707,19 @@ export async function* streamBrowserTurn(options: {
         description:
           "Pause execution and hand control of the browser to the user for login, 2FA, CAPTCHA, or payment. Never ask for passwords in chat.",
         inputSchema: z.object({ reason: z.string().min(3).max(400) }),
-        execute: async ({ reason }) => {
-          suspendedAction = {
-            actionId: randomUUID(),
-            kind: "human",
-            tool: "browser_wait_for_human",
-            reason,
-            input: { reason },
-            pageId: pageOfView(shown.screenshotPageId ?? session.screenshotPageId),
-            createdAt: new Date().toISOString(),
-          };
-          stepQueue.push(emit({ type: "human-required", action: suspendedAction }));
-          return `HUMAN_TAKEOVER_REQUESTED: ${reason}. Stop calling tools and instruct the user to complete this step in the live viewport, then click Resume.`;
-        },
+        execute: ({ reason }) =>
+          enqueue(async () => {
+            await suspend({
+              actionId: randomUUID(),
+              kind: "human",
+              tool: "browser_wait_for_human",
+              reason,
+              input: { reason },
+              pageId: pageOfView(shown.screenshotPageId ?? session.screenshotPageId),
+              createdAt: new Date().toISOString(),
+            });
+            return `HUMAN_TAKEOVER_REQUESTED: ${reason}. Stop calling tools and instruct the user to complete this step in the live viewport, then click Resume.`;
+          }),
       }),
     };
 
@@ -723,8 +743,8 @@ export async function* streamBrowserTurn(options: {
       yield ev;
     }
 
-    // Both vars are assigned only inside the runOrSuspend closure, so TS
-    // narrows them to null here; re-read through explicit types.
+    // Assigned only inside the suspend closure, so TS narrows it to null here;
+    // re-read through an explicit type.
     const suspended: BrowserPendingAction | null = suspendedAction as BrowserPendingAction | null;
 
     const finalText = result.text?.trim() || (suspended ? suspended.reason : "Done.");
@@ -737,18 +757,13 @@ export async function* streamBrowserTurn(options: {
       events: recordedEvents,
     });
 
-    const finalStatus: BrowserSessionRecord["status"] = suspended
-      ? suspended.kind === "human"
-        ? "waiting-human"
-        : "waiting-approval"
-      : "idle";
-
     const updated =
       (await updateBrowserSession(session.id, {
-        status: finalStatus,
+        status: waitingStatus(suspended) ?? "idle",
         pendingAction: suspended,
         lastError: null,
       })) ?? session;
+    unfinished = false;
 
     void logUsage({
       route: "/api/browser",
@@ -766,16 +781,20 @@ export async function* streamBrowserTurn(options: {
     const current = await getBrowserSession(session.id).catch(() => null);
     const pendingAction = current?.pendingAction ?? null;
     await updateBrowserSession(session.id, {
-      status: pendingAction
-        ? pendingAction.kind === "human"
-          ? "waiting-human"
-          : "waiting-approval"
-        : "error",
+      status: waitingStatus(pendingAction) ?? "error",
       lastError: message,
       pendingAction,
     });
+    unfinished = false;
     yield { type: "error", message };
   } finally {
+    // The client dropped the stream, so neither ending above ran.
+    if (unfinished) {
+      const current = await getBrowserSession(session.id).catch(() => null);
+      await updateBrowserSession(session.id, {
+        status: waitingStatus(current?.pendingAction) ?? "idle",
+      }).catch(() => null);
+    }
     activeBrowserTurns.delete(session.id);
   }
 }

@@ -286,6 +286,16 @@ describe("stopping a turn", () => {
     await turn({ prompt: "go", abortSignal: ctrl.signal });
     expect(h.keys).toEqual([]);
   });
+
+  it("does not ask for a takeover that was still queued", async () => {
+    const ctrl = new AbortController();
+    setModel(async (t) => {
+      ctrl.abort();
+      await t.browser_wait_for_human.execute({ reason: "log in" });
+    });
+    await turn({ prompt: "go", abortSignal: ctrl.signal });
+    expect((await getBrowserSession(id))!.pendingAction).toBeNull();
+  });
 });
 
 describe("parallel tool calls", () => {
@@ -294,6 +304,51 @@ describe("parallel tool calls", () => {
     await turn({ prompt: "go" });
     expect(h.clicks).toEqual([]);
     expect((await getBrowserSession(id))!.pendingAction?.tool).toBe("browser_click");
+  });
+
+  it("opens the page before handing it to the user", async () => {
+    setModel((t) =>
+      Promise.all([t.browser_open.execute({ url: PAGE }), t.browser_wait_for_human.execute({ reason: "log in" })]),
+    );
+    await turn({ prompt: "go" });
+    expect(h.gotos).toEqual([PAGE]);
+    const session = (await getBrowserSession(id))!;
+    expect(session.status).toBe("waiting-human");
+    expect(session.screenshotPageId).toMatch(new RegExp(`^${session.pendingAction!.pageId}:`));
+  });
+
+  it("does not replace a waiting approval with a takeover request", async () => {
+    setModel(async (t) => {
+      await t.browser_open.execute({ url: PAGE });
+      await Promise.all([
+        t.browser_click.execute({ ref: "e1" }),
+        t.browser_wait_for_human.execute({ reason: "log in" }),
+      ]);
+    });
+    await turn({ prompt: "go" });
+    expect((await getBrowserSession(id))!.pendingAction?.tool).toBe("browser_click");
+  });
+});
+
+describe("a stream dropped before the turn could finish", () => {
+  const dropAtFirstTool = async () => {
+    for await (const ev of streamBrowserTurn({ sessionId: id, prompt: "go" })) if (ev.type === "tool") break;
+    return (await getBrowserSession(id))!;
+  };
+
+  it("does not leave the session running", async () => {
+    setModel((t) => t.browser_open.execute({ url: PAGE }));
+    expect((await dropAtFirstTool()).status).toBe("idle");
+  });
+
+  it("keeps a pending approval", async () => {
+    setModel(async (t) => {
+      await t.browser_open.execute({ url: PAGE });
+      await t.browser_click.execute({ ref: "e1" });
+    });
+    const session = await dropAtFirstTool();
+    expect(session.status).toBe("waiting-approval");
+    expect(session.pendingAction?.tool).toBe("browser_click");
   });
 });
 
