@@ -128,11 +128,19 @@ type PooledBrowser = {
   context: PwContext;
   page: PwPage;
   lastUsedAt: number;
-  /** True when the last call had to reopen the previous URL on a fresh page. */
+};
+
+/** A pooled browser plus how this particular call obtained it. */
+type OpenedBrowser = PooledBrowser & {
+  /** A new page was opened: earlier refs, focus, scroll, typed text and logins are gone. */
+  fresh: boolean;
+  /** The new page was brought back to `restoreUrl`. */
   restored: boolean;
 };
 
 const pool = new Map<number, PooledBrowser>();
+/** Opens in flight, so simultaneous requests share one browser instead of leaking one. */
+const opening = new Map<number, Promise<OpenedBrowser>>();
 let reaperTimer: ReturnType<typeof setInterval> | null = null;
 
 function ensureReaper() {
@@ -280,13 +288,35 @@ export async function getOrOpenBrowserPage(
   mode: BrowserRuntimeMode,
   /** Last known URL: serverless instances do not share the pool. */
   restoreUrl?: string | null,
-): Promise<PooledBrowser> {
-  const existing = pool.get(sessionId);
-  if (existing && existing.mode === mode && existing.browser.isConnected() && !existing.page.isClosed()) {
-    existing.lastUsedAt = Date.now();
-    existing.restored = false;
-    return existing;
+): Promise<OpenedBrowser> {
+  // Vercel functions have no local Chrome, so a session saved as Host cannot run there.
+  const usableMode = mode === "host" && process.env.VERCEL && getCloudBrowserWsUrl() ? "cloud" : mode;
+
+  const inFlight = opening.get(sessionId);
+  if (inFlight) {
+    const opened = await inFlight;
+    if (opened.mode === usableMode) return opened;
   }
+  const existing = pool.get(sessionId);
+  if (existing && existing.mode === usableMode && existing.browser.isConnected() && !existing.page.isClosed()) {
+    existing.lastUsedAt = Date.now();
+    return { ...existing, fresh: false, restored: false };
+  }
+  const opened = openBrowserPage(sessionId, usableMode, restoreUrl, existing);
+  opening.set(sessionId, opened);
+  try {
+    return await opened;
+  } finally {
+    if (opening.get(sessionId) === opened) opening.delete(sessionId);
+  }
+}
+
+async function openBrowserPage(
+  sessionId: number,
+  mode: BrowserRuntimeMode,
+  restoreUrl: string | null | undefined,
+  existing: PooledBrowser | undefined,
+): Promise<OpenedBrowser> {
   if (existing) {
     pool.delete(sessionId);
     await closeEntry(existing);
@@ -318,14 +348,21 @@ export async function getOrOpenBrowserPage(
     });
   }
 
-  const context = await browser.newContext({
-    viewport: { width: VIEWPORT_WIDTH, height: VIEWPORT_HEIGHT },
-    ignoreHTTPSErrors: false,
-    userAgent:
-      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
-  });
-  const page = await context.newPage();
-  await attachRequestGuards(page);
+  let context: PwContext;
+  let page: PwPage;
+  try {
+    context = await browser.newContext({
+      viewport: { width: VIEWPORT_WIDTH, height: VIEWPORT_HEIGHT },
+      ignoreHTTPSErrors: false,
+      userAgent:
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+    });
+    page = await context.newPage();
+    await attachRequestGuards(page);
+  } catch (err) {
+    await browser.close().catch(() => {});
+    throw err;
+  }
 
   const entry: PooledBrowser = {
     sessionId,
@@ -334,22 +371,23 @@ export async function getOrOpenBrowserPage(
     context,
     page,
     lastUsedAt: Date.now(),
-    restored: false,
   };
+  let restored = false;
   if (restoreUrl && /^https?:/i.test(restoreUrl)) {
     try {
       await openPageUrl(page, restoreUrl);
-      entry.restored = true;
+      restored = true;
     } catch {
       // Blocked or unreachable: start blank and let the agent navigate.
     }
   }
   pool.set(sessionId, entry);
   ensureReaper();
-  return entry;
+  return { ...entry, fresh: true, restored };
 }
 
 export async function closeBrowserSession(sessionId: number): Promise<void> {
+  await opening.get(sessionId)?.catch(() => {});
   const entry = pool.get(sessionId);
   if (!entry) return;
   pool.delete(sessionId);
@@ -449,7 +487,11 @@ export async function capturePageSnapshot(page: PwPage): Promise<BrowserPageSnap
           tag,
           type: tag === "input" ? inputEl.type : undefined,
           value:
-            !isPassword && (tag === "input" || tag === "textarea" || tag === "select") && inputEl.value
+            tag === "input" && (inputEl.type === "checkbox" || inputEl.type === "radio")
+              ? inputEl.checked
+                ? "checked"
+                : undefined
+              : !isPassword && (tag === "input" || tag === "textarea" || tag === "select") && inputEl.value
               ? String(inputEl.value).slice(0, 60)
               : undefined,
           href: tag === "a" ? (el as HTMLAnchorElement).href?.slice(0, 140) : undefined,

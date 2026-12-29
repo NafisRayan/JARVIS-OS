@@ -515,6 +515,8 @@ export type BrowserPendingAction = {
   input: Record<string, unknown>;
   /** Element the user approved acting on, to re-check after a page reload. */
   target?: { ref: string; role: string; name: string; tag: string; type?: string; href?: string };
+  /** Digest of the URL and form values at approval time (no raw values stored). */
+  pageState?: string;
   createdAt: string;
 };
 
