@@ -25,6 +25,8 @@ const h = vi.hoisted(() => ({
   /** Clicking an element follows a link: same browser page, new content. */
   linkTo: null as null | string,
   screenshotFails: false,
+  onGoto: null as null | (() => Promise<unknown>),
+  onClick: null as null | (() => Promise<unknown>),
   lastBrowser: null as null | { connected: boolean },
   prompts: [] as string[],
   model: (async () => {}) as (tools: unknown) => Promise<void>,
@@ -45,6 +47,7 @@ vi.mock("playwright-core", () => {
         url = next;
         if (h.gotoSlow) throw new Error("Timeout 20000ms exceeded");
         h.gotos.push(next);
+        await h.onGoto?.();
       },
       url: () => url,
       context: () => ({
@@ -74,6 +77,7 @@ vi.mock("playwright-core", () => {
           scrollIntoViewIfNeeded: async () => {},
           click: async () => {
             h.clicks.push(selector);
+            await h.onClick?.();
             if (h.linkTo) url = h.linkTo;
           },
           fill: async () => {},
@@ -113,7 +117,13 @@ vi.mock("ai", async (orig) => ({
   },
 }));
 
-import { createBrowserSession, getBrowserSession, runManualBrowserAction, streamBrowserTurn } from "@/lib/browser-agent";
+import {
+  createBrowserSession,
+  getBrowserSession,
+  runManualBrowserAction,
+  streamBrowserTurn,
+  updateBrowserSession,
+} from "@/lib/browser-agent";
 import { closeBrowserSession, getOrOpenBrowserPage } from "@/lib/browser-runtime";
 
 const PAGE = "https://shop.example.com/cart";
@@ -166,7 +176,7 @@ beforeEach(async () => {
   Object.assign(h, {
     elements: [order, field], clicks: [], keys: [], mouse: 0, typed: 0, gotos: [], prompts: [],
     connects: 0, launches: 0, closes: 0, gotoFails: false, gotoSlow: false, gotoLate: false, lateLoad: null, contextFails: false,
-    linkTo: null, screenshotFails: false,
+    linkTo: null, screenshotFails: false, onGoto: null, onClick: null,
   });
   id = (await createBrowserSession({ name: "t" })).id;
 });
@@ -327,6 +337,72 @@ describe("parallel tool calls", () => {
     });
     await turn({ prompt: "go" });
     expect((await getBrowserSession(id))!.pendingAction?.tool).toBe("browser_click");
+  });
+});
+
+describe("an approval handled by another instance", () => {
+  /** What another instance does to the saved session when it takes the approval. */
+  const handledElsewhere = () => updateBrowserSession(id, { status: "running", pendingAction: null });
+  const askThen = (after: () => Promise<unknown>) =>
+    setModel(async (t) => {
+      await t.browser_open.execute({ url: PAGE });
+      await t.browser_click.execute({ ref: "e1" });
+      await after();
+    });
+  const saved = async () => {
+    const { status, pendingAction } = (await getBrowserSession(id))!;
+    return { status, pendingAction };
+  };
+  const untouched = { status: "running", pendingAction: null };
+
+  it("does not come back when the turn ends", async () => {
+    askThen(handledElsewhere);
+    const done = (await turn({ prompt: "go" })).findLast((ev) => ev.type === "done");
+    expect(await saved()).toEqual(untouched);
+    expect(done?.session.pendingAction).toBeNull();
+  });
+
+  it("does not come back when the turn fails", async () => {
+    askThen(async () => {
+      await handledElsewhere();
+      throw new Error("model failed");
+    });
+    await turn({ prompt: "go" });
+    expect(await saved()).toEqual(untouched);
+  });
+
+  it("does not come back when the stream is dropped", async () => {
+    askThen(handledElsewhere);
+    for await (const ev of streamBrowserTurn({ sessionId: id, prompt: "go" })) if (ev.type === "tool") break;
+    expect(await saved()).toEqual(untouched);
+  });
+
+  it("is taken before the action runs, so nobody else can approve it meanwhile", async () => {
+    const approve = await suspendOn("browser_click", { ref: "e1" });
+    let during: unknown = "not clicked";
+    h.onClick = async () => (during = (await getBrowserSession(id))!.pendingAction);
+    await approve();
+    expect(during).toBeNull();
+  });
+
+  it("does not run when it was taken while this instance was still checking the page", async () => {
+    const approve = await suspendOn("browser_click", { ref: "e1" });
+    await loseInstance();
+    h.onGoto = handledElsewhere;
+    const events = await approve();
+    expect(h.clicks).toEqual([]);
+    expect(events.at(-1)).toMatchObject({ type: "error", message: expect.stringMatching(/already/) });
+    expect(await saved()).toEqual(untouched);
+  });
+
+  it("does not run twice after the action failed", async () => {
+    const approve = await suspendOn("browser_click", { ref: "e1" });
+    h.onClick = async () => {
+      throw new Error("click timed out");
+    };
+    await approve();
+    await approve();
+    expect(h.clicks).toHaveLength(1);
   });
 });
 

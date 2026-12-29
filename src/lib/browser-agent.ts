@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { generateText, stepCountIs, tool } from "ai";
 import { z } from "zod";
 import { db } from "@/db";
@@ -244,6 +244,21 @@ function pageStateDigest(snapshot: BrowserPageSnapshot): string {
   return createHash("sha256").update(JSON.stringify([snapshot.url, fields, snapshot.fieldState])).digest("hex");
 }
 
+/** Updates the session only while this action is still the one waiting. Atomic, because another
+ * instance may handle the same card. Returns null when it was already handled. */
+async function updateIfStillPending(
+  sessionId: number,
+  actionId: string,
+  patch: Partial<Pick<BrowserSessionRecord, "status" | "pendingAction" | "lastError">>,
+): Promise<BrowserSessionRecord | null> {
+  const [row] = await db
+    .update(browserSessions)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(and(eq(browserSessions.id, sessionId), sql`${browserSessions.pendingAction}->>'actionId' = ${actionId}`))
+    .returning();
+  return row ?? null;
+}
+
 const waitingStatus = (pending: BrowserPendingAction | null | undefined) =>
   pending ? (pending.kind === "human" ? ("waiting-human" as const) : ("waiting-approval" as const)) : null;
 
@@ -463,6 +478,28 @@ export async function* streamBrowserTurn(options: {
 
   // True while the session is saved as running.
   let unfinished = false;
+  // The approval or takeover this turn asked for, if any.
+  let suspendedAction: BrowserPendingAction | null = null;
+
+  /** Takes a waiting card, so that no other instance can act on it too. */
+  const claim = async (pending: BrowserPendingAction) => {
+    const claimed = await updateIfStillPending(session.id, pending.actionId, { status: "running", pendingAction: null });
+    unfinished = Boolean(claimed);
+    return unfinished;
+  };
+  const alreadyHandled: BrowserStreamEvent = {
+    type: "error",
+    message: "This request was already handled. Reload the session to see its current state.",
+  };
+  /** Saves how the turn ended. A waiting card keeps its status and is never written
+   * again: if it is gone, another instance handled it and owns the session now. */
+  const endTurn = async (status: BrowserSessionRecord["status"], lastError?: string | null) => {
+    const waiting = suspendedAction ?? session.pendingAction;
+    const kept = waiting && (await updateIfStillPending(session.id, waiting.actionId, { lastError }));
+    unfinished = false;
+    if (kept) return kept;
+    return suspendedAction ? getBrowserSession(session.id) : updateBrowserSession(session.id, { status, lastError });
+  };
 
   try {
     const approvalMode = options.approvalMode ?? session.approvalMode;
@@ -479,24 +516,24 @@ export async function* streamBrowserTurn(options: {
         return;
       }
 
+      // Taken before anything runs: a failed action may still have gone through, so
+      // it has to be proposed again rather than approved twice.
+      const lost = options.approvalDecision.approved && (await approvedTargetLost(session, pending));
+      if (!(await claim(pending))) {
+        yield alreadyHandled;
+        return;
+      }
+
       if (!options.approvalDecision.approved) {
-        await updateBrowserSession(session.id, {
-          status: "idle",
-          pendingAction: null,
-        });
         effectivePrompt = `The user DENIED the proposed action ${pending.tool} (${pending.reason}). Acknowledge this and either find an alternative safe approach or ask how to proceed.`;
-      } else if (await approvedTargetLost(session, pending)) {
+      } else if (lost) {
         const { page, pageId } = await getOrOpenBrowserPage(session.id, session.runtimeMode, session.currentUrl);
         const shot = await captureViewportScreenshot(page);
         const viewId = newViewId(pageId);
         Object.assign(shown, { lastScreenshot: shot.dataUrl, screenshotPageId: viewId });
         const url = page.url();
         const title = await page.title().catch(() => "");
-        await updateBrowserSession(session.id, {
-          status: "idle",
-          pendingAction: null,
-          ...shown,
-        });
+        await updateBrowserSession(session.id, shown);
         yield emit({ type: "viewport", url, title, screenshot: shot.dataUrl, viewId });
         effectivePrompt = `The user approved ${pending.tool} (${pending.reason}), but the browser had to reload and the page no longer matches, so nothing was executed. Take a fresh browser_snapshot and propose the step again.`;
       } else {
@@ -510,8 +547,6 @@ export async function* streamBrowserTurn(options: {
         );
         latestSnapshot = executed.snapshot;
         await recordShown(executed.snapshot, executed.screenshot, executed.viewId);
-        unfinished = true;
-        await updateBrowserSession(session.id, { status: "running", pendingAction: null });
         yield emit({
           type: "viewport",
           url: executed.snapshot.url,
@@ -530,11 +565,13 @@ export async function* streamBrowserTurn(options: {
       const pooled = await getOrOpenBrowserPage(session.id, session.runtimeMode, session.currentUrl);
       const snap = await capturePageSnapshot(pooled.page);
       const shot = await captureViewportScreenshot(pooled.page);
+      if (!(await claim(session.pendingAction))) {
+        yield alreadyHandled;
+        return;
+      }
       latestSnapshot = snap;
       const viewId = newViewId(pooled.pageId);
       await recordShown(snap, shot.dataUrl, viewId);
-      unfinished = true;
-      await updateBrowserSession(session.id, { status: "running", pendingAction: null });
       yield emit({ type: "viewport", url: snap.url, title: snap.title, screenshot: shot.dataUrl, viewId });
       const lost = pooled.pageId !== session.pendingAction.pageId
         ? " The page was reloaded or reopened since then, so the step (for example a login) may be lost: check the page before relying on it."
@@ -580,8 +617,6 @@ export async function* streamBrowserTurn(options: {
         content: m.content,
       }));
 
-    // Track suspension state across tool invocations
-    let suspendedAction: BrowserPendingAction | null = null;
     const stepQueue: BrowserStreamEvent[] = [];
 
     // The model may call tools in parallel; run them one at a time so each is
@@ -757,13 +792,7 @@ export async function* streamBrowserTurn(options: {
       events: recordedEvents,
     });
 
-    const updated =
-      (await updateBrowserSession(session.id, {
-        status: waitingStatus(suspended) ?? "idle",
-        pendingAction: suspended,
-        lastError: null,
-      })) ?? session;
-    unfinished = false;
+    const updated = (await endTurn("idle", null)) ?? session;
 
     void logUsage({
       route: "/api/browser",
@@ -776,25 +805,11 @@ export async function* streamBrowserTurn(options: {
     yield { type: "done", session: updated };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Browser agent failed.";
-    // Preserve any persisted pendingAction on mid-turn errors so the session
-    // never wedges behind a lost approval card.
-    const current = await getBrowserSession(session.id).catch(() => null);
-    const pendingAction = current?.pendingAction ?? null;
-    await updateBrowserSession(session.id, {
-      status: waitingStatus(pendingAction) ?? "error",
-      lastError: message,
-      pendingAction,
-    });
-    unfinished = false;
+    await endTurn("error", message);
     yield { type: "error", message };
   } finally {
     // The client dropped the stream, so neither ending above ran.
-    if (unfinished) {
-      const current = await getBrowserSession(session.id).catch(() => null);
-      await updateBrowserSession(session.id, {
-        status: waitingStatus(current?.pendingAction) ?? "idle",
-      }).catch(() => null);
-    }
+    if (unfinished) await endTurn("idle").catch(() => null);
     activeBrowserTurns.delete(session.id);
   }
 }

@@ -15,6 +15,19 @@ DATABASE_URL=<neon pooled url> npx drizzle-kit push
 > ⚠️ During development, `drizzle-kit push --force` was run with this repo's `.env.local`. That file points at the Neon database, so **the schema may already be applied there**. All parity changes are additive. Still, `--force` auto-approves dropping anything in the database that `src/db/schema.ts` does not define. Check that Neon still has every table and column you expect.
 > `drizzle.config.ts` loads `.env.local`. To push against local PGlite, run `DATABASE_URL= npx drizzle-kit push`.
 
+### Agent Browser update: `browser_sessions.screenshot_page_id`
+
+This update adds one nullable column, `screenshot_page_id`, to `browser_sessions`. Without it, every Agent Browser request fails. Code from before the update keeps working once the column exists, so push the schema **before** the new code serves traffic. Do this for every database the app uses, including the one behind preview deployments.
+
+Check whether the column is already there:
+
+```sql
+select 1 from information_schema.columns
+where table_name = 'browser_sessions' and column_name = 'screenshot_page_id';
+```
+
+If this returns no row, push the schema with the command above. Do not use `--force`, and read the planned changes before you accept them: the only change expected from this update is the new column.
+
 ## 2. Environment variables
 
 | Variable | Required | Why |
