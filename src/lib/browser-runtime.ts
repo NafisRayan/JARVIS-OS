@@ -135,15 +135,9 @@ type PooledBrowser = {
   lastUsedAt: number;
 };
 
-/** A pooled browser plus how this particular call obtained it. */
-type OpenedBrowser = PooledBrowser & {
-  /** A new page was opened: earlier refs, focus, scroll, typed text and logins are gone. */
-  fresh: boolean;
-};
-
 const pool = new Map<number, PooledBrowser>();
 /** Opens in flight, so simultaneous requests share one browser instead of leaking one. */
-const opening = new Map<number, Promise<OpenedBrowser>>();
+const opening = new Map<number, Promise<PooledBrowser>>();
 let reaperTimer: ReturnType<typeof setInterval> | null = null;
 
 function ensureReaper() {
@@ -286,12 +280,26 @@ async function attachRequestGuards(page: PwPage): Promise<void> {
   });
 }
 
+/** False for about:blank and Chrome's own error page, which are never worth saving as a session's URL. */
+export const isWebUrl = (url: string | null | undefined): url is string => /^https?:/i.test(url ?? "");
+
+/** Brings a blank page back to the session's last URL. Leaves it blank when that fails. */
+async function restorePage(entry: PooledBrowser, restoreUrl: string): Promise<PooledBrowser> {
+  try {
+    await openPageUrl(entry.page, restoreUrl);
+    entry.pageId = randomUUID();
+  } catch {
+    // Blocked or unreachable: the next call tries again, or the agent navigates.
+  }
+  return entry;
+}
+
 export async function getOrOpenBrowserPage(
   sessionId: number,
   mode: BrowserRuntimeMode,
   /** Last known URL: serverless instances do not share the pool. */
   restoreUrl?: string | null,
-): Promise<OpenedBrowser> {
+): Promise<PooledBrowser> {
   // Vercel functions have no local Chrome, so a session saved as Host cannot run there.
   const usableMode = mode === "host" && process.env.VERCEL && getCloudBrowserWsUrl() ? "cloud" : mode;
 
@@ -301,11 +309,17 @@ export async function getOrOpenBrowserPage(
     if (opened.mode === usableMode) return opened;
   }
   const existing = pool.get(sessionId);
-  if (existing && existing.mode === usableMode && existing.browser.isConnected() && !existing.page.isClosed()) {
-    existing.lastUsedAt = Date.now();
-    return { ...existing, fresh: false };
-  }
-  const opened = openBrowserPage(sessionId, usableMode, restoreUrl, existing);
+  const live =
+    existing && existing.mode === usableMode && existing.browser.isConnected() && !existing.page.isClosed();
+  if (live) existing.lastUsedAt = Date.now();
+  // A live page that is still blank failed to restore earlier, so try again.
+  const needsRestore = isWebUrl(restoreUrl) && !(live && isWebUrl(existing.page.url()));
+  if (live && !needsRestore) return existing;
+
+  const opened = (async () => {
+    const entry = live ? existing : await openBrowserPage(sessionId, usableMode, existing);
+    return needsRestore ? restorePage(entry, restoreUrl) : entry;
+  })();
   opening.set(sessionId, opened);
   try {
     return await opened;
@@ -317,9 +331,8 @@ export async function getOrOpenBrowserPage(
 async function openBrowserPage(
   sessionId: number,
   mode: BrowserRuntimeMode,
-  restoreUrl: string | null | undefined,
   existing: PooledBrowser | undefined,
-): Promise<OpenedBrowser> {
+): Promise<PooledBrowser> {
   if (existing) {
     pool.delete(sessionId);
     await closeEntry(existing);
@@ -376,21 +389,9 @@ async function openBrowserPage(
     page,
     lastUsedAt: Date.now(),
   };
-  if (restoreUrl && /^https?:/i.test(restoreUrl)) {
-    try {
-      await openPageUrl(page, restoreUrl);
-    } catch {
-      // Blocked or unreachable: start blank and let the agent navigate.
-    }
-  }
   pool.set(sessionId, entry);
   ensureReaper();
-  return { ...entry, fresh: true };
-}
-
-/** Id of the page this instance currently holds for a session, if any. */
-export function getLivePageId(sessionId: number): string | undefined {
-  return pool.get(sessionId)?.pageId;
+  return entry;
 }
 
 export async function closeBrowserSession(sessionId: number): Promise<void> {

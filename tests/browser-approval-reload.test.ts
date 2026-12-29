@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   clicks: [] as string[],
   keys: [] as string[],
   mouse: 0,
+  typed: 0,
   gotos: [] as string[],
   connects: 0,
   launches: 0,
@@ -40,7 +41,7 @@ vi.mock("playwright-core", () => {
       waitForTimeout: async () => {},
       evaluate: async () => ({ textExcerpt: "", elements: h.elements }),
       screenshot: async () => Buffer.from("x"),
-      keyboard: { press: async (key: string) => void h.keys.push(key), type: async () => {} },
+      keyboard: { press: async (key: string) => void h.keys.push(key), type: async () => void (h.typed += 1) },
       mouse: { click: async () => void (h.mouse += 1), wheel: async () => {} },
       locator: (selector: string) => {
         const loc = {
@@ -128,7 +129,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.stubEnv("BROWSER_WS_URL", "ws://cloud.invalid");
   Object.assign(h, {
-    elements: [order, field], clicks: [], keys: [], mouse: 0, gotos: [], prompts: [],
+    elements: [order, field], clicks: [], keys: [], mouse: 0, typed: 0, gotos: [], prompts: [],
     connects: 0, launches: 0, closes: 0, gotoFails: false, contextFails: false,
   });
   id = (await createBrowserSession({ name: "t" })).id;
@@ -279,6 +280,55 @@ describe("other work after the browser was lost", () => {
     expect(result.notice).toMatch(/reloaded/);
     expect(result.session.lastScreenshot).toBe(result.screenshot);
     expect(result.screenshot).toMatch(/^data:image/);
+  });
+
+  it("keeps the saved URL when the page cannot be reopened, and reopens it later", async () => {
+    const { session } = await runManualBrowserAction((await getBrowserSession(id))!, { action: "navigate", url: PAGE });
+    await loseInstance();
+    h.gotoFails = true;
+    const refused = await runManualBrowserAction(session, { action: "clickAt", x: 5, y: 5 });
+    expect(refused.session.currentUrl).toBe(PAGE);
+    expect(refused.notice).toMatch(/could not be reopened/);
+
+    h.gotoFails = false;
+    h.gotos = [];
+    await runManualBrowserAction(refused.session, { action: "screenshot" });
+    expect(h.gotos).toEqual([PAGE]);
+  });
+
+  it("keeps the saved URL when an agent turn sees only a blank page", async () => {
+    await runManualBrowserAction((await getBrowserSession(id))!, { action: "navigate", url: PAGE });
+    await loseInstance();
+    h.gotoFails = true;
+    setModel((t) => t.browser_snapshot.execute({}));
+    await turn({ prompt: "go" });
+    expect((await getBrowserSession(id))!.currentUrl).toBe(PAGE);
+  });
+
+  it.each([
+    { action: "clickAt", x: 5, y: 5 },
+    { action: "typeText", text: "hi" },
+  ] as const)("refuses $action aimed at a page held by another instance", async (input) => {
+    await runManualBrowserAction((await getBrowserSession(id))!, { action: "navigate", url: PAGE });
+    // Another instance showed the user its own page; this one still holds the older page.
+    const { db } = await import("@/db");
+    const { browserSessions } = await import("@/db/schema");
+    await db.update(browserSessions).set({ screenshotPageId: "other-instance" });
+    const refused = await runManualBrowserAction((await getBrowserSession(id))!, input);
+    expect(refused.notice).toBeTruthy();
+    expect([h.mouse, h.typed]).toEqual([0, 0]);
+
+    const accepted = await runManualBrowserAction(refused.session, input);
+    expect(accepted.notice).toBeUndefined();
+    expect(h.mouse + h.typed).toBe(1);
+  });
+
+  it("accepts a manual click on the page an agent turn just showed", async () => {
+    setModel((t) => t.browser_open.execute({ url: PAGE }));
+    await turn({ prompt: "go" });
+    const result = await runManualBrowserAction((await getBrowserSession(id))!, { action: "clickAt", x: 5, y: 5 });
+    expect(result.notice).toBeUndefined();
+    expect(h.mouse).toBe(1);
   });
 
   it("warns about a lost manual step even if a screenshot reopened the page first", async () => {

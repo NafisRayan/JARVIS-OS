@@ -58,14 +58,14 @@ describe("cloud browser sessions", () => {
   it("reopens the last URL when this instance has no live page", async () => {
     const entry = await getOrOpenBrowserPage(1, "cloud", "https://example.com/cart");
     expect(entry.page.url()).toBe("https://example.com/cart");
-    expect(entry.fresh).toBe(true);
   });
 
   it("keeps the live page and does not navigate again", async () => {
-    await getOrOpenBrowserPage(1, "cloud");
+    const first = await getOrOpenBrowserPage(1, "cloud", "https://example.com/");
+    fake.state.gotos.length = 0;
     const again = await getOrOpenBrowserPage(1, "cloud", "https://example.com/cart");
     expect(fake.state.gotos).toEqual([]);
-    expect(again.fresh).toBe(false);
+    expect(again.pageId).toBe(first.pageId);
   });
 
   it("does not restore a blocked address", async () => {
