@@ -4,6 +4,9 @@ import { getBrowserSession, runManualBrowserAction } from "@/lib/browser-agent";
 
 export const maxDuration = 60;
 
+/** Which screenshot the user was looking at; input aimed at an older one is refused. */
+const viewId = z.string().max(200).nullish();
+
 const ActionBody = z.discriminatedUnion("action", [
   z.object({ action: z.literal("navigate"), url: z.string().trim().min(1).max(2048) }),
   z.object({ action: z.literal("screenshot") }),
@@ -11,11 +14,13 @@ const ActionBody = z.discriminatedUnion("action", [
     action: z.literal("clickAt"),
     x: z.number().finite().min(0).max(4000),
     y: z.number().finite().min(0).max(4000),
+    viewId,
   }),
   z.object({
     action: z.literal("typeText"),
     text: z.string().min(1).max(2000),
     submit: z.boolean().optional(),
+    viewId,
   }),
   z.object({ action: z.literal("back") }),
   z.object({ action: z.literal("reload") }),

@@ -27,14 +27,17 @@ export function useBrowserStudio(active: boolean) {
 
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
 
-  const loadSessionDetail = useCallback(async (id: number) => {
+  const loadSessionDetail = useCallback(async (id: number): Promise<SessionSummary | undefined> => {
     try {
       const res = await fetch(`/api/browser/sessions?id=${id}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { session: SessionSummary; messages: BrowserMsg[] };
       setSessions((prev) => prev.map((s) => (s.id === data.session.id ? data.session : s)));
-      setMessages(data.messages);
-      setUrlInput(data.session.currentUrl ?? "");
+      if (selectedIdRef.current === id) {
+        setMessages(data.messages);
+        setUrlInput(data.session.currentUrl ?? "");
+      }
+      return data.session;
     } catch {
       // ignore transient poll errors
     }
@@ -176,7 +179,13 @@ export function useBrowserStudio(active: boolean) {
       const res = await fetch(`/api/browser/sessions/${selected.id}/actions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        // Say which screenshot this input is aimed at, so the server can refuse
+        // it if the page has moved on.
+        body: JSON.stringify(
+          payload.action === "clickAt" || payload.action === "typeText"
+            ? { ...payload, viewId: selected.screenshotPageId }
+            : payload,
+        ),
       });
       const data = (await res.json()) as { session?: SessionSummary; error?: string; notice?: string };
       if (!res.ok || !data.session) throw new Error(data.error || "Action failed.");
@@ -194,6 +203,16 @@ export function useBrowserStudio(active: boolean) {
     }
   };
 
+  /** After Stop or an error: show the page the turn ended on. The server may still
+   * be finishing its last step, so wait for that briefly. */
+  const refreshAfterTurn = async (id: number) => {
+    for (let attempt = 0; attempt < 6 && !abortRef.current; attempt++) {
+      if (attempt > 0) await new Promise((r) => setTimeout(r, 500));
+      const session = await loadSessionDetail(id);
+      if (session && session.status !== "running") return;
+    }
+  };
+
   const streamTurn = async (body: Record<string, unknown>, optimisticUserText?: string) => {
     if (!selected || streaming) return;
     setStreaming(true);
@@ -204,6 +223,7 @@ export function useBrowserStudio(active: boolean) {
 
     const ctrl = new AbortController();
     abortRef.current = ctrl;
+    let finished = false;
 
     try {
       const res = await fetch("/api/browser", {
@@ -237,6 +257,7 @@ export function useBrowserStudio(active: boolean) {
             url?: string;
             title?: string;
             screenshot?: string;
+            viewId?: string;
             text?: string;
             message?: string;
             action?: BrowserPendingAction;
@@ -254,6 +275,7 @@ export function useBrowserStudio(active: boolean) {
                       currentUrl: ev.url ?? s.currentUrl,
                       pageTitle: ev.title ?? s.pageTitle,
                       lastScreenshot: ev.screenshot ?? s.lastScreenshot,
+                      screenshotPageId: ev.viewId ?? null,
                     }
                   : s,
               ),
@@ -273,6 +295,7 @@ export function useBrowserStudio(active: boolean) {
           } else if (ev.type === "text" && ev.text) {
             setMessages((prev) => [...prev, { id: `asst-${Date.now()}`, role: "assistant", content: ev.text! }]);
           } else if (ev.type === "done" && ev.session) {
+            finished = true;
             setSessions((prev) => prev.map((s) => (s.id === ev.session!.id ? ev.session! : s)));
           } else if (ev.type === "error" && ev.message) {
             setError(ev.message);
@@ -286,6 +309,7 @@ export function useBrowserStudio(active: boolean) {
     } finally {
       abortRef.current = null;
       setStreaming(false);
+      if (!finished) void refreshAfterTurn(selected.id);
     }
   };
 

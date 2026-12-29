@@ -22,6 +22,9 @@ const h = vi.hoisted(() => ({
   lateLoad: null as null | (() => void),
   gotoLate: false,
   contextFails: false,
+  /** Clicking an element follows a link: same browser page, new content. */
+  linkTo: null as null | string,
+  screenshotFails: false,
   lastBrowser: null as null | { connected: boolean },
   prompts: [] as string[],
   model: (async () => {}) as (tools: unknown) => Promise<void>,
@@ -58,7 +61,10 @@ vi.mock("playwright-core", () => {
       waitForLoadState: async () => {},
       waitForTimeout: async () => {},
       evaluate: async () => ({ textExcerpt: "", elements: h.elements }),
-      screenshot: async () => Buffer.from("x"),
+      screenshot: async () => {
+        if (h.screenshotFails) throw new Error("screenshot failed");
+        return Buffer.from("x");
+      },
       keyboard: { press: async (key: string) => void h.keys.push(key), type: async () => void (h.typed += 1) },
       mouse: { click: async () => void (h.mouse += 1), wheel: async () => {} },
       locator: (selector: string) => {
@@ -66,7 +72,10 @@ vi.mock("playwright-core", () => {
           first: () => loc,
           count: async () => 1,
           scrollIntoViewIfNeeded: async () => {},
-          click: async () => void h.clicks.push(selector),
+          click: async () => {
+            h.clicks.push(selector);
+            if (h.linkTo) url = h.linkTo;
+          },
           fill: async () => {},
         };
         return loc;
@@ -137,6 +146,14 @@ const askHuman = () =>
     await t.browser_open.execute({ url: PAGE });
     await t.browser_wait_for_human.execute({ reason: "log in" });
   });
+/** A click by a user looking at the screenshot in `seen`. */
+const clickOn = async (seen: { screenshotPageId: string | null }) =>
+  runManualBrowserAction((await getBrowserSession(id))!, {
+    action: "clickAt",
+    x: 5,
+    y: 5,
+    viewId: seen.screenshotPageId,
+  });
 const loseInstance = () => closeBrowserSession(id);
 
 beforeAll(async () => {
@@ -149,6 +166,7 @@ beforeEach(async () => {
   Object.assign(h, {
     elements: [order, field], clicks: [], keys: [], mouse: 0, typed: 0, gotos: [], prompts: [],
     connects: 0, launches: 0, closes: 0, gotoFails: false, gotoSlow: false, gotoLate: false, lateLoad: null, contextFails: false,
+    linkTo: null, screenshotFails: false,
   });
   id = (await createBrowserSession({ name: "t" })).id;
 });
@@ -184,6 +202,76 @@ describe("safe mode after a resumed turn", () => {
     await turn({ prompt: "go" });
     expect(h.clicks).toEqual([]);
     expect(reply).toMatch(/browser_snapshot/);
+  });
+});
+
+describe("manual input after a turn the user did not see", () => {
+  const OTHER = "https://other.example.com/";
+  const link: BrowserSnapshotElement = { ref: "e1", role: "link", name: "Next", tag: "a", href: OTHER };
+  let seen: Awaited<ReturnType<typeof runManualBrowserAction>>["session"];
+  beforeEach(async () => {
+    seen = (await runManualBrowserAction((await getBrowserSession(id))!, { action: "navigate", url: PAGE })).session;
+    h.elements = [link];
+  });
+  const expectRefused = async () => {
+    const refused = await clickOn(seen);
+    expect(refused.notice).toBeTruthy();
+    expect(h.mouse).toBe(0);
+    await clickOn(refused.session);
+    expect(h.mouse).toBe(1);
+  };
+
+  it("refuses a click when the failed turn opened another site", async () => {
+    setModel(async (t) => {
+      await t.browser_open.execute({ url: OTHER });
+      throw new Error("model failed");
+    });
+    await turn({ prompt: "go" });
+    await expectRefused();
+  });
+
+  it("refuses a click when the failed turn followed a link in the same browser page", async () => {
+    setModel(async (t) => {
+      await t.browser_snapshot.execute({});
+      h.linkTo = OTHER;
+      await t.browser_click.execute({ ref: "e1" });
+      throw new Error("model failed");
+    });
+    await turn({ prompt: "go" });
+    expect(h.clicks).toHaveLength(1);
+    await expectRefused();
+  });
+
+  it("refuses a click when the stream was dropped before the turn could finish", async () => {
+    setModel(async (t) => {
+      await t.browser_snapshot.execute({});
+      h.linkTo = OTHER;
+      await t.browser_click.execute({ ref: "e1" });
+    });
+    for await (const ev of streamBrowserTurn({ sessionId: id, prompt: "go" })) if (ev.type === "tool") break;
+    expect(h.clicks).toHaveLength(1);
+    await expectRefused();
+  });
+
+  it("refuses a click when the last action worked but its screenshot failed", async () => {
+    h.screenshotFails = true;
+    await expect(clickOn(seen)).rejects.toThrow(/screenshot failed/);
+    h.screenshotFails = false;
+    h.mouse = 0;
+    await expectRefused();
+  });
+
+  it("refuses input that does not say which view it was aimed at", async () => {
+    const session = (await getBrowserSession(id))!;
+    const refused = await runManualBrowserAction(session, { action: "typeText", text: "hi" });
+    expect(refused.notice).toBeTruthy();
+    expect(h.typed).toBe(0);
+  });
+
+  it("tells the client which view each streamed screenshot is", async () => {
+    setModel((t) => t.browser_open.execute({ url: OTHER }));
+    const view = (await turn({ prompt: "go" })).findLast((ev) => ev.type === "viewport");
+    expect(view).toMatchObject({ viewId: (await getBrowserSession(id))!.screenshotPageId });
   });
 });
 
@@ -293,7 +381,7 @@ describe("other work after the browser was lost", () => {
   it("answers a manual click on the old page with the new view instead of clicking", async () => {
     const { session } = await runManualBrowserAction((await getBrowserSession(id))!, { action: "navigate", url: PAGE });
     await loseInstance();
-    const result = await runManualBrowserAction(session, { action: "clickAt", x: 5, y: 5 });
+    const result = await clickOn(session);
     expect(h.mouse).toBe(0);
     expect(result.notice).toMatch(/reloaded/);
     expect(result.session.lastScreenshot).toBe(result.screenshot);
@@ -304,7 +392,7 @@ describe("other work after the browser was lost", () => {
     const { session } = await runManualBrowserAction((await getBrowserSession(id))!, { action: "navigate", url: PAGE });
     await loseInstance();
     h.gotoFails = true;
-    const refused = await runManualBrowserAction(session, { action: "clickAt", x: 5, y: 5 });
+    const refused = await clickOn(session);
     expect(refused.session.currentUrl).toBe(PAGE);
     expect(refused.notice).toMatch(/could not be reopened/);
 
@@ -321,7 +409,7 @@ describe("other work after the browser was lost", () => {
     const blank = await runManualBrowserAction((await getBrowserSession(id))!, { action: "screenshot" });
     h.gotoFails = false;
     h.gotoSlow = true;
-    const refused = await runManualBrowserAction(blank.session, { action: "clickAt", x: 5, y: 5 });
+    const refused = await clickOn(blank.session);
     expect(refused.notice).toBeTruthy();
     expect(h.mouse).toBe(0);
   });
@@ -332,7 +420,7 @@ describe("other work after the browser was lost", () => {
     await expect(
       runManualBrowserAction(session, { action: "navigate", url: "https://slow.example.com/" }),
     ).rejects.toThrow(/Timeout/);
-    const refused = await runManualBrowserAction((await getBrowserSession(id))!, { action: "clickAt", x: 5, y: 5 });
+    const refused = await clickOn((await getBrowserSession(id))!);
     expect(refused.notice).toBeTruthy();
     expect(h.mouse).toBe(0);
   });
@@ -404,11 +492,15 @@ describe("other work after the browser was lost", () => {
     const { db } = await import("@/db");
     const { browserSessions } = await import("@/db/schema");
     await db.update(browserSessions).set({ screenshotPageId: "other-instance" });
-    const refused = await runManualBrowserAction((await getBrowserSession(id))!, input);
+    const seen = (await getBrowserSession(id))!;
+    const refused = await runManualBrowserAction(seen, { ...input, viewId: seen.screenshotPageId });
     expect(refused.notice).toBeTruthy();
     expect([h.mouse, h.typed]).toEqual([0, 0]);
 
-    const accepted = await runManualBrowserAction(refused.session, input);
+    const accepted = await runManualBrowserAction(refused.session, {
+      ...input,
+      viewId: refused.session.screenshotPageId,
+    });
     expect(accepted.notice).toBeUndefined();
     expect(h.mouse + h.typed).toBe(1);
   });
@@ -416,7 +508,7 @@ describe("other work after the browser was lost", () => {
   it("accepts a manual click on the page an agent turn just showed", async () => {
     setModel((t) => t.browser_open.execute({ url: PAGE }));
     await turn({ prompt: "go" });
-    const result = await runManualBrowserAction((await getBrowserSession(id))!, { action: "clickAt", x: 5, y: 5 });
+    const result = await clickOn((await getBrowserSession(id))!);
     expect(result.notice).toBeUndefined();
     expect(h.mouse).toBe(1);
   });
