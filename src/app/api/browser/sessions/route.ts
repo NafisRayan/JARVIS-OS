@@ -8,6 +8,7 @@ import {
   listBrowserSessions,
   updateBrowserSession,
 } from "@/lib/browser-agent";
+import { withJsonErrors } from "@/lib/route-errors";
 
 const CreateBody = z.object({
   name: z.string().trim().min(1).max(80),
@@ -26,7 +27,7 @@ const DeleteBody = z.object({
   id: z.number().int().positive(),
 });
 
-export async function GET(req: Request) {
+export const GET = withJsonErrors("Could not load browser sessions.", async (req: Request) => {
   if (!(await requireSession())) return unauthorized();
   if (!(await requireOwner())) return ownerOnly();
 
@@ -45,9 +46,9 @@ export async function GET(req: Request) {
 
   const sessions = await listBrowserSessions();
   return Response.json({ sessions });
-}
+});
 
-export async function POST(req: Request) {
+export const POST = withJsonErrors("Could not create the browser session.", async (req: Request) => {
   if (!(await requireSession())) return unauthorized();
   if (!(await requireOwner())) return ownerOnly();
 
@@ -66,9 +67,9 @@ export async function POST(req: Request) {
   }
   const session = await createBrowserSession(parsed.data);
   return Response.json({ session }, { status: 201 });
-}
+});
 
-export async function PATCH(req: Request) {
+export const PATCH = withJsonErrors("Could not update the browser session.", async (req: Request) => {
   if (!(await requireSession())) return unauthorized();
   if (!(await requireOwner())) return ownerOnly();
 
@@ -89,9 +90,9 @@ export async function PATCH(req: Request) {
   const session = await updateBrowserSession(id, patch);
   if (!session) return Response.json({ error: "Session not found." }, { status: 404 });
   return Response.json({ session });
-}
+});
 
-export async function DELETE(req: Request) {
+export const DELETE = withJsonErrors("Could not delete the browser session.", async (req: Request) => {
   if (!(await requireSession())) return unauthorized();
   if (!(await requireOwner())) return ownerOnly();
 
@@ -111,4 +112,4 @@ export async function DELETE(req: Request) {
   const ok = await deleteBrowserSession(id);
   if (!ok) return Response.json({ error: "Session not found." }, { status: 404 });
   return Response.json({ ok: true });
-}
+});

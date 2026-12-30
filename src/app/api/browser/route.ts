@@ -3,6 +3,7 @@ import { ownerOnly, requireOwner, requireSession, unauthorized } from "@/lib/rou
 import { getActiveProvider, isProviderConfigured } from "@/lib/providers";
 import { getBrowserRuntimeStatus } from "@/lib/browser-runtime";
 import { listBrowserSessions, streamBrowserTurn } from "@/lib/browser-agent";
+import { publicErrorMessage } from "@/lib/route-errors";
 
 export const maxDuration = 300;
 
@@ -69,7 +70,8 @@ export async function POST(req: Request) {
           controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
         }
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Browser stream error.";
+        console.error(err);
+        const message = publicErrorMessage(err, "Browser stream error.");
         controller.enqueue(encoder.encode(`${JSON.stringify({ type: "error", message })}\n`));
       } finally {
         controller.close();

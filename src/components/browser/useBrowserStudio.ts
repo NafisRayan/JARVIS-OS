@@ -4,6 +4,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { BrowserPendingAction } from "@/db/schema";
 import type { BrowserMsg, RuntimeStatus, SessionSummary } from "./types";
 
+type ActionReply = { session?: SessionSummary; error?: string; notice?: string };
+
+/** The session from a reply, or an error that says what went wrong. A crashed
+ * route can answer with an empty body, which `res.json()` cannot parse. */
+async function readSession(res: Response, fallback: string) {
+  const data = (await res.json().catch(() => null)) as ActionReply | null;
+  if (!res.ok || !data?.session) throw new Error(data?.error || `${fallback} (HTTP ${res.status})`);
+  return { session: data.session, notice: data.notice };
+}
+
 /** State, fetches and NDJSON turn streaming behind the Agent Browser. */
 export function useBrowserStudio(active: boolean) {
   const [status, setStatus] = useState<RuntimeStatus | null>(null);
@@ -79,6 +89,8 @@ export function useBrowserStudio(active: boolean) {
         const next = prev && data.sessions.some((s) => s.id === prev) ? prev : data.sessions[0]?.id ?? null;
         return next !== prev ? next : null;
       }
+      const failed = (await listRes.json().catch(() => null)) as { error?: string } | null;
+      setError(failed?.error || `Could not load browser sessions. (HTTP ${listRes.status})`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load browser sessions.");
     }
@@ -128,10 +140,9 @@ export function useBrowserStudio(active: boolean) {
           approvalMode: "safe",
         }),
       });
-      const data = (await res.json()) as { session?: SessionSummary; error?: string };
-      if (!res.ok || !data.session) throw new Error(data.error || "Could not create session.");
-      setSessions((prev) => [data.session!, ...prev]);
-      selectSession(data.session.id);
+      const { session } = await readSession(res, "Could not create session.");
+      setSessions((prev) => [session, ...prev]);
+      selectSession(session.id);
       setNewName("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create session.");
@@ -163,9 +174,8 @@ export function useBrowserStudio(active: boolean) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: selected.id, ...patch }),
       });
-      const data = (await res.json()) as { session?: SessionSummary; error?: string };
-      if (!res.ok || !data.session) throw new Error(data.error || "Update failed.");
-      setSessions((prev) => prev.map((s) => (s.id === data.session!.id ? data.session! : s)));
+      const { session } = await readSession(res, "Update failed.");
+      setSessions((prev) => prev.map((s) => (s.id === session.id ? session : s)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Update failed.");
     }
@@ -187,11 +197,10 @@ export function useBrowserStudio(active: boolean) {
             : payload,
         ),
       });
-      const data = (await res.json()) as { session?: SessionSummary; error?: string; notice?: string };
-      if (!res.ok || !data.session) throw new Error(data.error || "Action failed.");
-      if (data.notice) setError(data.notice);
-      setSessions((prev) => prev.map((s) => (s.id === data.session!.id ? data.session! : s)));
-      setUrlInput(data.session.currentUrl ?? "");
+      const { session, notice } = await readSession(res, "Action failed.");
+      if (notice) setError(notice);
+      setSessions((prev) => prev.map((s) => (s.id === session.id ? session : s)));
+      setUrlInput(session.currentUrl ?? "");
       if (payload.action === "clear") {
         setMessages([]);
         setActivityLog([]);

@@ -179,7 +179,7 @@ export function getCloudBrowserWsUrl(env: Partial<NodeJS.ProcessEnv> = process.e
   );
 }
 
-/** Detect an installed Chrome/Chromium binary on the host machine. */
+/** Detect an installed Chrome, Chromium or Edge binary on the host machine. */
 export function detectHostChromeExecutable(env: Partial<NodeJS.ProcessEnv> = process.env): string | null {
   const override = env.JARVIS_CHROME_PATH?.trim() || env.CHROME_PATH?.trim();
   const candidates =
@@ -188,6 +188,9 @@ export function detectHostChromeExecutable(env: Partial<NodeJS.ProcessEnv> = pro
           ...(override ? [override] : []),
           "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
           "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+          ...(env.LOCALAPPDATA ? [`${env.LOCALAPPDATA}\\Google\\Chrome\\Application\\chrome.exe`] : []),
+          // Edge installs under (x86) even on 64-bit Windows.
+          "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
           "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
         ]
       : process.platform === "darwin"
@@ -195,6 +198,7 @@ export function detectHostChromeExecutable(env: Partial<NodeJS.ProcessEnv> = pro
             ...(override ? [override] : []),
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
             "/Applications/Chromium.app/Contents/MacOS/Chromium",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
           ]
         : [
             ...(override ? [override] : []),
@@ -202,6 +206,7 @@ export function detectHostChromeExecutable(env: Partial<NodeJS.ProcessEnv> = pro
             "/usr/bin/google-chrome-stable",
             "/usr/bin/chromium",
             "/usr/bin/chromium-browser",
+            "/usr/bin/microsoft-edge",
           ];
   return candidates.find((p) => existsSync(p)) ?? null;
 }
@@ -362,6 +367,12 @@ async function openBrowserPage(
         "--no-first-run",
         "--mute-audio",
       ],
+    }).catch((err: unknown) => {
+      // Playwright's own message suggests a download that is not needed here.
+      if (!/Executable doesn't exist/i.test(String(err))) throw err;
+      throw new Error(
+        "No local browser found. Install Chrome or Edge, set JARVIS_CHROME_PATH to its program file, or set BROWSER_WS_URL to use a hosted browser.",
+      );
     });
   }
 

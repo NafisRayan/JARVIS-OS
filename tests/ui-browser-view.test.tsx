@@ -9,6 +9,8 @@ const base = {
 };
 let stored: Record<string, unknown>;
 let actions: Record<string, unknown>[];
+/** Replaces the session list or create response. */
+let sessionsReply: (() => Response) | null;
 let turn: (signal: AbortSignal) => Promise<Response>;
 
 const lines = (...events: unknown[]) => new Response(events.map((e) => `${JSON.stringify(e)}\n`).join(""));
@@ -17,6 +19,7 @@ const submit = { preventDefault() {} } as React.FormEvent;
 beforeEach(() => {
   stored = { ...base };
   actions = [];
+  sessionsReply = null;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (url.endsWith("/actions")) {
       actions.push(JSON.parse(String(init?.body)));
@@ -24,6 +27,7 @@ beforeEach(() => {
     }
     if (url === "/api/browser" && init?.method === "POST") return turn(init.signal!);
     if (url.startsWith("/api/browser/sessions?id=")) return Response.json({ session: stored, messages: [] });
+    if (url === "/api/browser/sessions" && sessionsReply) return sessionsReply();
     if (url === "/api/browser/sessions") return Response.json({ sessions: [stored] });
     return Response.json({});
   });
@@ -36,6 +40,21 @@ async function open() {
   act(() => result.current.setPrompt("go"));
   return result;
 }
+
+describe("agent browser errors", () => {
+  it("explains a crashed request instead of showing a JSON parse error", async () => {
+    const result = await open();
+    sessionsReply = () => new Response(null, { status: 500 });
+    await act(() => result.current.handleCreateSession());
+    expect(result.current.error).toBe("Could not create session. (HTTP 500)");
+  });
+
+  it("shows why the session list could not load", async () => {
+    sessionsReply = () => Response.json({ error: "schema is out of date" }, { status: 500 });
+    const { result } = renderHook(() => useBrowserStudio(true));
+    await waitFor(() => expect(result.current.error).toBe("schema is out of date"));
+  });
+});
 
 describe("agent browser view", () => {
   it("sends the id of the screenshot on screen with manual input", async () => {

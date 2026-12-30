@@ -28,6 +28,7 @@ import {
   type BrowserSnapshotElement,
 } from "@/lib/browser-runtime";
 import { getActiveProvider } from "@/lib/providers";
+import { publicErrorMessage } from "@/lib/route-errors";
 import { logUsage } from "@/lib/usage";
 
 export type BrowserApprovalMode = "safe" | "auto" | "strict";
@@ -804,7 +805,7 @@ export async function* streamBrowserTurn(options: {
 
     yield { type: "done", session: updated };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Browser agent failed.";
+    const message = publicErrorMessage(err, "Browser agent failed.");
     await endTurn("error", message);
     yield { type: "error", message };
   } finally {
