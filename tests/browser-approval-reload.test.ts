@@ -406,6 +406,34 @@ describe("an approval handled by another instance", () => {
   });
 });
 
+describe("a turn that fails", () => {
+  it("hides a failed query from the user but logs it", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = new Error('Failed query: select "secret_sql"');
+    setModel(async () => {
+      throw failure;
+    });
+    const events = await turn({ prompt: "go" });
+    const calls = [...logged.mock.calls];
+    logged.mockRestore();
+    expect(events.at(-1)).toEqual({ type: "error", message: "Browser agent failed." });
+    expect(calls).toContainEqual([failure]);
+  });
+
+  it("does not log a turn the user stopped", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const ctrl = new AbortController();
+    setModel(async () => {
+      ctrl.abort();
+      throw new DOMException("stopped", "AbortError");
+    });
+    await turn({ prompt: "go", abortSignal: ctrl.signal });
+    const calls = [...logged.mock.calls];
+    logged.mockRestore();
+    expect(calls).toEqual([]);
+  });
+});
+
 describe("a stream dropped before the turn could finish", () => {
   const dropAtFirstTool = async () => {
     for await (const ev of streamBrowserTurn({ sessionId: id, prompt: "go" })) if (ev.type === "tool") break;

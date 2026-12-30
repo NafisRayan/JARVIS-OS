@@ -805,6 +805,8 @@ export async function* streamBrowserTurn(options: {
 
     yield { type: "done", session: updated };
   } catch (err) {
+    // The message may hide the cause, so keep it in the log. A stop is not a failure.
+    if (!options.abortSignal?.aborted) console.error(err);
     const message = publicErrorMessage(err, "Browser agent failed.");
     await endTurn("error", message);
     yield { type: "error", message };
