@@ -2,80 +2,25 @@
 
 # JARVIS OS
 
-**Self-Hosted Personal AI OS & Autonomous Coding Agent**
+### Your own AI, on your own server, with hands.
 
-Voice assistant · Pi Coding Studio (Vercel Sandbox) · Deep Research · MCP & Skills · RAG · Scheduled Agents · Dual UIs
+It chats, researches, writes code, drives a real browser and runs your errands on a schedule.<br />
+You choose the model. You keep the data. It asks before it does anything risky.
 
+[![CI](https://github.com/NafisRayan/jarvis-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/NafisRayan/jarvis-assistant/actions/workflows/ci.yml)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
-[![AI SDK 7](https://img.shields.io/badge/Vercel_AI_SDK-7-black?logo=vercel)](https://ai-sdk.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Tests](https://img.shields.io/badge/Tests-366_passing-22c55e)](#development--testing)
-[![Zero-Setup Local DB](https://img.shields.io/badge/Local_DB-PGlite-6366f1)](https://pglite.dev)
+[![AI SDK 7](https://img.shields.io/badge/AI_SDK-7-black?logo=vercel)](https://ai-sdk.dev)
+[![Local DB: PGlite](https://img.shields.io/badge/Local_DB-PGlite-6a4cf5)](https://pglite.dev)
 
-[Features](#features) · [Code Studio](#autonomous-code-studio-pi--vercel-sandbox) · [Architecture](#architecture) · [Quick Start](#60-second-quick-start) · [Deploy to Vercel](#deploy-to-vercel-free-tier) · [Integrations](#optional-integrations)
+**[Quick start](#quick-start)** · **[Tour](#take-the-tour)** · **[Everything it does](#everything-it-does)** · **[Deploy](#deploy-to-vercel)** · **[All screens](#every-screen)**
 
-<br />
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/NafisRayan/jarvis-assistant&env=DATABASE_URL,JARVIS_PASSPHRASE,APP_URL&envDescription=Neon%20Postgres%20URL%2C%20a%20strong%20login%20passphrase%2C%20and%20your%20public%20app%20URL)
+<img src="docs/screenshots/app/tools-grid.jpg" alt="The JARVIS tools page: a curved wall of photo tiles, one for each tool" width="100%" />
 
 </div>
 
-> **Add your hero visual:** Drop a screenshot or 15-second screen recording of the tools grid and **Code Studio** into `public/preview.png` and embed it right above this line for maximum GitHub impact.
+## Quick start
 
----
-
-## Why JARVIS OS?
-
-Most open-source AI assistants are either a thin chat wrapper or a fragile local script. **JARVIS OS** is a complete, single-user AI operating system built with **Next.js 16**, **React 19**, **Vercel AI SDK 7**, and **Drizzle ORM** — running locally with **zero external database setup** (embedded PGlite) and deploying cleanly to **Vercel + Neon** on the free tier.
-
-### Features
-
-- **Autonomous Code Studio (Pi + Vercel Sandbox):** Dedicated coding mode powered by `@ai-sdk/harness-pi` and persistent `@vercel/sandbox` microVMs. Create/switch workspaces, stream live agent reasoning and tool calls, run terminal commands, inspect files and color-coded git diffs, expose live preview URLs, and control tool approvals (`Safe` / `Auto` / `Strict`).
-- **One Responsive Interface:**
-  - A full-screen shell with a WebGL tools grid (`#/tools`), chat (`#/chat`), Code Studio (`#/code`), Agent Browser (`#/browser`), My Data (`#/data`), and Settings (`#/settings`), built on shadcn/ui with dark and light themes.
-  - Responsive across 320px phones, tablets, desktops, PWA install, and Capacitor Android/iOS.
-- **Any Model, Zero Vendor Lock-In:** Connect any OpenAI-compatible API (**OpenAI**, **OpenRouter**, **Ollama**, **Groq**, or custom endpoints). Manage multiple provider profiles with quick-switch, per-profile generation parameters, reasoning/thinking blocks, reply stats (tokens/s, TTFT, context %), and automatic context compaction.
-- **Tools, Deep Research, MCP & Skills:**
-  - Built-in tools for web search (DuckDuckGo, Brave, Tavily), page reading, weather, RSS news, notes/todos/reminders, calculator, and sandboxed code execution.
-  - **Deep Research mode** (multi-hop search with cited sources).
-  - **Google Workspace** (Gmail read/draft/RAG sync, Calendar, Tasks).
-  - **RAG Knowledge Base** over uploaded PDFs, Markdown, JSON, and synced emails.
-  - **Remote MCP servers** (HTTP/SSE + OAuth) and **GitHub `SKILL.md` playbooks** installed directly from any public repo.
-  - **Draft-then-approve** with 30-minute HMAC-signed approvals for sensitive actions (`send_email`, `create_calendar_event`, `run_code`, MCP write tools).
-- **Voice, Media & Writing Studio:**
-  - Neural TTS (free Edge TTS + local Kokoro worker), Web Speech / Capacitor native speech recognition, optional Groq Whisper STT, and hands-free voice mode.
-  - **Image Studio** (prompt enhancement, style presets, gallery) and **Video / Storyboard generation** (`make_film`).
-  - **Writing Scratchpad** with word diffs and PWA Share Target (`/share`).
-- **Always-On Automations & Channels:**
-  - Scheduled **Digests** (with playable audio briefings) and **Monitors** via `/api/cron` + Web Push notifications.
-  - **Telegram Bot bridge** with per-chat memory (`telegram_sessions`).
-  - **Incoming Webhooks** (`/api/hooks`) to trigger automation rules from GitHub, Home Assistant, or custom scripts.
-  - **Cross-Device Mesh** with QR pairing and a 24h synced device inbox.
-- **Security-First Single-User Architecture:**
-  - Passphrase auth with progressive lockout + **Passkeys (WebAuthn)** + idle app lock.
-  - **AES-256-GCM encryption at rest** for stored provider API keys.
-  - Owner-only guards on admin, secret, backup, and Code Studio endpoints (paired devices cannot escalate).
-
----
-
-## Architecture
-
-```mermaid
-flowchart TB
-  UI["Next.js 16 UI<br/>WebGL tools · Chat · Studios · PWA / Capacitor"] --> API["API Layer (Route Auth + Owner Guards)"]
-  API --> CHAT["AI SDK 7 Orchestrator<br/>Chat · Deep Research · Streaming · Approvals"]
-  API --> CODE["Standalone Pi Coding Engine<br/>@ai-sdk/harness-pi + Checkpoint Resume"]
-  CHAT --> TOOLS["Tools & Integrations<br/>RAG · Gmail/Calendar · MCP · Skills · Media"]
-  CODE --> SB["Vercel Sandbox (Linux microVM)<br/>Persistent FS · Terminal · Git Diff · Preview URLs"]
-  CHAT --> DB["Drizzle ORM<br/>PGlite (Local) · Neon Postgres (Prod)"]
-  CODE --> DB
-```
-
----
-
-## 60-Second Quick Start
-
-No Postgres install or Docker container required locally — JARVIS OS boots with embedded **PGlite** automatically.
+You need Node.js 22.12 or newer. There is no database to install: JARVIS brings its own.
 
 ```bash
 git clone https://github.com/NafisRayan/jarvis-assistant.git jarvis-os
@@ -85,51 +30,146 @@ npm run db:push
 npm run dev
 ```
 
-1. Open **http://localhost:3000** and sign in with the default local passphrase `jarvis` (set `JARVIS_PASSPHRASE` in `.env.local` — **required in production**).
-2. Open **Settings** (`/#/settings`) and add any provider profile:
-   - **OpenAI:** `https://api.openai.com/v1`
-   - **OpenRouter:** `https://openrouter.ai/api/v1`
-   - **Ollama (local, free):** `http://localhost:11434/v1`
-3. Click **Fetch models**, choose your model, and start chatting or open **Code** (`/#/code`).
+Open **http://localhost:3000**, sign in with `jarvis`, and connect a model. [Ollama](https://ollama.com) runs on your own machine for free; OpenAI, OpenRouter, Groq and any other OpenAI-compatible API work too.
 
----
+> [!WARNING]
+> `npm run db:push` changes whichever database `DATABASE_URL` in `.env.local` points to. On a fresh clone that is the built-in local one. If yours points to a hosted database, that is the one it will change.
 
-## Autonomous Code Studio (Pi + Vercel Sandbox)
+## Take the tour
 
-Code Studio runs Pi's agent loop in your Next.js server process while executing file edits, `npm`/`git`/test commands, and dev servers inside an isolated **Vercel Sandbox** Linux microVM:
+### Ask, and it gets on with it
 
-- **On Vercel:** Authenticates automatically via Vercel OIDC — zero extra keys required.
-- **Local development:** Add `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, and `VERCEL_PROJECT_ID` to `.env.local`. Without these, the rest of JARVIS OS runs normally and Code Studio displays a clear configuration status banner.
-- **Persistent sessions:** Workspace metadata, sandbox names/snapshots, conversation history, and `HarnessAgent` checkpoints are persisted in Postgres (`coding_workspaces`, `coding_messages`).
-- **Safety tiers:** Choose **Safe** (auto-approves edits and routine commands while denying destructive commands like `rm -rf`, `sudo`, force-push), **Auto** (unrestricted), or **Strict** (requires approval for bash and file edits).
+"Plan my day" reads your to-dos, your calendar and what it remembers about you, then answers. The labels above each reply show which tools it used.
 
----
+<img src="docs/screenshots/app/chat.jpg" alt="JARVIS planning a day from to-dos, schedule and memory" width="100%" />
 
-## Deploy to Vercel (Free Tier)
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/app/chat-research.jpg" alt="A research answer with a comparison table and links to its sources" /><br /><b>Answers with sources.</b> Research mode searches in several steps and links the pages it used.</td>
+<td width="50%"><img src="docs/screenshots/app/chat-quiz.jpg" alt="A playable quiz inside the chat" /><br /><b>More than text.</b> Ask for a quiz and play it right in the chat.</td>
+</tr>
+</table>
 
-1. Create a free [Neon](https://neon.tech) Postgres database and copy the **pooled** connection string.
-2. Click **Deploy with Vercel** above (or import the repo in Vercel) and set:
-   - `DATABASE_URL` — Neon pooled Postgres URL
-   - `JARVIS_PASSPHRASE` — strong login passphrase (app fails closed in production if unset)
-   - `APP_URL` — your deployed URL (`https://your-app.vercel.app`)
-   - *(Recommended)* `JARVIS_SECRET_KEY` (AES-256-GCM key encryption) and `TOOL_APPROVAL_SECRET` (HMAC tool approvals)
-3. Push the schema once:
+### It asks first
+
+Sending an email, creating a calendar event or running code stops at a card like this one. Nothing happens until you press **Approve**, and an unanswered request expires after 30 minutes.
+
+<img src="docs/screenshots/app/chat-approval.jpg" alt="An email draft waiting for approval, with Approve and Deny buttons" width="100%" />
+
+### Give it a browser
+
+**Agent Browser** opens real pages in Chrome or Edge while you watch. Take over at any moment to click or type, for example to sign in, then hand control back.
+
+<img src="docs/screenshots/app/browser.jpg" alt="The browser agent answering a question with the Apollo 11 Wikipedia article open" width="100%" />
+
+Here it was asked to submit a form. It opened the page, found the button, and stopped:
+
+<img src="docs/screenshots/app/browser-approval.jpg" alt="The browser agent asking for approval before it clicks Submit order" width="100%" />
+
+### Give it a codebase
+
+**Code Studio** pairs the Pi coding agent with a terminal, a file viewer, a git diff and a live preview. Run it in an isolated [Vercel Sandbox](https://vercel.com/docs/vercel-sandbox), or directly on the computer that hosts JARVIS.
+
+<img src="docs/screenshots/app/code-terminal.jpg" alt="Code Studio with a finished task and passing tests in the terminal" width="100%" />
+
+| Approval mode | What the agent may do |
+|---|---|
+| **Safe** (default) | Edits files and runs everyday commands. Destructive ones such as `rm -rf`, `sudo` and force-push are refused. |
+| **Strict** | Asks before every shell command and file edit. |
+| **Auto** | Works without asking. |
+
+> [!CAUTION]
+> **Host** mode has no sandbox: commands run on your machine with your permissions. Use **Sandbox** for code you do not trust.
+
+### It keeps your life in one place
+
+To-dos, notes, memories, reminders, events, automations and every image it has made. Export or back it up whenever you like.
+
+<img src="docs/screenshots/app/data.jpg" alt="The Data page with to-dos, notes, chat history and automations" width="100%" />
+
+### It fits in your pocket
+
+The same app on a phone. Install it from the browser, or build the Android app.
+
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/app/mobile-tools.jpg" alt="Tools on a phone" /></td>
+<td width="25%"><img src="docs/screenshots/app/mobile-chat.jpg" alt="Chat on a phone" /></td>
+<td width="25%"><img src="docs/screenshots/app/mobile-browser.jpg" alt="Agent Browser on a phone" /></td>
+<td width="25%"><img src="docs/screenshots/app/mobile-data.jpg" alt="Data on a phone" /></td>
+</tr>
+</table>
+
+## Everything it does
+
+| | |
+|---|---|
+| **Models** | Several provider profiles with one-click switching, per-profile settings, visible reasoning, reply speed and context use |
+| **Research** | Web search (DuckDuckGo, Brave or Tavily), page reading, news feeds, weather, multi-step research |
+| **Knowledge** | Search across your PDFs, Markdown and text files, long-term memory, projects and personas |
+| **Voice** | Natural spoken replies with Kokoro, dictation, hands-free mode, optional Groq transcription |
+| **Create** | Images with style presets, short videos, multi-scene films, quizzes, and a writing pad that shows its changes |
+| **Schedule** | Daily briefings you can listen to, monitors that report changes, reminders, push notifications |
+| **Automate** | "When this, then that" rules in plain language, triggered by time or by incoming webhooks |
+| **Connect** | Gmail, Google Calendar and Tasks, Telegram, remote MCP servers, and `SKILL.md` skills from GitHub |
+| **Devices** | Pair a phone with a QR code, share text and links between devices, and revoke access at any time |
+| **Languages** | English, বাংলা, हिन्दी, Español, Français, Deutsch, العربية |
+
+### Security
+
+JARVIS is built for exactly one owner.
+
+- Sign in with a passphrase or a passkey. Repeated wrong guesses lock the door for longer each time.
+- Stored API keys are encrypted with AES-256-GCM.
+- Paired devices get their own revocable sign-in and cannot reach owner-only controls such as Code Studio and backups.
+- In production, JARVIS refuses every sign-in until you set a passphrase.
+
+## How it works
+
+```mermaid
+flowchart LR
+  YOU["You<br/>Web · Phone · Telegram"] --> APP["Next.js 16 app<br/>Sign-in and owner checks"]
+  APP --> CHAT["Chat agent<br/>AI SDK 7"]
+  APP --> CODE["Code Studio<br/>Pi coding agent"]
+  APP --> WEB["Agent Browser<br/>Playwright"]
+  CHAT --> TOOLS["Tools<br/>Search · Files · Gmail · MCP · Media"]
+  CODE --> BOX["Vercel Sandbox<br/>or your own machine"]
+  WEB --> CHROME["Local Chrome or Edge<br/>or a hosted browser"]
+  APP --> DB[("PGlite locally<br/>Neon Postgres in production")]
+```
+
+## Deploy to Vercel
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/NafisRayan/jarvis-assistant&env=DATABASE_URL,JARVIS_PASSPHRASE,APP_URL&envDescription=Neon%20Postgres%20URL%2C%20a%20strong%20login%20passphrase%2C%20and%20your%20public%20app%20URL)
+
+1. Create a [Neon](https://neon.tech) Postgres database and copy its **pooled** connection string.
+2. Create the tables **before** the app goes live:
    ```bash
    DATABASE_URL="<your-neon-url>" npm run db:push
    ```
+3. Press the button above and fill in the variables:
 
-See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for the full production checklist.
+| Variable | Needed | What it is |
+|---|---|---|
+| `DATABASE_URL` | Yes | The pooled Neon connection string |
+| `JARVIS_PASSPHRASE` | Yes | Your sign-in passphrase. Make it a strong one |
+| `APP_URL` | Yes | Your public address, such as `https://your-app.vercel.app` |
+| `JARVIS_SECRET_KEY` | Recommended | Encrypts stored API keys, so changing the passphrase does not lose them |
+| `TOOL_APPROVAL_SECRET` | Recommended | Signs approval requests |
+| `BROWSER_WS_URL` | For Agent Browser | A hosted browser, because Vercel has no local one |
 
----
+Code Studio signs in to Vercel Sandbox by itself when deployed there. To use the sandbox locally, set `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`.
 
-## Optional Integrations
+Updating an existing installation? Read [DEPLOYMENT.md](./DEPLOYMENT.md) first: some updates need a database change.
+
+## Connect more
 
 <details>
 <summary><strong>Google Workspace (Gmail, Calendar & Tasks)</strong></summary>
 
 1. In [Google Cloud Console](https://console.cloud.google.com), enable the **Gmail**, **Calendar**, and **Tasks** APIs.
 2. Create an OAuth 2.0 Web client and set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `APP_URL`.
-3. Open **Settings → Connect Google** inside the app.
+3. Open **Settings → Channels** and press **Connect Gmail**.
 
 </details>
 
@@ -165,15 +205,38 @@ Uses `@capacitor-community/speech-recognition` for native voice input on Android
 
 </details>
 
----
+## Every screen
 
-## Development & Testing
+<details>
+<summary><strong>Open the full gallery</strong></summary>
+<br />
+
+<table>
+<tr><td width="50%"><img src="docs/screenshots/app/login.jpg" alt="Sign in" /><br />Sign in</td><td width="50%"><img src="docs/screenshots/app/setup-wizard.jpg" alt="First-run setup" /><br />First-run setup</td></tr>
+<tr><td><img src="docs/screenshots/app/tools-list.jpg" alt="Tools as a list" /><br />Tools as a list</td><td><img src="docs/screenshots/app/chat-new.jpg" alt="A new chat" /><br />A new chat</td></tr>
+<tr><td><img src="docs/screenshots/app/model-picker.jpg" alt="Model picker" /><br />Model picker</td><td><img src="docs/screenshots/app/guide.jpg" alt="Built-in guide" /><br />Built-in guide</td></tr>
+<tr><td><img src="docs/screenshots/app/code-files.jpg" alt="Code Studio files" /><br />Code Studio: files</td><td><img src="docs/screenshots/app/data-gallery.jpg" alt="Image gallery" /><br />Image gallery</td></tr>
+<tr><td><img src="docs/screenshots/app/settings-model.jpg" alt="Model settings" /><br />Settings: model</td><td><img src="docs/screenshots/app/settings-knowledge.jpg" alt="Knowledge settings" /><br />Settings: knowledge</td></tr>
+<tr><td><img src="docs/screenshots/app/settings-channels.jpg" alt="Channel settings" /><br />Settings: channels</td><td><img src="docs/screenshots/app/settings-pair.jpg" alt="Pairing a device" /><br />Pairing a device</td></tr>
+<tr><td><img src="docs/screenshots/app/settings-automation.jpg" alt="Automation settings" /><br />Settings: automation</td><td><img src="docs/screenshots/app/settings-system.jpg" alt="System settings" /><br />Settings: system</td></tr>
+</table>
+
+<table>
+<tr><td width="50%"><img src="docs/screenshots/app/mobile-code.jpg" width="300" alt="Code Studio on a phone" /><br />Code Studio on a phone</td><td width="50%"><img src="docs/screenshots/app/mobile-settings.jpg" width="300" alt="Settings on a phone" /><br />Settings on a phone</td></tr>
+</table>
+
+</details>
+
+<sub>The screenshots show the real app with demo data. Replies are scripted examples, not output from the model named on screen.</sub>
+
+## Development
 
 ```bash
-npm run typecheck   # Next.js typegen + tsc --noEmit
-npm run lint        # ESLint across src/ and tests/
-npm test            # Vitest suite (50 files, 366 tests)
-npm run build       # Production Next.js 16 Turbopack build
+npm run dev     # start the app
+npm run check   # types, lint and tests
+npm run build   # production build
 ```
 
-**Tech Stack:** Next.js 16 (App Router, Turbopack, Cache Components) · React 19 · TypeScript 5 · Tailwind CSS v4 · Vercel AI SDK 7 · `@ai-sdk/harness-pi` · `@vercel/sandbox` · Drizzle ORM · Postgres (Neon / PGlite) · Vitest · Capacitor.
+Built with Next.js 16, React 19, TypeScript, Tailwind CSS 4, AI SDK 7, Drizzle ORM, Playwright, Vitest and Capacitor.
+
+More to read: [user guide](./USER_GUIDE.md) · [deployment](./DEPLOYMENT.md) · [design system](./DESIGN.md)
