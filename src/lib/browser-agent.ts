@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { asc, desc, eq } from "drizzle-orm";
+import { createHash, randomUUID } from "node:crypto";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { generateText, stepCountIs, tool } from "ai";
 import { z } from "zod";
 import { db } from "@/db";
@@ -16,15 +16,19 @@ import {
   clickElementRef,
   closeBrowserSession,
   formatSnapshotForLlm,
+  getBrowserRuntimeStatus,
   getOrOpenBrowserPage,
+  isWebUrl,
   openPageUrl,
   scrollPage,
   selectElementRef,
   typeElementRef,
   type BrowserPageSnapshot,
   type BrowserRuntimeMode,
+  type BrowserSnapshotElement,
 } from "@/lib/browser-runtime";
 import { getActiveProvider } from "@/lib/providers";
+import { publicErrorMessage } from "@/lib/route-errors";
 import { logUsage } from "@/lib/usage";
 
 export type BrowserApprovalMode = "safe" | "auto" | "strict";
@@ -35,7 +39,7 @@ export type BrowserStreamEvent =
   | { type: "status"; status: BrowserSessionRecord["status"]; message?: string }
   | { type: "tool"; tool: string; input: Record<string, unknown>; summary?: string }
   | { type: "tool-result"; tool: string; output: string; ok: boolean }
-  | { type: "viewport"; url: string; title: string; screenshot: string }
+  | { type: "viewport"; url: string; title: string; screenshot: string; viewId: string }
   | { type: "approval-required"; action: BrowserPendingAction }
   | { type: "human-required"; action: BrowserPendingAction }
   | { type: "text"; text: string }
@@ -177,7 +181,7 @@ export async function createBrowserSession(input: {
     .insert(browserSessions)
     .values({
       name: input.name.trim(),
-      runtimeMode: input.runtimeMode ?? "host",
+      runtimeMode: input.runtimeMode ?? getBrowserRuntimeStatus().recommendedMode,
       approvalMode: input.approvalMode ?? "safe",
       status: "idle",
     })
@@ -197,6 +201,7 @@ export async function updateBrowserSession(
       | "currentUrl"
       | "pageTitle"
       | "lastScreenshot"
+      | "screenshotPageId"
       | "pendingAction"
       | "lastError"
     >
@@ -220,19 +225,66 @@ export async function clearBrowserSessionMessages(sessionId: number): Promise<vo
   await db.delete(browserMessages).where(eq(browserMessages.sessionId, sessionId));
 }
 
+/** After a reload, refs are re-numbered; only act if the ref still names the approved element. */
+export function matchesApprovedTarget(
+  approved: Pick<BrowserSnapshotElement, "role" | "name" | "tag" | "type" | "href"> | undefined,
+  current: BrowserSnapshotElement | undefined,
+): boolean {
+  if (!approved || !current) return false;
+  return (["role", "name", "tag", "type", "href"] as const).every((key) => approved[key] === current[key]);
+}
+
+const findByRef = (snapshot: BrowserPageSnapshot | null, ref: unknown) =>
+  snapshot?.elements.find((el) => el.ref === String(ref ?? "").replace(/^\[|\]$/g, "").trim());
+
+/** Digest of the URL and form contents, to notice typed data lost in a reload. */
+function pageStateDigest(snapshot: BrowserPageSnapshot): string {
+  const fields = snapshot.elements
+    .filter((el) => !["link", "button", "tab", "menuitem"].includes(el.role))
+    .map((el) => [el.role, el.name, el.type, el.value]);
+  return createHash("sha256").update(JSON.stringify([snapshot.url, fields, snapshot.fieldState])).digest("hex");
+}
+
+/** Updates the session only while this action is still the one waiting. Atomic, because another
+ * instance may handle the same card. Returns null when it was already handled. */
+async function updateIfStillPending(
+  sessionId: number,
+  actionId: string,
+  patch: Partial<Pick<BrowserSessionRecord, "status" | "pendingAction" | "lastError">>,
+): Promise<BrowserSessionRecord | null> {
+  const [row] = await db
+    .update(browserSessions)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(and(eq(browserSessions.id, sessionId), sql`${browserSessions.pendingAction}->>'actionId' = ${actionId}`))
+    .returning();
+  return row ?? null;
+}
+
+const waitingStatus = (pending: BrowserPendingAction | null | undefined) =>
+  pending ? (pending.kind === "human" ? ("waiting-human" as const) : ("waiting-approval" as const)) : null;
+
+/** Every screenshot gets its own id: the same browser page can show new content after a click. */
+const newViewId = (pageId: string) => `${pageId}:${randomUUID()}`;
+const pageOfView = (viewId: string | null | undefined) => viewId?.split(":")[0];
+
+/** Call before acting on the page: until a new screenshot is saved, no view is safe to click on. */
+const invalidateView = (sessionId: number) => updateBrowserSession(sessionId, { screenshotPageId: null });
+
 /** Executes one concrete browser tool action and returns updated snapshot + screenshot. */
 async function executeBrowserToolAction(
   sessionId: number,
   mode: BrowserRuntimeMode,
   toolName: string,
   input: Record<string, unknown>,
-): Promise<{ output: string; snapshot: BrowserPageSnapshot; screenshot: string }> {
-  const pooled = await getOrOpenBrowserPage(sessionId, mode);
+  restoreUrl?: string | null,
+): Promise<{ output: string; snapshot: BrowserPageSnapshot; screenshot: string; viewId: string }> {
+  const pooled = await getOrOpenBrowserPage(sessionId, mode, toolName === "browser_open" ? null : restoreUrl);
   const { page } = pooled;
+  await invalidateView(sessionId);
 
   switch (toolName) {
     case "browser_open": {
-      await openPageUrl(page, String(input.url ?? ""));
+      await openPageUrl(pooled, String(input.url ?? ""));
       break;
     }
     case "browser_click": {
@@ -274,6 +326,7 @@ async function executeBrowserToolAction(
     output: formatSnapshotForLlm(snapshot),
     snapshot,
     screenshot: shot.dataUrl,
+    viewId: newViewId(pooled.pageId),
   };
 }
 
@@ -283,13 +336,13 @@ export async function runManualBrowserAction(
   action:
     | { action: "navigate"; url: string }
     | { action: "screenshot" }
-    | { action: "clickAt"; x: number; y: number }
-    | { action: "typeText"; text: string; submit?: boolean }
+    | { action: "clickAt"; x: number; y: number; viewId?: string | null }
+    | { action: "typeText"; text: string; submit?: boolean; viewId?: string | null }
     | { action: "back" }
     | { action: "reload" }
     | { action: "stop" }
     | { action: "clear" },
-): Promise<{ session: BrowserSessionRecord; screenshot?: string }> {
+): Promise<{ session: BrowserSessionRecord; screenshot?: string; notice?: string }> {
   if (action.action === "stop") {
     await closeBrowserSession(session.id);
     const updated =
@@ -311,11 +364,27 @@ export async function runManualBrowserAction(
     return { session: updated };
   }
 
-  const pooled = await getOrOpenBrowserPage(session.id, session.runtimeMode);
+  const pooled = await getOrOpenBrowserPage(
+    session.id,
+    session.runtimeMode,
+    action.action === "navigate" ? null : session.currentUrl,
+  );
   const { page } = pooled;
 
-  if (action.action === "navigate") {
-    await openPageUrl(page, action.url);
+  let notice: string | undefined;
+  const refused =
+    (action.action === "clickAt" || action.action === "typeText") &&
+    session.lastScreenshot &&
+    (!action.viewId || action.viewId !== session.screenshotPageId || pageOfView(action.viewId) !== pooled.pageId);
+  if (!refused) await invalidateView(session.id);
+  if (refused) {
+    // The user was looking at another view: the page moved on without them, was
+    // lost, or is held by another instance. Send back the current view instead.
+    notice = isWebUrl(page.url())
+      ? "The page was reloaded or changed, so your input was not sent. Check the updated page and try again."
+      : "The browser was reloaded and the last page could not be reopened, so your input was not sent. Try again, or open the page from the address bar.";
+  } else if (action.action === "navigate") {
+    await openPageUrl(pooled, action.url);
   } else if (action.action === "clickAt") {
     const pt = clampViewportPoint(action.x, action.y);
     await page.mouse.click(pt.x, pt.y);
@@ -334,13 +403,31 @@ export async function runManualBrowserAction(
   const title = await page.title().catch(() => "");
   const updated =
     (await updateBrowserSession(session.id, {
-      currentUrl: page.url(),
-      pageTitle: title,
+      // Keep the saved URL when only a blank page is open, so it can still be restored.
+      ...(isWebUrl(page.url()) ? { currentUrl: page.url(), pageTitle: title } : {}),
       lastScreenshot: shot.dataUrl,
+      screenshotPageId: newViewId(pooled.pageId),
       lastError: null,
     })) ?? session;
 
-  return { session: updated, screenshot: shot.dataUrl };
+  return { session: updated, screenshot: shot.dataUrl, ...(notice ? { notice } : {}) };
+}
+
+/** True when an approved ref or key press can no longer be trusted on this instance. */
+async function approvedTargetLost(session: BrowserSessionRecord, pending: BrowserPendingAction): Promise<boolean> {
+  if (pending.tool === "browser_open") return false;
+  const pooled = await getOrOpenBrowserPage(session.id, session.runtimeMode, session.currentUrl);
+  // Compare page ids, not whether this call reopened it: a screenshot may already have reopened the page.
+  if (pooled.pageId === pending.pageId) return false;
+  // Without a ref the action needs the keyboard focus, which is gone.
+  if (!pending.input.ref) return true;
+  const snapshot = await capturePageSnapshot(pooled.page);
+  // Passwords are never captured, so a typed one cannot be shown to be intact.
+  if (snapshot.elements.some((el) => el.type === "password")) return true;
+  if (!pending.pageState || pending.pageState !== pageStateDigest(snapshot)) return true;
+  // Identical twins (two "Delete" buttons) cannot be told apart if the order changed.
+  const lookalikes = snapshot.elements.filter((el) => matchesApprovedTarget(pending.target, el));
+  return lookalikes.length !== 1 || lookalikes[0] !== findByRef(snapshot, pending.input.ref);
 }
 
 /**
@@ -379,9 +466,48 @@ export async function* streamBrowserTurn(options: {
     return ev;
   };
 
+  // The latest page shown this turn; `currentUrl` stays on the last real page when
+  // one is blank. Saved at every step, because a stopped turn may never reach its end.
+  const shown: Partial<
+    Pick<BrowserSessionRecord, "currentUrl" | "pageTitle" | "lastScreenshot" | "screenshotPageId">
+  > = {};
+  const recordShown = async (snapshot: BrowserPageSnapshot, screenshot: string, viewId: string) => {
+    if (isWebUrl(snapshot.url)) Object.assign(shown, { currentUrl: snapshot.url, pageTitle: snapshot.title });
+    Object.assign(shown, { lastScreenshot: screenshot, screenshotPageId: viewId });
+    await updateBrowserSession(session.id, shown);
+  };
+
+  // True while the session is saved as running.
+  let unfinished = false;
+  // The approval or takeover this turn asked for, if any.
+  let suspendedAction: BrowserPendingAction | null = null;
+
+  /** Takes a waiting card, so that no other instance can act on it too. */
+  const claim = async (pending: BrowserPendingAction) => {
+    const claimed = await updateIfStillPending(session.id, pending.actionId, { status: "running", pendingAction: null });
+    unfinished = Boolean(claimed);
+    return unfinished;
+  };
+  const alreadyHandled: BrowserStreamEvent = {
+    type: "error",
+    message: "This request was already handled. Reload the session to see its current state.",
+  };
+  /** Saves how the turn ended. A waiting card keeps its status and is never written
+   * again: if it is gone, another instance handled it and owns the session now. */
+  const endTurn = async (status: BrowserSessionRecord["status"], lastError?: string | null) => {
+    const waiting = suspendedAction ?? session.pendingAction;
+    const kept = waiting && (await updateIfStillPending(session.id, waiting.actionId, { lastError }));
+    unfinished = false;
+    if (kept) return kept;
+    return suspendedAction ? getBrowserSession(session.id) : updateBrowserSession(session.id, { status, lastError });
+  };
+
   try {
     const approvalMode = options.approvalMode ?? session.approvalMode;
     let effectivePrompt = options.prompt?.trim() ?? "";
+    // What the model last saw. Resumed turns hand it refs up front, so the risk
+    // check must start from that same snapshot or risky clicks go unrecognised.
+    let latestSnapshot: BrowserPageSnapshot | null = null;
 
     // Handle resuming from a pending approval card
     if (options.approvalDecision) {
@@ -391,12 +517,26 @@ export async function* streamBrowserTurn(options: {
         return;
       }
 
+      // Taken before anything runs: a failed action may still have gone through, so
+      // it has to be proposed again rather than approved twice.
+      const lost = options.approvalDecision.approved && (await approvedTargetLost(session, pending));
+      if (!(await claim(pending))) {
+        yield alreadyHandled;
+        return;
+      }
+
       if (!options.approvalDecision.approved) {
-        await updateBrowserSession(session.id, {
-          status: "idle",
-          pendingAction: null,
-        });
         effectivePrompt = `The user DENIED the proposed action ${pending.tool} (${pending.reason}). Acknowledge this and either find an alternative safe approach or ask how to proceed.`;
+      } else if (lost) {
+        const { page, pageId } = await getOrOpenBrowserPage(session.id, session.runtimeMode, session.currentUrl);
+        const shot = await captureViewportScreenshot(page);
+        const viewId = newViewId(pageId);
+        Object.assign(shown, { lastScreenshot: shot.dataUrl, screenshotPageId: viewId });
+        const url = page.url();
+        const title = await page.title().catch(() => "");
+        await updateBrowserSession(session.id, shown);
+        yield emit({ type: "viewport", url, title, screenshot: shot.dataUrl, viewId });
+        effectivePrompt = `The user approved ${pending.tool} (${pending.reason}), but the browser had to reload and the page no longer matches, so nothing was executed. Take a fresh browser_snapshot and propose the step again.`;
       } else {
         yield emit({ type: "status", status: "running", message: `Executing approved ${pending.tool}…` });
         const executed = await executeBrowserToolAction(
@@ -404,19 +544,16 @@ export async function* streamBrowserTurn(options: {
           session.runtimeMode,
           pending.tool,
           pending.input,
+          session.currentUrl,
         );
-        await updateBrowserSession(session.id, {
-          status: "running",
-          pendingAction: null,
-          currentUrl: executed.snapshot.url,
-          pageTitle: executed.snapshot.title,
-          lastScreenshot: executed.screenshot,
-        });
+        latestSnapshot = executed.snapshot;
+        await recordShown(executed.snapshot, executed.screenshot, executed.viewId);
         yield emit({
           type: "viewport",
           url: executed.snapshot.url,
           title: executed.snapshot.title,
           screenshot: executed.screenshot,
+          viewId: executed.viewId,
         });
         yield emit({ type: "tool-result", tool: pending.tool, output: executed.output, ok: true });
         effectivePrompt = `The user APPROVED and we executed ${pending.tool}. Continue completing the user's task based on this updated page snapshot:\n\n${executed.output}`;
@@ -426,18 +563,21 @@ export async function* streamBrowserTurn(options: {
         yield { type: "error", message: "Session is not waiting for human takeover." };
         return;
       }
-      const pooled = await getOrOpenBrowserPage(session.id, session.runtimeMode);
+      const pooled = await getOrOpenBrowserPage(session.id, session.runtimeMode, session.currentUrl);
       const snap = await capturePageSnapshot(pooled.page);
       const shot = await captureViewportScreenshot(pooled.page);
-      await updateBrowserSession(session.id, {
-        status: "running",
-        pendingAction: null,
-        currentUrl: snap.url,
-        pageTitle: snap.title,
-        lastScreenshot: shot.dataUrl,
-      });
-      yield emit({ type: "viewport", url: snap.url, title: snap.title, screenshot: shot.dataUrl });
-      effectivePrompt = `The user completed the manual browser step (${session.pendingAction.reason}). Continue completing the task from this updated page snapshot:\n\n${formatSnapshotForLlm(snap)}`;
+      if (!(await claim(session.pendingAction))) {
+        yield alreadyHandled;
+        return;
+      }
+      latestSnapshot = snap;
+      const viewId = newViewId(pooled.pageId);
+      await recordShown(snap, shot.dataUrl, viewId);
+      yield emit({ type: "viewport", url: snap.url, title: snap.title, screenshot: shot.dataUrl, viewId });
+      const lost = pooled.pageId !== session.pendingAction.pageId
+        ? " The page was reloaded or reopened since then, so the step (for example a login) may be lost: check the page before relying on it."
+        : "";
+      effectivePrompt = `The user completed the manual browser step (${session.pendingAction.reason}).${lost} Continue completing the task from this updated page snapshot:\n\n${formatSnapshotForLlm(snap)}`;
     } else {
       if (!effectivePrompt) {
         yield { type: "error", message: "Prompt cannot be empty." };
@@ -457,6 +597,7 @@ export async function* streamBrowserTurn(options: {
       });
     }
 
+    unfinished = true;
     await updateBrowserSession(session.id, {
       status: "running",
       approvalMode,
@@ -477,40 +618,70 @@ export async function* streamBrowserTurn(options: {
         content: m.content,
       }));
 
-    // Track latest snapshot and suspension state across tool invocations
-    let latestSnapshot: BrowserPageSnapshot | null = null;
-    let latestScreenshot: string | null = session.lastScreenshot ?? null;
-    let suspendedAction: BrowserPendingAction | null = null;
     const stepQueue: BrowserStreamEvent[] = [];
 
-    const runOrSuspend = async (toolName: string, input: Record<string, unknown>) => {
-      if (suspendedAction) {
-        return "Execution paused pending user action. Stop calling tools and summarize what is awaiting the user.";
+    // The model may call tools in parallel; run them one at a time so each is
+    // checked against the page it will act on.
+    let queue: Promise<unknown> = Promise.resolve();
+    // Every tool goes through here, including the ones that only pause the turn.
+    const enqueue = (next: () => Promise<string>): Promise<string> => {
+      const run = queue.then(() => {
+        if (suspendedAction) {
+          return "Execution paused pending user action. Stop calling tools and summarize what is awaiting the user.";
+        }
+        // Stop must also cancel calls that were still waiting in the queue.
+        if (options.abortSignal?.aborted) return "Stopped by the user. Nothing was done.";
+        return next();
+      });
+      queue = run.catch(() => {});
+      return run;
+    };
+    // Saved at once: a dropped stream may never reach the end of the turn.
+    const suspend = async (action: BrowserPendingAction) => {
+      suspendedAction = action;
+      await updateBrowserSession(session.id, { status: waitingStatus(action) ?? "running", pendingAction: action });
+      stepQueue.push(emit({ type: action.kind === "human" ? "human-required" : "approval-required", action }));
+    };
+    const runOrSuspend = (toolName: string, input: Record<string, unknown>) =>
+      enqueue(() => runNext(toolName, input));
+    const runNext = async (toolName: string, input: Record<string, unknown>): Promise<string> => {
+      if (approvalMode !== "auto" && "ref" in input && !findByRef(latestSnapshot, input.ref)) {
+        return `Element ${String(input.ref)} is not in the latest snapshot, so nothing was done. Call browser_snapshot and use its refs.`;
       }
       const risk = classifyBrowserActionRisk(approvalMode, toolName, input, latestSnapshot);
       if (risk.requiresApproval) {
-        suspendedAction = {
+        const reason = risk.reason ?? `Approve ${toolName}`;
+        await suspend({
           actionId: randomUUID(),
           kind: "approval",
           tool: toolName,
-          reason: risk.reason ?? `Approve ${toolName}`,
+          reason,
           input,
+          target: findByRef(latestSnapshot, input.ref),
+          pageId: pageOfView(shown.screenshotPageId ?? session.screenshotPageId),
+          pageState: latestSnapshot ? pageStateDigest(latestSnapshot) : undefined,
           createdAt: new Date().toISOString(),
-        };
-        stepQueue.push(emit({ type: "approval-required", action: suspendedAction }));
-        return `APPROVAL_REQUIRED: ${suspendedAction.reason}. Stop calling tools now and explain to the user what you are asking to approve.`;
+        });
+        return `APPROVAL_REQUIRED: ${reason}. Stop calling tools now and explain to the user what you are asking to approve.`;
       }
 
       stepQueue.push(emit({ type: "tool", tool: toolName, input }));
-      const res = await executeBrowserToolAction(session.id, session.runtimeMode, toolName, input);
+      const res = await executeBrowserToolAction(
+        session.id,
+        session.runtimeMode,
+        toolName,
+        input,
+        shown.currentUrl ?? session.currentUrl,
+      );
       latestSnapshot = res.snapshot;
-      latestScreenshot = res.screenshot;
+      await recordShown(res.snapshot, res.screenshot, res.viewId);
       stepQueue.push(
         emit({
           type: "viewport",
           url: res.snapshot.url,
           title: res.snapshot.title,
           screenshot: res.screenshot,
+          viewId: res.viewId,
         }),
       );
       stepQueue.push(emit({ type: "tool-result", tool: toolName, output: res.output.slice(0, 800), ok: true }));
@@ -572,18 +743,19 @@ export async function* streamBrowserTurn(options: {
         description:
           "Pause execution and hand control of the browser to the user for login, 2FA, CAPTCHA, or payment. Never ask for passwords in chat.",
         inputSchema: z.object({ reason: z.string().min(3).max(400) }),
-        execute: async ({ reason }) => {
-          suspendedAction = {
-            actionId: randomUUID(),
-            kind: "human",
-            tool: "browser_wait_for_human",
-            reason,
-            input: { reason },
-            createdAt: new Date().toISOString(),
-          };
-          stepQueue.push(emit({ type: "human-required", action: suspendedAction }));
-          return `HUMAN_TAKEOVER_REQUESTED: ${reason}. Stop calling tools and instruct the user to complete this step in the live viewport, then click Resume.`;
-        },
+        execute: ({ reason }) =>
+          enqueue(async () => {
+            await suspend({
+              actionId: randomUUID(),
+              kind: "human",
+              tool: "browser_wait_for_human",
+              reason,
+              input: { reason },
+              pageId: pageOfView(shown.screenshotPageId ?? session.screenshotPageId),
+              createdAt: new Date().toISOString(),
+            });
+            return `HUMAN_TAKEOVER_REQUESTED: ${reason}. Stop calling tools and instruct the user to complete this step in the live viewport, then click Resume.`;
+          }),
       }),
     };
 
@@ -607,10 +779,9 @@ export async function* streamBrowserTurn(options: {
       yield ev;
     }
 
-    // Both vars are assigned only inside the runOrSuspend closure, so TS
-    // narrows them to null here; re-read through explicit types.
+    // Assigned only inside the suspend closure, so TS narrows it to null here;
+    // re-read through an explicit type.
     const suspended: BrowserPendingAction | null = suspendedAction as BrowserPendingAction | null;
-    const snapshotAtEnd: BrowserPageSnapshot | null = latestSnapshot as BrowserPageSnapshot | null;
 
     const finalText = result.text?.trim() || (suspended ? suspended.reason : "Done.");
     yield emit({ type: "text", text: finalText });
@@ -622,21 +793,7 @@ export async function* streamBrowserTurn(options: {
       events: recordedEvents,
     });
 
-    const finalStatus: BrowserSessionRecord["status"] = suspended
-      ? suspended.kind === "human"
-        ? "waiting-human"
-        : "waiting-approval"
-      : "idle";
-
-    const updated =
-      (await updateBrowserSession(session.id, {
-        status: finalStatus,
-        pendingAction: suspended,
-        currentUrl: snapshotAtEnd?.url ?? session.currentUrl,
-        pageTitle: snapshotAtEnd?.title ?? session.pageTitle,
-        lastScreenshot: latestScreenshot,
-        lastError: null,
-      })) ?? session;
+    const updated = (await endTurn("idle", null)) ?? session;
 
     void logUsage({
       route: "/api/browser",
@@ -648,22 +805,14 @@ export async function* streamBrowserTurn(options: {
 
     yield { type: "done", session: updated };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Browser agent failed.";
-    // Preserve any persisted pendingAction on mid-turn errors so the session
-    // never wedges behind a lost approval card.
-    const current = await getBrowserSession(session.id).catch(() => null);
-    const pendingAction = current?.pendingAction ?? null;
-    await updateBrowserSession(session.id, {
-      status: pendingAction
-        ? pendingAction.kind === "human"
-          ? "waiting-human"
-          : "waiting-approval"
-        : "error",
-      lastError: message,
-      pendingAction,
-    });
+    // The message may hide the cause, so keep it in the log. A stop is not a failure.
+    if (!options.abortSignal?.aborted) console.error(err);
+    const message = publicErrorMessage(err, "Browser agent failed.");
+    await endTurn("error", message);
     yield { type: "error", message };
   } finally {
+    // The client dropped the stream, so neither ending above ran.
+    if (unfinished) await endTurn("idle").catch(() => null);
     activeBrowserTurns.delete(session.id);
   }
 }

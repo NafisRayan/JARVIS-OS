@@ -1,8 +1,12 @@
 import { z } from "zod";
 import { ownerOnly, requireOwner, requireSession, unauthorized } from "@/lib/route-auth";
 import { getBrowserSession, runManualBrowserAction } from "@/lib/browser-agent";
+import { withJsonErrors } from "@/lib/route-errors";
 
 export const maxDuration = 60;
+
+/** Which screenshot the user was looking at; input aimed at an older one is refused. */
+const viewId = z.string().max(200).nullish();
 
 const ActionBody = z.discriminatedUnion("action", [
   z.object({ action: z.literal("navigate"), url: z.string().trim().min(1).max(2048) }),
@@ -11,11 +15,13 @@ const ActionBody = z.discriminatedUnion("action", [
     action: z.literal("clickAt"),
     x: z.number().finite().min(0).max(4000),
     y: z.number().finite().min(0).max(4000),
+    viewId,
   }),
   z.object({
     action: z.literal("typeText"),
     text: z.string().min(1).max(2000),
     submit: z.boolean().optional(),
+    viewId,
   }),
   z.object({ action: z.literal("back") }),
   z.object({ action: z.literal("reload") }),
@@ -23,7 +29,7 @@ const ActionBody = z.discriminatedUnion("action", [
   z.object({ action: z.literal("clear") }),
 ]);
 
-export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+export const POST = withJsonErrors("Browser action failed.", async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
   if (!(await requireSession())) return unauthorized();
   if (!(await requireOwner())) return ownerOnly();
 
@@ -51,11 +57,5 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     );
   }
 
-  try {
-    const result = await runManualBrowserAction(session, parsed.data);
-    return Response.json(result);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Browser action failed.";
-    return Response.json({ error: message }, { status: 500 });
-  }
-}
+  return Response.json(await runManualBrowserAction(session, parsed.data));
+});

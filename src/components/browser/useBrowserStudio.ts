@@ -4,6 +4,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { BrowserPendingAction } from "@/db/schema";
 import type { BrowserMsg, RuntimeStatus, SessionSummary } from "./types";
 
+type ActionReply = { session?: SessionSummary; error?: string; notice?: string };
+
+/** The session from a reply, or an error that says what went wrong. A crashed
+ * route can answer with an empty body, which `res.json()` cannot parse. */
+async function readSession(res: Response, fallback: string) {
+  const data = (await res.json().catch(() => null)) as ActionReply | null;
+  if (!res.ok || !data?.session) throw new Error(data?.error || `${fallback} (HTTP ${res.status})`);
+  return { session: data.session, notice: data.notice };
+}
+
 /** State, fetches and NDJSON turn streaming behind the Agent Browser. */
 export function useBrowserStudio(active: boolean) {
   const [status, setStatus] = useState<RuntimeStatus | null>(null);
@@ -27,14 +37,17 @@ export function useBrowserStudio(active: boolean) {
 
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
 
-  const loadSessionDetail = useCallback(async (id: number) => {
+  const loadSessionDetail = useCallback(async (id: number): Promise<SessionSummary | undefined> => {
     try {
       const res = await fetch(`/api/browser/sessions?id=${id}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { session: SessionSummary; messages: BrowserMsg[] };
       setSessions((prev) => prev.map((s) => (s.id === data.session.id ? data.session : s)));
-      setMessages(data.messages);
-      setUrlInput(data.session.currentUrl ?? "");
+      if (selectedIdRef.current === id) {
+        setMessages(data.messages);
+        setUrlInput(data.session.currentUrl ?? "");
+      }
+      return data.session;
     } catch {
       // ignore transient poll errors
     }
@@ -76,6 +89,8 @@ export function useBrowserStudio(active: boolean) {
         const next = prev && data.sessions.some((s) => s.id === prev) ? prev : data.sessions[0]?.id ?? null;
         return next !== prev ? next : null;
       }
+      const failed = (await listRes.json().catch(() => null)) as { error?: string } | null;
+      setError(failed?.error || `Could not load browser sessions. (HTTP ${listRes.status})`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load browser sessions.");
     }
@@ -125,10 +140,9 @@ export function useBrowserStudio(active: boolean) {
           approvalMode: "safe",
         }),
       });
-      const data = (await res.json()) as { session?: SessionSummary; error?: string };
-      if (!res.ok || !data.session) throw new Error(data.error || "Could not create session.");
-      setSessions((prev) => [data.session!, ...prev]);
-      selectSession(data.session.id);
+      const { session } = await readSession(res, "Could not create session.");
+      setSessions((prev) => [session, ...prev]);
+      selectSession(session.id);
       setNewName("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create session.");
@@ -160,9 +174,8 @@ export function useBrowserStudio(active: boolean) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: selected.id, ...patch }),
       });
-      const data = (await res.json()) as { session?: SessionSummary; error?: string };
-      if (!res.ok || !data.session) throw new Error(data.error || "Update failed.");
-      setSessions((prev) => prev.map((s) => (s.id === data.session!.id ? data.session! : s)));
+      const { session } = await readSession(res, "Update failed.");
+      setSessions((prev) => prev.map((s) => (s.id === session.id ? session : s)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Update failed.");
     }
@@ -176,12 +189,18 @@ export function useBrowserStudio(active: boolean) {
       const res = await fetch(`/api/browser/sessions/${selected.id}/actions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        // Say which screenshot this input is aimed at, so the server can refuse
+        // it if the page has moved on.
+        body: JSON.stringify(
+          payload.action === "clickAt" || payload.action === "typeText"
+            ? { ...payload, viewId: selected.screenshotPageId }
+            : payload,
+        ),
       });
-      const data = (await res.json()) as { session?: SessionSummary; error?: string };
-      if (!res.ok || !data.session) throw new Error(data.error || "Action failed.");
-      setSessions((prev) => prev.map((s) => (s.id === data.session!.id ? data.session! : s)));
-      setUrlInput(data.session.currentUrl ?? "");
+      const { session, notice } = await readSession(res, "Action failed.");
+      if (notice) setError(notice);
+      setSessions((prev) => prev.map((s) => (s.id === session.id ? session : s)));
+      setUrlInput(session.currentUrl ?? "");
       if (payload.action === "clear") {
         setMessages([]);
         setActivityLog([]);
@@ -190,6 +209,16 @@ export function useBrowserStudio(active: boolean) {
       setError(err instanceof Error ? err.message : "Action failed.");
     } finally {
       setBusyAction(false);
+    }
+  };
+
+  /** After Stop or an error: show the page the turn ended on. The server may still
+   * be finishing its last step, so wait for that briefly. */
+  const refreshAfterTurn = async (id: number) => {
+    for (let attempt = 0; attempt < 6 && !abortRef.current; attempt++) {
+      if (attempt > 0) await new Promise((r) => setTimeout(r, 500));
+      const session = await loadSessionDetail(id);
+      if (session && session.status !== "running") return;
     }
   };
 
@@ -203,6 +232,7 @@ export function useBrowserStudio(active: boolean) {
 
     const ctrl = new AbortController();
     abortRef.current = ctrl;
+    let finished = false;
 
     try {
       const res = await fetch("/api/browser", {
@@ -236,6 +266,7 @@ export function useBrowserStudio(active: boolean) {
             url?: string;
             title?: string;
             screenshot?: string;
+            viewId?: string;
             text?: string;
             message?: string;
             action?: BrowserPendingAction;
@@ -253,6 +284,7 @@ export function useBrowserStudio(active: boolean) {
                       currentUrl: ev.url ?? s.currentUrl,
                       pageTitle: ev.title ?? s.pageTitle,
                       lastScreenshot: ev.screenshot ?? s.lastScreenshot,
+                      screenshotPageId: ev.viewId ?? null,
                     }
                   : s,
               ),
@@ -272,6 +304,7 @@ export function useBrowserStudio(active: boolean) {
           } else if (ev.type === "text" && ev.text) {
             setMessages((prev) => [...prev, { id: `asst-${Date.now()}`, role: "assistant", content: ev.text! }]);
           } else if (ev.type === "done" && ev.session) {
+            finished = true;
             setSessions((prev) => prev.map((s) => (s.id === ev.session!.id ? ev.session! : s)));
           } else if (ev.type === "error" && ev.message) {
             setError(ev.message);
@@ -285,6 +318,7 @@ export function useBrowserStudio(active: boolean) {
     } finally {
       abortRef.current = null;
       setStreaming(false);
+      if (!finished) void refreshAfterTurn(selected.id);
     }
   };
 

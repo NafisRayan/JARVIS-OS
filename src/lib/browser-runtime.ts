@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { assertPublicUrl } from "@/lib/safe-fetch";
 
@@ -39,6 +40,8 @@ export type BrowserPageSnapshot = {
   title: string;
   textExcerpt: string;
   elements: BrowserSnapshotElement[];
+  /** Full contents of every form control, untruncated. Server-side only: may hold typed data. */
+  fieldState?: string;
 };
 
 export type BrowserViewportShot = {
@@ -101,8 +104,10 @@ interface PwPage {
   waitForTimeout(ms: number): Promise<void>;
   close(): Promise<void>;
   isClosed(): boolean;
+  context(): PwContext;
 }
 interface PwContext {
+  newCDPSession(page: PwPage): Promise<{ send(method: string): Promise<unknown>; detach(): Promise<void> }>;
   newPage(): Promise<PwPage>;
   pages(): PwPage[];
   close(): Promise<void>;
@@ -123,6 +128,8 @@ interface PlaywrightLike {
 
 type PooledBrowser = {
   sessionId: number;
+  /** Identifies this exact page; reopening it or opening a URL gives a new id, even at the same URL. */
+  pageId: string;
   mode: BrowserRuntimeMode;
   browser: PwBrowser;
   context: PwContext;
@@ -131,6 +138,8 @@ type PooledBrowser = {
 };
 
 const pool = new Map<number, PooledBrowser>();
+/** Opens in flight, so simultaneous requests share one browser instead of leaking one. */
+const opening = new Map<number, Promise<PooledBrowser>>();
 let reaperTimer: ReturnType<typeof setInterval> | null = null;
 
 function ensureReaper() {
@@ -153,12 +162,9 @@ function ensureReaper() {
 
 async function closeEntry(entry: PooledBrowser): Promise<void> {
   try {
-    if (entry.mode === "host") {
-      await entry.browser.close();
-    } else {
-      await entry.page.close().catch(() => {});
-      await entry.context.close().catch(() => {});
-    }
+    // For a CDP connection this disconnects, which ends the hosted session;
+    // leaving the socket open keeps consuming the provider's browser minutes.
+    await entry.browser.close();
   } catch {
     // Best-effort cleanup.
   }
@@ -173,7 +179,7 @@ export function getCloudBrowserWsUrl(env: Partial<NodeJS.ProcessEnv> = process.e
   );
 }
 
-/** Detect an installed Chrome/Chromium binary on the host machine. */
+/** Detect an installed Chrome, Chromium or Edge binary on the host machine. */
 export function detectHostChromeExecutable(env: Partial<NodeJS.ProcessEnv> = process.env): string | null {
   const override = env.JARVIS_CHROME_PATH?.trim() || env.CHROME_PATH?.trim();
   const candidates =
@@ -182,6 +188,9 @@ export function detectHostChromeExecutable(env: Partial<NodeJS.ProcessEnv> = pro
           ...(override ? [override] : []),
           "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
           "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+          ...(env.LOCALAPPDATA ? [`${env.LOCALAPPDATA}\\Google\\Chrome\\Application\\chrome.exe`] : []),
+          // Edge installs under (x86) even on 64-bit Windows.
+          "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
           "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
         ]
       : process.platform === "darwin"
@@ -189,6 +198,7 @@ export function detectHostChromeExecutable(env: Partial<NodeJS.ProcessEnv> = pro
             ...(override ? [override] : []),
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
             "/Applications/Chromium.app/Contents/MacOS/Chromium",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
           ]
         : [
             ...(override ? [override] : []),
@@ -196,6 +206,7 @@ export function detectHostChromeExecutable(env: Partial<NodeJS.ProcessEnv> = pro
             "/usr/bin/google-chrome-stable",
             "/usr/bin/chromium",
             "/usr/bin/chromium-browser",
+            "/usr/bin/microsoft-edge",
           ];
   return candidates.find((p) => existsSync(p)) ?? null;
 }
@@ -222,22 +233,9 @@ export async function validateBrowserUrl(raw: string): Promise<string> {
 }
 
 async function loadPlaywright(): Promise<PlaywrightLike> {
-  // Dynamic runtime specifier keeps Next/Turbopack from hard-failing builds
-  // when playwright-core is installed optionally on host or cloud environments.
-  const dynamicImport = new Function("specifier", "return import(specifier)") as (
-    s: string,
-  ) => Promise<PlaywrightLike>;
-  for (const pkg of ["playwright-core", "playwright"]) {
-    try {
-      const mod = await dynamicImport(pkg);
-      if (mod?.chromium) return mod;
-    } catch {
-      // Try next package name.
-    }
-  }
-  throw new Error(
-    "Playwright is not installed on this server. Run `npm install playwright-core` (and `npx playwright-core install chromium` for Host mode) or configure BROWSER_WS_URL for Cloud mode.",
-  );
+  // A literal specifier lets Next's file tracing ship the package to serverless
+  // functions; `serverExternalPackages` keeps it out of the bundle itself.
+  return (await import("playwright-core")) as unknown as PlaywrightLike;
 }
 
 /** Evicts the least-recently-used pooled session when at capacity. */
@@ -289,15 +287,58 @@ async function attachRequestGuards(page: PwPage): Promise<void> {
   });
 }
 
+/** False for about:blank and Chrome's own error page, which are never worth saving as a session's URL. */
+export const isWebUrl = (url: string | null | undefined): url is string => /^https?:/i.test(url ?? "");
+
+/** Brings a blank page back to the session's last URL. Leaves it blank when that fails. */
+async function restorePage(entry: PooledBrowser, restoreUrl: string): Promise<PooledBrowser> {
+  try {
+    await openPageUrl(entry, restoreUrl);
+  } catch {
+    // Blocked or unreachable: the next call tries again, or the agent navigates.
+  }
+  return entry;
+}
+
 export async function getOrOpenBrowserPage(
   sessionId: number,
   mode: BrowserRuntimeMode,
+  /** Last known URL: serverless instances do not share the pool. */
+  restoreUrl?: string | null,
 ): Promise<PooledBrowser> {
-  const existing = pool.get(sessionId);
-  if (existing && existing.mode === mode && existing.browser.isConnected() && !existing.page.isClosed()) {
-    existing.lastUsedAt = Date.now();
-    return existing;
+  // Vercel functions have no local Chrome, so a session saved as Host cannot run there.
+  const usableMode = mode === "host" && process.env.VERCEL && getCloudBrowserWsUrl() ? "cloud" : mode;
+
+  const inFlight = opening.get(sessionId);
+  if (inFlight) {
+    const opened = await inFlight;
+    if (opened.mode === usableMode) return opened;
   }
+  const existing = pool.get(sessionId);
+  const live =
+    existing && existing.mode === usableMode && existing.browser.isConnected() && !existing.page.isClosed();
+  if (live) existing.lastUsedAt = Date.now();
+  // A live page that is still blank failed to restore earlier, so try again.
+  const needsRestore = isWebUrl(restoreUrl) && !(live && isWebUrl(existing.page.url()));
+  if (live && !needsRestore) return existing;
+
+  const opened = (async () => {
+    const entry = live ? existing : await openBrowserPage(sessionId, usableMode, existing);
+    return needsRestore ? restorePage(entry, restoreUrl) : entry;
+  })();
+  opening.set(sessionId, opened);
+  try {
+    return await opened;
+  } finally {
+    if (opening.get(sessionId) === opened) opening.delete(sessionId);
+  }
+}
+
+async function openBrowserPage(
+  sessionId: number,
+  mode: BrowserRuntimeMode,
+  existing: PooledBrowser | undefined,
+): Promise<PooledBrowser> {
   if (existing) {
     pool.delete(sessionId);
     await closeEntry(existing);
@@ -326,20 +367,34 @@ export async function getOrOpenBrowserPage(
         "--no-first-run",
         "--mute-audio",
       ],
+    }).catch((err: unknown) => {
+      // Playwright's own message suggests a download that is not needed here.
+      if (!/Executable doesn't exist/i.test(String(err))) throw err;
+      throw new Error(
+        "No local browser found. Install Chrome or Edge, set JARVIS_CHROME_PATH to its program file, or set BROWSER_WS_URL to use a hosted browser.",
+      );
     });
   }
 
-  const context = await browser.newContext({
-    viewport: { width: VIEWPORT_WIDTH, height: VIEWPORT_HEIGHT },
-    ignoreHTTPSErrors: false,
-    userAgent:
-      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
-  });
-  const page = await context.newPage();
-  await attachRequestGuards(page);
+  let context: PwContext;
+  let page: PwPage;
+  try {
+    context = await browser.newContext({
+      viewport: { width: VIEWPORT_WIDTH, height: VIEWPORT_HEIGHT },
+      ignoreHTTPSErrors: false,
+      userAgent:
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+    });
+    page = await context.newPage();
+    await attachRequestGuards(page);
+  } catch (err) {
+    await browser.close().catch(() => {});
+    throw err;
+  }
 
   const entry: PooledBrowser = {
     sessionId,
+    pageId: randomUUID(),
     mode,
     browser,
     context,
@@ -352,6 +407,7 @@ export async function getOrOpenBrowserPage(
 }
 
 export async function closeBrowserSession(sessionId: number): Promise<void> {
+  await opening.get(sessionId)?.catch(() => {});
   const entry = pool.get(sessionId);
   if (!entry) return;
   pool.delete(sessionId);
@@ -407,7 +463,7 @@ export async function capturePageSnapshot(page: PwPage): Promise<BrowserPageSnap
         "[role='radio']",
         "[role='tab']",
         "[role='menuitem']",
-        "[contenteditable='true']",
+        "[contenteditable]:not([contenteditable='false'])",
       ].join(",");
 
       const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector));
@@ -451,8 +507,16 @@ export async function capturePageSnapshot(page: PwPage): Promise<BrowserPageSnap
           tag,
           type: tag === "input" ? inputEl.type : undefined,
           value:
-            !isPassword && (tag === "input" || tag === "textarea" || tag === "select") && inputEl.value
+            tag === "input" && (inputEl.type === "checkbox" || inputEl.type === "radio")
+              ? inputEl.checked
+                ? "checked"
+                : undefined
+              : !isPassword && (tag === "input" || tag === "textarea" || tag === "select") && inputEl.value
               ? String(inputEl.value).slice(0, 60)
+              : el.isContentEditable || role === "textbox"
+              ? (el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60) || undefined
+              : el.getAttribute("aria-checked") === "true"
+              ? "checked"
               : undefined,
           href: tag === "a" ? (el as HTMLAnchorElement).href?.slice(0, 140) : undefined,
           disabled: Boolean((el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true") || undefined,
@@ -460,30 +524,36 @@ export async function capturePageSnapshot(page: PwPage): Promise<BrowserPageSnap
       }
 
       const rawText = (document.body?.innerText || "").replace(/\s+/g, " ").trim().slice(0, maxChars);
-      return { textExcerpt: rawText, elements: out };
+      // Unlike `elements`, not truncated or limited to what is visible, so a
+      // reload that loses part of a long message is still noticed.
+      const controls = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          "input:not([type='hidden']):not([type='password']),textarea,select,[contenteditable]:not([contenteditable='false'])," +
+            "[role='textbox'],[role='searchbox'],[role='combobox'],[role='slider'],[role='spinbutton'],[aria-checked]",
+        ),
+      ).map((el) => {
+        if (el instanceof HTMLInputElement) return [el.type, el.name, el.value, el.checked];
+        if (el instanceof HTMLTextAreaElement) return [el.name, el.value];
+        if (el instanceof HTMLSelectElement) return [el.name, Array.from(el.selectedOptions, (o) => o.value)];
+        return [el.innerText, el.getAttribute("aria-checked"), el.getAttribute("aria-valuenow")];
+      });
+      return { textExcerpt: rawText, elements: out, fieldState: JSON.stringify(controls) };
     },
     { maxEls: MAX_SNAPSHOT_ELEMENTS, maxChars: MAX_TEXT_EXCERPT_CHARS },
   );
   // A navigation started mid-evaluate destroys the execution context; retry
   // once on the settled page instead of failing the whole turn.
-  let textExcerpt: string;
-  let elements: BrowserPageSnapshot["elements"];
+  let captured: Pick<BrowserPageSnapshot, "textExcerpt" | "elements" | "fieldState">;
   try {
-    ({ textExcerpt, elements } = (await runSnapshot()) as {
-      textExcerpt: string;
-      elements: BrowserPageSnapshot["elements"];
-    });
+    captured = await runSnapshot();
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (!/destroyed|context/i.test(msg)) throw err;
     await settleBrowserPage(page, 1_000);
-    ({ textExcerpt, elements } = (await runSnapshot()) as {
-      textExcerpt: string;
-      elements: BrowserPageSnapshot["elements"];
-    });
+    captured = await runSnapshot();
   }
 
-  return { url, title, textExcerpt, elements };
+  return { url, title, ...captured };
 }
 
 /** Formats a snapshot into a tight, token-efficient prompt block for the LLM. */
@@ -507,9 +577,28 @@ export function formatSnapshotForLlm(snap: BrowserPageSnapshot): string {
   return lines.join("\n");
 }
 
-export async function openPageUrl(page: PwPage, rawUrl: string): Promise<void> {
+export async function openPageUrl(entry: PooledBrowser, rawUrl: string): Promise<void> {
   const safeUrl = await validateBrowserUrl(rawUrl);
-  await page.goto(safeUrl, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
+  // Before navigating: a page can load and still exceed the timeout, and input
+  // aimed at the previous view must not reach it.
+  entry.pageId = randomUUID();
+  try {
+    await entry.page.goto(safeUrl, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
+  } catch (err) {
+    await stopLoading(entry.page);
+    throw err;
+  }
+}
+
+/** A timed-out navigation keeps running and could replace the page after its screenshot was taken. */
+async function stopLoading(page: PwPage): Promise<void> {
+  try {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Page.stopLoading");
+    await cdp.detach();
+  } catch {
+    // Browser already gone: nothing left to stop.
+  }
 }
 
 /** Refs are injected at snapshot time and die on navigation/DOM changes.

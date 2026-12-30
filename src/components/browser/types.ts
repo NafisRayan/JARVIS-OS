@@ -12,6 +12,8 @@ export type SessionSummary = {
   currentUrl: string | null;
   pageTitle: string | null;
   lastScreenshot: string | null;
+  /** Id of the `lastScreenshot` view, sent back with manual input. */
+  screenshotPageId: string | null;
   pendingAction: BrowserPendingAction | null;
   lastError: string | null;
   updatedAt: string;

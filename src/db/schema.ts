@@ -513,6 +513,12 @@ export type BrowserPendingAction = {
   tool: string;
   reason: string;
   input: Record<string, unknown>;
+  /** Element the user approved acting on, to re-check after a page reload. */
+  target?: { ref: string; role: string; name: string; tag: string; type?: string; href?: string };
+  /** Digest of the URL and form values at approval time (no raw values stored). */
+  pageState?: string;
+  /** The exact browser page the action was proposed on. */
+  pageId?: string;
   createdAt: string;
 };
 
@@ -529,6 +535,9 @@ export const browserSessions = pgTable("browser_sessions", {
   currentUrl: text("current_url"),
   pageTitle: text("page_title"),
   lastScreenshot: text("last_screenshot"),
+  /** Id of the `lastScreenshot` view, as `<page id>:<screenshot id>`. Null once something has acted on
+   * the page since. Manual input must name this view, or it is refused. */
+  screenshotPageId: text("screenshot_page_id"),
   pendingAction: jsonb("pending_action").$type<BrowserPendingAction | null>(),
   lastError: text("last_error"),
   createdAt: timestamp("created_at", { withTimezone: true })
